@@ -1,5 +1,6 @@
 'use strict';
 (function () {
+  const G = (typeof window !== 'undefined' ? window : globalThis).G;
   // ============================== 테크트리 ==============================
   G.BRANCHES = {
     ind: { name: '산업', color: '#c98b3a' },
@@ -232,46 +233,83 @@
   G.UNIT_ORDER = Object.keys(U);
   G.CAT_NAMES = { inf: '보병', mech: '기계화', arm: '기갑', art: '포병', aa: '방공', air: '전투기', cas: '근접항공', nav: '해군', msl: '미사일', nuke: '핵무기' };
 
-  // ============================== 개인 화기 ==============================
+  // ============================== 개인 화기 (단위: m, m/s) ==============================
+  // proj: bullet/rocket/shell/missile/bomb · splash: 폭발 반경(m) · anti: 대장갑 · airHit: 항공기 명중 가능 · reload 0 = 기지에서만 재보급
   G.WEAPONS = {
-    pistol: { name: '권총', dmg: 16, rate: 3.5, spread: 0.06, speed: 950, range: 520, mag: 12, reload: 1.2, price: 0 },
-    shotgun: { name: '산탄총', dmg: 10, pellets: 7, rate: 1.2, spread: 0.28, speed: 850, range: 330, mag: 6, reload: 2.2, price: 900 },
-    rifle: { name: '볼트액션 소총', dmg: 48, rate: 1.2, spread: 0.02, speed: 1400, range: 900, mag: 5, reload: 2.4, price: 700, tech: 'inf_rifle' },
-    smg: { name: '기관단총', dmg: 12, rate: 11, spread: 0.13, speed: 950, range: 480, mag: 30, reload: 1.6, auto: true, price: 1800, tech: 'inf_smg' },
-    ar: { name: '돌격소총', dmg: 21, rate: 8, spread: 0.07, speed: 1250, range: 760, mag: 30, reload: 1.8, auto: true, price: 3500, tech: 'inf_assault' },
-    lmg: { name: '경기관총', dmg: 18, rate: 12, spread: 0.14, speed: 1150, range: 760, mag: 100, reload: 4, auto: true, price: 5000, tech: 'inf_lmg' },
-    sniper: { name: '저격총', dmg: 120, rate: 0.7, spread: 0.004, speed: 2200, range: 1500, mag: 5, reload: 3, price: 7000, tech: 'inf_sniper' },
-    rpg: { name: 'RPG 로켓', dmg: 150, splash: 70, rate: 0.5, spread: 0.03, speed: 560, range: 850, mag: 1, reload: 2.4, proj: 'rocket', anti: true, price: 9000, tech: 'inf_rpg' },
-    // 차량/항공 무장
-    v_mg: { name: '기관총', dmg: 15, rate: 10, spread: 0.08, speed: 1250, range: 760, mag: 200, reload: 3, auto: true },
-    v_can_s: { name: '37mm 포', dmg: 90, splash: 40, rate: 0.9, spread: 0.02, speed: 950, range: 900, mag: 99, reload: 0, proj: 'shell', anti: true },
-    v_can: { name: '75mm 전차포', dmg: 160, splash: 60, rate: 0.55, spread: 0.015, speed: 1050, range: 950, mag: 99, reload: 0, proj: 'shell', anti: true },
-    v_can_l: { name: '120mm 활강포', dmg: 260, splash: 75, rate: 0.5, spread: 0.01, speed: 1400, range: 1050, mag: 99, reload: 0, proj: 'shell', anti: true },
-    v_can_xl: { name: '130mm 활강포', dmg: 340, splash: 85, rate: 0.55, spread: 0.008, speed: 1600, range: 1150, mag: 99, reload: 0, proj: 'shell', anti: true },
-    v_rocket: { name: '로켓 포드', dmg: 90, splash: 60, rate: 5, spread: 0.07, speed: 950, range: 900, mag: 16, reload: 5, proj: 'rocket', anti: true, auto: true },
-    v_gun: { name: '항공 기관포', dmg: 24, rate: 16, spread: 0.05, speed: 1900, range: 950, mag: 400, reload: 4, auto: true, airHit: true },
-    v_missile: { name: '유도 미사일', dmg: 280, splash: 90, rate: 1.2, spread: 0, speed: 1000, range: 1500, mag: 4, reload: 6, proj: 'missile', anti: true, homing: true, airHit: true },
-    v_bomb: { name: '항공 폭탄', dmg: 450, splash: 150, rate: 1.6, spread: 0, speed: 0, range: 0, mag: 6, reload: 9, proj: 'bomb', anti: true },
+    pistol: { name: '권총', dmg: 18, rate: 4, spread: 0.025, speed: 350, range: 80, mag: 15, reload: 1.3, price: 0 },
+    shotgun: { name: '산탄총', dmg: 11, pellets: 8, rate: 1.2, spread: 0.09, speed: 400, range: 45, mag: 6, reload: 2.4, price: 900 },
+    rifle: { name: '볼트액션 소총', dmg: 55, rate: 1.1, spread: 0.004, speed: 820, range: 600, mag: 5, reload: 2.6, price: 700, tech: 'inf_rifle' },
+    smg: { name: '기관단총', dmg: 13, rate: 12, spread: 0.04, speed: 400, range: 150, mag: 30, reload: 1.8, auto: true, price: 1800, tech: 'inf_smg' },
+    ar: { name: '돌격소총', dmg: 24, rate: 10, spread: 0.018, speed: 900, range: 450, mag: 30, reload: 2.0, auto: true, price: 3500, tech: 'inf_assault' },
+    lmg: { name: '경기관총', dmg: 22, rate: 12, spread: 0.035, speed: 850, range: 600, mag: 100, reload: 4.5, auto: true, airHit: true, price: 5000, tech: 'inf_lmg' },
+    sniper: { name: '저격총', dmg: 140, rate: 0.7, spread: 0.0015, speed: 900, range: 1300, mag: 5, reload: 3, price: 7000, tech: 'inf_sniper' },
+    rpg: { name: 'RPG 로켓', dmg: 420, splash: 6, rate: 0.4, spread: 0.01, speed: 140, range: 400, mag: 1, reload: 3, proj: 'rocket', anti: true, price: 9000, tech: 'inf_rpg' },
+    v_mg: { name: '기관총', dmg: 18, rate: 10, spread: 0.02, speed: 850, range: 900, mag: 200, reload: 4, auto: true, airHit: true },
+    v_can_s: { name: '37mm 포', dmg: 130, splash: 4, rate: 1.2, spread: 0.004, speed: 1000, range: 1500, mag: 60, reload: 0, proj: 'shell', anti: true },
+    v_can: { name: '75mm 전차포', dmg: 280, splash: 6, rate: 0.4, spread: 0.003, speed: 800, range: 2000, mag: 40, reload: 0, proj: 'shell', anti: true },
+    v_can_l: { name: '120mm 활강포', dmg: 460, splash: 7, rate: 0.25, spread: 0.0015, speed: 1650, range: 3000, mag: 40, reload: 0, proj: 'shell', anti: true },
+    v_can_xl: { name: '130mm 활강포', dmg: 580, splash: 8, rate: 0.25, spread: 0.001, speed: 1750, range: 3500, mag: 40, reload: 0, proj: 'shell', anti: true },
+    v_rocket: { name: '로켓 포드', dmg: 170, splash: 8, rate: 6, spread: 0.02, speed: 450, range: 1500, mag: 19, reload: 0, proj: 'rocket', anti: true, auto: true, tech: 'rkt_basic' },
+    v_gun: { name: '20mm 기관포', dmg: 32, rate: 18, spread: 0.006, speed: 1050, range: 1200, mag: 500, reload: 0, auto: true, airHit: true },
+    v_aam: { name: '공대공 미사일', dmg: 450, splash: 12, rate: 1, spread: 0, speed: 650, range: 5000, mag: 4, reload: 0, proj: 'missile', homing: 'air', airHit: true, tech: 'rkt_guided' },
+    v_agm: { name: '공대지 미사일', dmg: 600, splash: 10, rate: 1, spread: 0, speed: 380, range: 4000, mag: 4, reload: 0, proj: 'missile', homing: 'ground', anti: true, tech: 'rkt_guided' },
+    v_bomb: { name: '항공 폭탄', dmg: 1000, splash: 30, rate: 2, spread: 0, speed: 0, range: 0, mag: 6, reload: 0, proj: 'bomb', anti: true },
   };
   G.PERSONAL_WEAPONS = ['pistol', 'shotgun', 'rifle', 'smg', 'ar', 'lmg', 'sniper', 'rpg'];
 
-  // ============================== 탑승 장비 ==============================
+  // ============================== 탑승 장비 (L=전장, W=전폭/익폭, H=높이, m) ==============================
   G.VEHICLES = {
-    car: { name: '민간 승용차', kind: 'ground', hp: 160, speed: 440, accel: 380, turn: 2.7, w: 44, h: 22, weapons: [], armor: 0 },
-    jeep: { name: '군용 지프', kind: 'ground', hp: 240, speed: 420, accel: 360, turn: 2.6, w: 44, h: 24, weapons: ['v_mg'], armor: 0.1, turret: true, rank: 2, units: ['u_motor'] },
-    apc: { name: '장갑차', kind: 'ground', hp: 650, speed: 310, accel: 230, turn: 2.0, w: 54, h: 30, weapons: ['v_mg', 'v_can_s'], armor: 0.45, turret: true, rank: 4, units: ['u_apc', 'u_mech', 'u_ifv'] },
-    ltank: { name: '경전차', kind: 'ground', hp: 750, speed: 270, accel: 200, turn: 1.9, w: 52, h: 32, weapons: ['v_can_s', 'v_mg'], armor: 0.5, turret: true, tank: true, rank: 5, units: ['u_ltank'] },
-    tank: { name: '중형 전차', kind: 'ground', hp: 1100, speed: 230, accel: 170, turn: 1.6, w: 58, h: 36, weapons: ['v_can', 'v_mg'], armor: 0.6, turret: true, tank: true, rank: 6, units: ['u_tank'] },
-    mbt: { name: '주력 전차', kind: 'ground', hp: 1600, speed: 260, accel: 200, turn: 1.7, w: 62, h: 38, weapons: ['v_can_l', 'v_mg'], armor: 0.7, turret: true, tank: true, rank: 7, units: ['u_mbt'] },
-    mbt3: { name: '3세대 전차', kind: 'ground', hp: 2200, speed: 290, accel: 230, turn: 1.8, w: 64, h: 40, weapons: ['v_can_xl', 'v_mg'], armor: 0.75, turret: true, tank: true, rank: 9, units: ['u_mbt3'] },
-    heli: { name: '수송 헬기', kind: 'heli', hp: 550, speed: 340, accel: 300, w: 56, h: 18, weapons: ['v_mg'], armor: 0.1, rank: 8, units: ['u_heli'] },
-    aheli: { name: '공격 헬기', kind: 'heli', hp: 850, speed: 370, accel: 320, w: 54, h: 16, weapons: ['v_gun', 'v_rocket', 'v_missile'], armor: 0.25, rank: 10, units: ['u_aheli'] },
-    prop: { name: '프로펠러 전투기', kind: 'jet', hp: 420, speed: 540, minSpeed: 220, accel: 200, turn: 2.0, w: 40, h: 46, weapons: ['v_gun', 'v_bomb'], armor: 0, rank: 8, units: ['u_prop'] },
-    jet: { name: '제트 전투기', kind: 'jet', hp: 620, speed: 820, minSpeed: 300, accel: 300, turn: 1.8, w: 44, h: 40, weapons: ['v_gun', 'v_missile'], armor: 0, rank: 9, units: ['u_jet1'] },
-    jet4: { name: '4세대 전투기', kind: 'jet', hp: 900, speed: 1000, minSpeed: 320, accel: 380, turn: 2.1, w: 46, h: 40, weapons: ['v_gun', 'v_missile', 'v_bomb'], armor: 0.1, rank: 10, units: ['u_jet4'] },
-    stealth: { name: '스텔스 전투기', kind: 'jet', hp: 1100, speed: 1150, minSpeed: 340, accel: 420, turn: 2.2, w: 48, h: 40, weapons: ['v_gun', 'v_missile', 'v_bomb'], armor: 0.15, stealth: true, rank: 12, units: ['u_stealth'] },
+    car: { name: '민간 승용차', kind: 'ground', hp: 300, speed: 45, accel: 9, turn: 1.1, L: 4.6, W: 1.9, H: 1.5, weapons: [], armor: 0 },
+    jeep: { name: '군용 지프', kind: 'ground', hp: 450, speed: 35, accel: 7, turn: 1.1, L: 4.5, W: 2.0, H: 1.9, weapons: ['v_mg'], armor: 0.1, turret: true, rank: 2, units: ['u_motor'] },
+    apc: { name: '장갑차', kind: 'ground', hp: 1300, speed: 25, accel: 4, turn: 0.8, L: 7, W: 3, H: 2.6, weapons: ['v_mg', 'v_can_s'], armor: 0.5, turret: true, rank: 4, units: ['u_apc', 'u_mech', 'u_ifv'] },
+    ltank: { name: '경전차', kind: 'ground', hp: 1600, speed: 18, accel: 3, turn: 0.6, L: 6, W: 3, H: 2.3, weapons: ['v_can_s', 'v_mg'], armor: 0.55, turret: true, tank: true, rank: 5, units: ['u_ltank'] },
+    tank: { name: '중형 전차', kind: 'ground', hp: 2400, speed: 14, accel: 2.5, turn: 0.5, L: 6.8, W: 3.2, H: 2.7, weapons: ['v_can', 'v_mg'], armor: 0.65, turret: true, tank: true, rank: 6, units: ['u_tank'] },
+    mbt: { name: '주력 전차', kind: 'ground', hp: 3600, speed: 18, accel: 3.5, turn: 0.6, L: 9.8, W: 3.7, H: 2.4, weapons: ['v_can_l', 'v_mg'], armor: 0.75, turret: true, tank: true, rank: 7, units: ['u_mbt'] },
+    mbt3: { name: '3세대 전차', kind: 'ground', hp: 4800, speed: 20, accel: 4, turn: 0.65, L: 10, W: 3.7, H: 2.4, weapons: ['v_can_xl', 'v_mg'], armor: 0.8, turret: true, tank: true, rank: 9, units: ['u_mbt3'] },
+    heli: { name: '수송 헬기', kind: 'heli', hp: 1000, speed: 70, accel: 10, L: 15, W: 2.5, H: 4, weapons: ['v_mg'], armor: 0.1, rank: 8, units: ['u_heli'] },
+    aheli: { name: '공격 헬기', kind: 'heli', hp: 1600, speed: 80, accel: 12, L: 17, W: 2, H: 3.8, weapons: ['v_gun', 'v_rocket', 'v_agm'], armor: 0.2, rank: 10, units: ['u_aheli'] },
+    prop: { name: '프로펠러 전투기', kind: 'jet', hp: 700, speed: 170, stall: 50, thrust: 14, pitchRate: 1.6, rollRate: 2.8, yawRate: 0.5, L: 9.5, W: 11, H: 3, armor: 0, rank: 8, units: ['u_prop'], loadouts: { aa: ['v_gun'], ag: ['v_gun', 'v_rocket'], bomb: ['v_gun', 'v_bomb'] } },
+    jet: { name: '제트 전투기', kind: 'jet', hp: 1000, speed: 260, stall: 70, thrust: 25, pitchRate: 1.4, rollRate: 3.5, yawRate: 0.5, L: 14, W: 9, H: 4, armor: 0, rank: 9, units: ['u_jet1'], loadouts: { aa: ['v_gun', 'v_aam'], ag: ['v_gun', 'v_rocket', 'v_agm'], bomb: ['v_gun', 'v_bomb'] } },
+    jet4: { name: '4세대 전투기', kind: 'jet', hp: 1400, speed: 320, stall: 65, thrust: 35, pitchRate: 1.9, rollRate: 4.5, yawRate: 0.6, L: 15, W: 10, H: 4.5, armor: 0.1, rank: 10, units: ['u_jet4'], loadouts: { aa: ['v_gun', 'v_aam'], ag: ['v_gun', 'v_agm', 'v_rocket'], bomb: ['v_gun', 'v_bomb', 'v_aam'] } },
+    stealth: { name: '스텔스 전투기', kind: 'jet', hp: 1600, speed: 340, stall: 70, thrust: 38, pitchRate: 1.9, rollRate: 4.5, yawRate: 0.6, L: 19, W: 13, H: 4.5, armor: 0.15, stealth: true, rank: 12, units: ['u_stealth'], loadouts: { aa: ['v_gun', 'v_aam'], ag: ['v_gun', 'v_agm'], bomb: ['v_gun', 'v_bomb', 'v_aam'] } },
+    bomber: { name: '전략 폭격기', kind: 'jet', hp: 3000, speed: 200, stall: 60, thrust: 12, pitchRate: 0.6, rollRate: 1.0, yawRate: 0.3, L: 30, W: 40, H: 8, armor: 0.1, rank: 11, units: ['u_bomber'], loadouts: { bomb: ['v_bomb', 'v_mg'] } },
   };
   G.MIL_VEHICLES = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].units);
+  G.AIRCRAFT = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].kind === 'jet');
+  G.LOADOUT_NAMES = { aa: '공대공 (제공)', ag: '공대지 (지상 공격)', bomb: '폭장 (폭격)' };
+  // 국가 기술에 따라 실제 장착 가능한 무장
+  G.loadoutFor = function (vt, lo, n) {
+    const d = G.VEHICLES[vt];
+    if (!d.loadouts) return d.weapons;
+    const list = d.loadouts[lo] || d.loadouts[Object.keys(d.loadouts)[0]];
+    return list.filter((w) => !G.WEAPONS[w].tech || !n || n.techs[G.WEAPONS[w].tech]);
+  };
+
+  // ============================== 편대 · 작전 · 지휘 ==============================
+  // 오프셋: [전방(+)/후방(-) m, 우측(+)/좌측(-) m, 고도차 m]
+  const mkOff = (fn) => { const a = []; for (let i = 0; i < 24; i++) a.push(fn(i)); return a; };
+  G.FORMATIONS = {
+    vic: { name: 'V자 대형', desc: '선두기 뒤로 양쪽 사선 배치. 전통적 기본 대형.', off: mkOff((i) => (i === 0 ? [0, 0, 0] : [-45 * Math.ceil(i / 2), (i % 2 ? -1 : 1) * 45 * Math.ceil(i / 2), 0])) },
+    finger4: { name: '핑거 포 (4기 편대)', desc: '2기 분대 둘로 구성. 상호 엄호에 유리한 현대 전투 대형.', off: mkOff((i) => { const g = Math.floor(i / 4), k = i % 4; const base = [[0, 0], [-30, -45], [-25, 50], [-55, 95]][k]; return [base[0] - g * 160, base[1] + (g % 2 ? 1 : -1) * Math.ceil(g / 2) * 260, (g % 2) * 60]; }) },
+    echelon: { name: '에셜론 (사선)', desc: '한쪽 사선으로 늘어선 대형. 지상 공격 진입에 적합.', off: mkOff((i) => [-40 * i, 45 * i, 0]) },
+    trail: { name: '종대 (트레일)', desc: '일렬로 뒤따름. 좁은 회랑 비행·순차 공격.', off: mkOff((i) => [-80 * i, 0, 10 * i]) },
+    abreast: { name: '횡대 (라인 어브레스트)', desc: '나란히 비행. 넓은 탐색 범위, 후방 경계에 유리.', off: mkOff((i) => [0, (i % 2 ? -1 : 1) * 70 * Math.ceil(i / 2), 0]) },
+    diamond: { name: '다이아몬드', desc: '선두-좌우-후미. 밀집 방어 대형.', off: mkOff((i) => { const g = Math.floor(i / 4), k = i % 4; const b = [[0, 0], [-40, -40], [-40, 40], [-80, 0]][k]; return [b[0] - g * 150, b[1], g * 40]; }) },
+    box: { name: '전투 상자 (폭격)', desc: '고도를 층층이 쌓은 폭격기 방어 대형.', off: mkOff((i) => [-(i % 3) * 70, ((i % 3) - 1) * 70, Math.floor(i / 3) * 50 - (i % 3) * 20]) },
+  };
+  G.MISSIONS = {
+    cap: { name: '제공 초계 (CAP)', alt: 900, lo: 'aa', desc: '목표 상공을 선회하며 적 항공기를 요격. 해당 전선의 제공권 대폭 상승.' },
+    cas: { name: '근접 항공 지원 (CAS)', alt: 350, lo: 'ag', desc: '전선 상공에서 적 지상군 공격. 해당 전선의 공격력 상승.' },
+    strike: { name: '전략 폭격', alt: 1500, lo: 'bomb', desc: '적 도시에 폭탄 투하. 통제력·인프라·인구 피해. 대공 위험 큼.' },
+    intercept: { name: '요격', alt: 1100, lo: 'aa', desc: '자국 영공의 적 편대를 추적해 격추.' },
+  };
+  G.POSTS = {
+    defense: { name: '국방장관', air: true, army: true },
+    army: { name: '육군참모총장', army: true },
+    air: { name: '공군참모총장', air: true },
+  };
+  // 계급별 지휘 가능 항공기 수 (보직자/원수는 24)
+  G.airCommandLimit = (rank) => (rank >= 15 ? 12 : rank >= 13 ? 8 : rank >= 12 ? 6 : rank >= 11 ? 4 : rank >= 10 ? 2 : 0);
 
   // ============================== 계급 ==============================
   const R = [
@@ -333,5 +371,5 @@
 
   G.NATION_COLORS = ['#d9534f', '#4a90d9', '#5cb85c', '#f0ad4e', '#9b59b6', '#1abc9c', '#e67e22', '#e84393', '#00cec9', '#fdcb6e', '#6c5ce7', '#b33939', '#218c74', '#cd6133', '#706fd3', '#ff5252', '#34ace0', '#ffb142', '#33d9b2', '#84817a'];
   G.NATION_NAMES = ['아르카디아 공화국', '볼타니아 연방', '세레스 왕국', '노르드 인민공화국', '카스카 제국', '엘리시온 연합', '드라카 공국'];
-  G.CITY_NAMES = ['노바리아', '벨크로프트', '카스텔', '오리온', '세렌', '드라코', '루멘', '아스트라', '발하임', '테라노바', '이스카', '모르간', '헬리오스', '실바', '카르타', '에벤', '그라나', '폴라리스'];
+  G.CITY_NAMES = ['아르곤', '시에라', '케른', '마리스', '노바리아', '벨크로프트', '카스텔', '오리온', '세렌', '드라코', '루멘', '아스트라', '발하임', '테라노바', '이스카', '모르간', '헬리오스', '실바', '카르타', '에벤', '그라나', '폴라리스'];
 })();

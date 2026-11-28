@@ -1,6 +1,7 @@
 'use strict';
 // 전략 시뮬레이션: 국가 경제, 연구, 생산, 전쟁, 정치, AI
 (function () {
+  const G = (typeof window !== 'undefined' ? window : globalThis).G;
   const Sim = (G.Sim = { offline: false, report: [] });
   const W = () => G.World;
 
@@ -11,17 +12,18 @@
   Sim.warsOf = (id) => G.S.wars.filter((w) => w.a === id || w.b === id);
   Sim.atWar = (a, b) => a !== b && a >= 0 && b >= 0 && G.S.wars.some((w) => (w.a === a && w.b === b) || (w.a === b && w.b === a));
   Sim.enemyOf = (w, id) => (w.a === id ? w.b : w.a);
-  Sim.isPlayerNation = (n) => n && n.player;
-  Sim.auto = (n, what) => !n.player || n.policy[what];
+  Sim.isPlayerNation = (n) => n && !!n.leaderPid;
+  Sim.auto = (n, what) => !n.leaderPid || n.policy[what];
+  const H = () => G.Hooks || {};
   Sim.title = (n) => G.LEADER_TITLE[n.gov] || '지도자';
   Sim.nname = (id) => (id >= 0 ? G.S.nations[id].name : '무주지');
 
-  Sim.log = function (msg, type, mine) {
-    const e = { day: G.S.day, msg, type: type || 'info', mine: !!mine };
+  // nats: 관련 국가 id 배열 (서버가 해당 국민에게 알림)
+  Sim.log = function (msg, type, nats) {
+    const e = { day: G.S.day, msg, type: type || 'info', nats: Array.isArray(nats) ? nats.filter((x) => x >= 0) : [] };
     G.S.log.push(e);
-    if (G.S.log.length > 400) G.S.log.splice(0, G.S.log.length - 400);
-    if (Sim.offline) Sim.report.push(e);
-    else if (G.UI && (mine || type === 'major' || type === 'war')) G.UI.toast(msg, type);
+    if (G.S.log.length > 500) G.S.log.splice(0, G.S.log.length - 500);
+    if (H().onLog) H().onLog(e);
   };
 
   Sim.eff = function (n) {
@@ -49,7 +51,7 @@
     const used = new Set(Sim.alive().map((n) => n.color));
     const color = o.color || G.NATION_COLORS.find((c) => !used.has(c)) || '#' + ((Math.random() * 0xffffff) | 0).toString(16).padStart(6, '0');
     const n = {
-      id, name: o.name, color, gov: o.gov || 'democracy', leader: o.leader || G.genName(), player: !!o.player, dead: false,
+      id, name: o.name, color, gov: o.gov || 'democracy', leader: o.leader || G.genName(), leaderPid: o.leaderPid || null, dead: false, posts: {}, frontPri: {}, frontPosture: {},
       treasury: o.treasury || 5000, techs: {}, rq: [], rprog: {}, rpBank: 0, stock: {}, prodW: {}, pprog: {},
       manpower: o.manpower || 4000, stability: o.stability || 60, stabMod: 0, weariness: 0, rel: {},
       policy: Sim.newPolicy(o.gov, o.stance), founded: S.day, lastElection: S.day, lastSucc: S.day, nukedBy: {}, capital: o.capital,
@@ -69,13 +71,13 @@
 
   // ---------------------------------------------------------------- 세계 생성
   Sim.newWorld = function (seed) {
-    const S = (G.S = { version: 1, seed, day: 0, nations: [], provinces: [], wars: [], log: [], peaceOffers: [], settings: { offlineMinPerDay: 2, offlineCap: 720, daySec: 5 }, savedAt: Date.now() });
+    const S = (G.S = { version: 1, seed, day: 0, nations: [], provinces: [], wars: [], log: [], peaceOffers: [], settings: { daySec: 180 }, players: {}, orders: [], chat: [], savedAt: Date.now() });
     G.World.gen(seed);
     const r = G.rng(seed + 77);
     S.provinces = G.World.cities.map((c) => ({ id: c.id, name: c.name, owner: -1, control: 100, pop: Math.round(300 + r() * 1100), infra: 1 + r() * 0.5, coastal: G.World.coastal[c.id] }));
     const govs = ['democracy', 'constmon', 'absmon', 'junta', 'communist', 'fascist', 'theocracy'];
-    const stances = ['defensive', 'opportunist', 'aggressive', 'opportunist', 'aggressive', 'defensive'];
-    const nNat = 6, caps = [];
+    const stances = ['defensive', 'opportunist', 'aggressive', 'opportunist', 'aggressive', 'defensive', 'opportunist'];
+    const nNat = 7, caps = [];
     const cities = G.World.cities;
     // 서로 멀리 떨어진 수도
     caps.push(Math.floor(r() * cities.length));
@@ -118,7 +120,7 @@
     Sim.wars();
     for (const n of Sim.alive()) Sim.ai(n);
     Sim.politics();
-    if (G.P) G.P.daily(offline);
+    if (H().daily) H().daily(offline);
     for (const n of S.nations) if (!n.dead && !Sim.provsOf(n.id).length) Sim.kill(n);
   };
 
@@ -185,8 +187,7 @@
       delete n.rprog[id];
       q.splice(q.indexOf(id), 1);
       n._eff = null;
-      const mine = G.S.player && G.S.player.nation === n.id;
-      Sim.log(n.name + ' — 기술 연구 완료: ' + T.name + (T.unl.length ? ' (신규 장비 해금)' : ''), 'tech', mine);
+      Sim.log(n.name + ' — 기술 연구 완료: ' + T.name + (T.unl.length ? ' (신규 장비 해금)' : ''), 'tech', [n.id]);
       if (T.unl.some((u) => G.UNITS[u]) && Sim.auto(n, 'autoProduction')) Sim.autoProd(n);
     }
   };
@@ -281,8 +282,7 @@
     a.rel[b.id] = Math.min(a.rel[b.id] || 0, -60); b.rel[a.id] = Math.min(b.rel[a.id] || 0, -60);
     b.stabMod += 5; a.stabMod -= 3;
     G.S.peaceOffers = G.S.peaceOffers.filter((o) => !((o.from === a.id && o.to === b.id) || (o.from === b.id && o.to === a.id)));
-    const pn = G.S.player ? G.S.player.nation : -1;
-    Sim.log('⚔ ' + a.name + '이(가) ' + b.name + '에 선전포고! ' + (reason || ''), 'war', pn === a.id || pn === b.id);
+    Sim.log('⚔ ' + a.name + '이(가) ' + b.name + '에 선전포고! ' + (reason || ''), 'war', [a.id, b.id]);
   };
   Sim.makePeace = function (w, msg) {
     const i = G.S.wars.indexOf(w);
@@ -292,8 +292,7 @@
     A.rel[B.id] = -20; B.rel[A.id] = -20;
     A.peaceCd = 60; B.peaceCd = 60;
     G.S.peaceOffers = G.S.peaceOffers.filter((o) => !((o.from === w.a && o.to === w.b) || (o.from === w.b && o.to === w.a)));
-    const pn = G.S.player ? G.S.player.nation : -1;
-    Sim.log('🕊 ' + A.name + '와(과) ' + B.name + ' 강화 조약 체결. ' + (msg || ''), 'war', pn === w.a || pn === w.b);
+    Sim.log('🕊 ' + A.name + '와(과) ' + B.name + ' 강화 조약 체결. ' + (msg || ''), 'war', [w.a, w.b]);
   };
 
   Sim.fronts = function () {
@@ -306,20 +305,25 @@
 
   Sim.wars = function () {
     const S = G.S, fronts = Sim.fronts(), fc = {};
-    for (const f of fronts) { fc[f.w.a] = (fc[f.w.a] || 0) + 1; fc[f.w.b] = (fc[f.w.b] || 0) + 1; }
+    const pri = (N, pid) => G.clamp(N.frontPri[pid] || 1, 0.2, 3);
+    for (const f of fronts) { fc[f.w.a] = (fc[f.w.a] || 0) + pri(Sim.N(f.w.a), f.pa.id); fc[f.w.b] = (fc[f.w.b] || 0) + pri(Sim.N(f.w.b), f.pb.id); }
+    const posture = (N, pid) => ({ attack: [1.35, 0.9], hold: [0.15, 1.25] }[N.frontPosture[pid]] || [1, 1]);
+    const bonus = (nid, a, b) => { const fb = H().frontBonus; if (!fb) return { air: 0, atk: 0 }; const x = fb(nid, a), y = fb(nid, b); return { air: x.air + y.air, atk: x.atk + y.atk }; };
     for (const f of fronts) {
       const { w, pa, pb } = f;
       if (pa.owner !== w.a || pb.owner !== w.b) continue;
       const A = Sim.N(w.a), B = Sim.N(w.b);
       if (A.dead || B.dead) continue;
-      const PA = Sim.power(A), PB = Sim.power(B), sA = 1 / fc[A.id], sB = 1 / fc[B.id];
-      const supA = PA.air / (PA.air + PB.air + PB.aa * 0.6 + 1), supB = PB.air / (PB.air + PA.air + PA.aa * 0.6 + 1);
-      const stA = G.STANCES[A.policy.stance], stB = G.STANCES[B.policy.stance];
-      const offA = (PA.atk + PA.airAtk * supA * 1.5 + (pb.coastal ? PA.nav * 0.3 : 0)) * sA * stA.off;
-      const offB = (PB.atk + PB.airAtk * supB * 1.5 + (pa.coastal ? PB.nav * 0.3 : 0)) * sB * stB.off;
+      const PA = Sim.power(A), PB = Sim.power(B), sA = pri(A, pa.id) / fc[A.id], sB = pri(B, pb.id) / fc[B.id];
+      const bA = bonus(A.id, pa.id, pb.id), bB = bonus(B.id, pa.id, pb.id);
+      const airA = PA.air * sA + bA.air, airB = PB.air * sB + bB.air;
+      const supA = airA / (airA + airB + PB.aa * sB * 0.6 + 1), supB = airB / (airB + airA + PA.aa * sA * 0.6 + 1);
+      const stA = G.STANCES[A.policy.stance], stB = G.STANCES[B.policy.stance], poA = posture(A, pa.id), poB = posture(B, pb.id);
+      const offA = ((PA.atk + PA.airAtk * supA * 1.5 + (pb.coastal ? PA.nav * 0.3 : 0)) * sA * stA.off + bA.atk * supA) * poA[0];
+      const offB = ((PB.atk + PB.airAtk * supB * 1.5 + (pa.coastal ? PB.nav * 0.3 : 0)) * sB * stB.off + bB.atk * supB) * poB[0];
       const fort = (p, N) => (1 + p.infra * 0.15 + (N.capital === p.id ? 0.5 : 0)) * (1 - (p.unrest || 0) / 250);
-      const defA = ((PA.def + PA.airAtk * supA * 0.4) * sA * stA.def + pa.pop * 0.03 + 5) * fort(pa, A);
-      const defB = ((PB.def + PB.airAtk * supB * 0.4) * sB * stB.def + pb.pop * 0.03 + 5) * fort(pb, B);
+      const defA = ((PA.def + PA.airAtk * supA * 0.4) * sA * stA.def + pa.pop * 0.03 + 5) * fort(pa, A) * poA[1];
+      const defB = ((PB.def + PB.airAtk * supB * 0.4) * sB * stB.def + pb.pop * 0.03 + 5) * fort(pb, B) * poB[1];
       const rA = offA / defB, rB = offB / defA;
       if (rA > 1) pb.control -= Math.min(4, (rA - 1) * 2);
       if (rB > 1) pa.control -= Math.min(4, (rB - 1) * 2);
@@ -350,7 +354,7 @@
         const ai = aiA ? A : aiB ? B : null, pl = ai === A ? B : A;
         if (ai && dur > 20 && ai.weariness > 45 && Math.random() < 0.03 && !S.peaceOffers.some((o) => o.from === ai.id && o.to === pl.id)) {
           S.peaceOffers.push({ from: ai.id, to: pl.id, day: S.day });
-          Sim.log('📜 ' + ai.name + '이(가) ' + pl.name + '에 강화를 제안했습니다. (외교 탭에서 수락 가능)', 'war', true);
+          Sim.log('📜 ' + ai.name + '이(가) ' + pl.name + '에 강화를 제안했습니다. (외교 탭에서 수락 가능)', 'war', [ai.id, pl.id]);
         }
       }
     }
@@ -364,14 +368,12 @@
     p.unrest = reason === 'war' ? 70 : reason === 'annex' ? 25 : 0;
     if (p.core === undefined) p.core = old;
     W().ownerDirty = true;
-    const pl = S.player;
-    if (pl && pl.rev && pl.rev.support) delete pl.rev.support[p.id];
     const on = Sim.N(old), nn = Sim.N(newOwner);
     if (on) { on.stabMod -= 6; if (on.capital === p.id) { const rest = Sim.provsOf(old); on.capital = rest.length ? rest[0].id : -1; on.stabMod -= 10; } }
-    const mine = pl && (pl.nation === old || pl.nation === newOwner);
+    const mine = [old, newOwner];
     if (reason === 'war') Sim.log('🏴 ' + p.name + ' 함락! ' + (on ? on.name : '무주지') + ' → ' + (nn ? nn.name : '무주지'), 'war', mine);
     else if (reason === 'annex') Sim.log('📌 ' + (nn ? nn.name : '') + '이(가) 무주지 ' + p.name + '을(를) 병합했습니다.', 'info', mine);
-    if (G.P && G.P.onProvinceTransfer) G.P.onProvinceTransfer(p, old, newOwner);
+    if (H().onTransfer) H().onTransfer(p, old, newOwner);
     if (on && !Sim.provsOf(old).length) Sim.kill(on, nn);
   };
 
@@ -379,9 +381,9 @@
     if (n.dead) return;
     n.dead = true;
     G.S.wars.filter((w) => w.a === n.id || w.b === n.id).forEach((w) => G.S.wars.splice(G.S.wars.indexOf(w), 1));
-    const pl = G.S.player;
-    Sim.log('☠ ' + n.name + '이(가) 멸망했습니다' + (by ? ' (' + by.name + '에 의해)' : '') + '.', 'major', pl && pl.nation === n.id);
-    if (pl && pl.nation === n.id && G.P) G.P.nationDied(n);
+    Sim.log('☠ ' + n.name + '이(가) 멸망했습니다' + (by ? ' (' + by.name + '에 의해)' : '') + '.', 'major', [n.id]);
+    n.leaderPid = null;
+    if (H().onNationDied) H().onNationDied(n);
   };
 
   Sim.nuke = function (att, prov) {
@@ -390,7 +392,7 @@
     if (!k || !tgt) return false;
     if (k !== 'u_ssbn') att.stock[k] -= 1; else att.stock[k] -= 0.34;
     const teff = Sim.eff(tgt), aeff = Sim.eff(att);
-    const pl = S.player, mine = pl && (pl.nation === att.id || pl.nation === tgt.id);
+    const mine = [att.id, tgt.id];
     if (k !== 'u_nuke' && Math.random() < teff.nukeDef * 0.6) {
       Sim.log('🛡 ' + tgt.name + '이(가) ' + att.name + '의 핵미사일을 요격했습니다!', 'major', mine);
       return true;
@@ -404,8 +406,8 @@
     tgt.stabMod -= 15; att.stabMod -= 10;
     tgt.nukedBy[att.id] = true;
     Sim.alive().forEach((n) => { if (n !== att) n.rel[att.id] = Math.max(-100, (n.rel[att.id] || 0) - 50); });
-    Sim.log('☢ ' + att.name + '이(가) ' + tgt.name + '의 ' + prov.name + '에 핵공격을 감행했습니다!', 'major', true);
-    if (G.Game && G.Game.onNuke) G.Game.onNuke(prov);
+    Sim.log('☢ ' + att.name + '이(가) ' + tgt.name + '의 ' + prov.name + '에 핵공격을 감행했습니다!', 'major', Sim.alive().map((x) => x.id));
+    if (H().onNuke) H().onNuke(prov);
     if (prov.control <= 0) Sim.transfer(prov, att.id, 'war');
     return true;
   };
@@ -423,7 +425,7 @@
         if (Sim.auto(n, 'autoDiplomacy') && !Sim.atWar(n.id, hg.id) && Sim.warsOf(hg.id).length && n.policy.stance !== 'pacifist' && n.peaceCd <= 0 && Math.random() < 0.06) Sim.declareWar(n, hg, '(패권국 견제 동맹 참전)');
       }
     }
-    if (!n.player && (S.day + n.id * 3) % 15 === 0) Sim.aiPolicy(n);
+    if (!n.leaderPid && (S.day + n.id * 3) % 15 === 0) Sim.aiPolicy(n);
     if (!Sim.auto(n, 'autoDiplomacy')) return;
     const st = G.STANCES[n.policy.stance], my = Sim.power(n), wars = Sim.warsOf(n.id);
     // 선전포고
@@ -468,7 +470,7 @@
 
   // ---------------------------------------------------------------- 정치
   Sim.politics = function () {
-    const S = G.S, pl = S.player;
+    const S = G.S;
     for (const n of Sim.alive()) {
       const gov = G.GOVS[n.gov], eff = Sim.eff(n), provs = Sim.provsOf(n.id);
       // 반란
@@ -480,7 +482,7 @@
       for (const p of provs) {
         if ((p.unrest || 0) > 40 && provs.length >= 2 && p.id !== n.capital && Math.random() < (p.unrest - 40) * 0.0004 * (1 - Math.min(0.8, eff.revRes))) {
           const core = Sim.N(p.core);
-          if (core && !core.dead && Sim.atWar(core.id, n.id) === false && Math.random() < 0.5) { Sim.transfer(p, core.id, 'revolt'); Sim.log('🔥 ' + p.name + ' 주민들이 봉기하여 ' + core.name + '(으)로 복귀했습니다!', 'major', pl && (pl.nation === n.id || pl.nation === core.id)); }
+          if (core && !core.dead && Sim.atWar(core.id, n.id) === false && Math.random() < 0.5) { Sim.transfer(p, core.id, 'revolt'); Sim.log('🔥 ' + p.name + ' 주민들이 봉기하여 ' + core.name + '(으)로 복귀했습니다!', 'major', [n.id, core.id]); }
           else Sim.rebellion(n, p, { name: p.name + ' 독립 공화국', frac: 0.06 });
           break;
         }
@@ -496,51 +498,41 @@
   };
 
   Sim.succeed = function (n, msg) {
-    const S = G.S, pl = S.player;
-    n.lastSucc = S.day;
-    if (n.player) {
-      // 플레이어 정권: 세습/당 체제에서는 유지
-      return;
-    }
-    // 플레이어가 고위 장성이면 지명 가능
-    if (pl && pl.nation === n.id && pl.rank >= 15 && Math.random() < 0.35 + (pl.rank - 15) * 0.15) {
-      G.P.becomeLeader(n, msg + ' 당신이 후계자로 지명되었습니다!');
-      return;
-    }
+    n.lastSucc = G.S.day;
+    if (n.leaderPid) return; // 플레이어 정권은 세습/당 체제에서 유지
+    const pid = H().successor ? H().successor(n) : null;
+    if (pid) { H().becomeLeader(n, pid, msg + ' 후계자로 지명되었습니다.'); return; }
     n.leader = G.genName();
-    Sim.log(n.name + ': ' + msg + ' 새 ' + Sim.title(n) + ' ' + n.leader, 'politics', pl && pl.nation === n.id);
+    Sim.log(n.name + ': ' + msg + ' 새 ' + Sim.title(n) + ' ' + n.leader, 'politics', [n.id]);
   };
 
   Sim.election = function (n) {
-    const S = G.S, pl = S.player;
+    const S = G.S;
     n.lastElection = S.day; n.lastSucc = S.day;
-    if (n.player) {
+    const cands = H().candidates ? H().candidates(n) : [];
+    if (n.leaderPid) {
       const pop = n.stability * 0.8 + 18 - n.weariness * 0.2;
-      if (Math.random() * 100 < pop) { Sim.log('🗳 ' + n.name + ' 선거: 당신이 재선에 성공했습니다! (지지율 ' + Math.round(pop) + '%)', 'major', true); n.stabMod += 4; }
-      else { G.P.loseLeadership(n, '선거에서 패배했습니다. (지지율 ' + Math.round(pop) + '%)'); n.leader = G.genName(); }
-      return;
+      if (Math.random() * 100 < pop) { Sim.log('🗳 ' + n.name + ' 선거: ' + n.leader + ' 재선 성공 (지지율 ' + Math.round(pop) + '%)', 'major', [n.id]); n.stabMod += 4; return; }
+      H().loseLeadership(n, '선거에서 패배했습니다. (지지율 ' + Math.round(pop) + '%)');
     }
-    if (pl && pl.nation === n.id && pl.candidate) {
-      pl.candidate = false;
-      const ch = G.clamp(15 + (pl.rank - 9) * 6 + (pl.popularity || 0), 5, 75);
-      if (Math.random() * 100 < ch) { G.P.becomeLeader(n, '🗳 선거에서 승리했습니다! (당선 확률 ' + Math.round(ch) + '%)'); return; }
-      Sim.log('🗳 ' + n.name + ' 선거에서 낙선했습니다. (당선 확률 ' + Math.round(ch) + '%)', 'politics', true);
+    for (const c of cands.sort((x, y) => y.chance - x.chance)) {
+      if (Math.random() * 100 < c.chance) { H().becomeLeader(n, c.pid, '🗳 선거에서 승리했습니다! (당선 확률 ' + Math.round(c.chance) + '%)'); return; }
+      Sim.log('🗳 ' + n.name + ' 선거: 후보 ' + c.name + ' 낙선 (당선 확률 ' + Math.round(c.chance) + '%)', 'politics', [n.id]);
     }
-    if (Math.random() < 0.5) { n.leader = G.genName(); Sim.log('🗳 ' + n.name + ' 선거: 정권 교체. 새 ' + Sim.title(n) + ' ' + n.leader, 'politics', pl && pl.nation === n.id); }
-    else Sim.log('🗳 ' + n.name + ' 선거: ' + n.leader + ' 재선.', 'politics', pl && pl.nation === n.id);
+    if (!n.leaderPid && Math.random() < 0.5) { n.leader = G.genName(); Sim.log('🗳 ' + n.name + ' 선거: 정권 교체. 새 ' + Sim.title(n) + ' ' + n.leader, 'politics', [n.id]); }
+    else if (!n.leaderPid) Sim.log('🗳 ' + n.name + ' 선거: ' + n.leader + ' 재선.', 'politics', [n.id]);
   };
 
   Sim.aiCoup = function (n) {
-    const pl = G.S.player;
     n.lastSucc = G.S.day;
-    if (n.player) {
-      if (n.policy.budget.security >= 20 && Math.random() < 0.6) { Sim.log('🛡 군부 쿠데타 시도를 진압했습니다! (치안 예산 효과)', 'major', true); n.stabMod += 3; return; }
-      G.P.loseLeadership(n, '군부 쿠데타로 실각했습니다!', true);
+    if (n.leaderPid) {
+      if (n.policy.budget.security >= 20 && Math.random() < 0.6) { Sim.log('🛡 ' + n.name + ': 군부 쿠데타 시도를 진압했습니다! (치안 예산 효과)', 'major', [n.id]); n.stabMod += 3; return; }
+      H().loseLeadership(n, '군부 쿠데타로 실각했습니다!', true);
     }
     const old = n.gov;
     if (Math.random() < 0.5) n.gov = G.pick(['junta', 'fascist', 'junta']);
     n.leader = G.genName(); n.stabMod += 8; n._eff = null;
-    Sim.log('💥 ' + n.name + '에서 쿠데타 발생! 새 ' + Sim.title(n) + ' ' + n.leader + (old !== n.gov ? ' (' + G.GOVS[n.gov].name + ' 수립)' : ''), 'major', pl && pl.nation === n.id);
+    Sim.log('💥 ' + n.name + '에서 쿠데타 발생! 새 ' + Sim.title(n) + ' ' + n.leader + (old !== n.gov ? ' (' + G.GOVS[n.gov].name + ' 수립)' : ''), 'major', [n.id]);
   };
 
   Sim.rebellion = function (n, p, opts) {
@@ -551,11 +543,10 @@
     const stock = {};
     for (const u in n.stock) { const take = n.stock[u] * frac * (opts.provIds ? opts.provIds.length : 1) / provs.length; stock[u] = take; n.stock[u] -= take; }
     const name = opts.name || p.name + ' ' + G.pick(['해방전선', '인민공화국', '자유국', '독립공화국', '혁명정부']);
-    const r = Sim.createNation({ name, gov, provinces: opts.provIds || [p.id], capital: p.id, techs: Object.keys(n.techs), stock, treasury: 4000, stance: 'defensive', player: !!opts.player, leader: opts.leader, manpower: 2000 });
+    const r = Sim.createNation({ name, gov, provinces: opts.provIds || [p.id], capital: p.id, techs: Object.keys(n.techs), stock, treasury: 4000, stance: 'defensive', leaderPid: opts.leaderPid, leader: opts.leader, manpower: 2000 });
     r.stability = 55;
     n.stabMod -= 10;
-    const pl = G.S.player;
-    Sim.log('🔥 ' + n.name + '에서 반란 발생! ' + r.name + ' 수립.', 'major', pl && (pl.nation === n.id || opts.player));
+    Sim.log('🔥 ' + n.name + '에서 반란 발생! ' + r.name + ' 수립.', 'major', [n.id, r.id]);
     Sim.declareWar(n, r, '반란 진압');
     return r;
   };

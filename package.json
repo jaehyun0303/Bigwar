@@ -1,0 +1,24 @@
+{
+  "name": "bigwar",
+  "version": "1.0.0",
+  "description": "3D 오픈월드 전쟁·국가경영 멀티플레이 게임",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jaehyun0303/Bigwar.git"
+  },
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/jaehyun0303/Bigwar/issues"
+  },
+  "homepage": "https://github.com/jaehyun0303/Bigwar#readme",
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.23.1"
+  },
+  "private": true
+}
