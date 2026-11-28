@@ -4,7 +4,7 @@
 (function () {
   const G = (typeof window !== 'undefined' ? window : globalThis).G;
   const W = 2048, H = 2048, T = 25;
-  const TT = { WATER: 0, SAND: 1, GRASS: 2, FOREST: 3, ROAD: 4, BUILD: 5, BRIDGE: 6, BASE: 7, PLAZA: 8, PARK: 9, RUNWAY: 10, DESERT: 11, SNOW: 12, ROCK: 13, JUNGLE: 14, TUNDRA: 15 };
+  const TT = { WATER: 0, SAND: 1, GRASS: 2, FOREST: 3, ROAD: 4, BUILD: 5, BRIDGE: 6, BASE: 7, PLAZA: 8, PARK: 9, RUNWAY: 10, DESERT: 11, SNOW: 12, ROCK: 13, JUNGLE: 14, TUNDRA: 15, RUBBLE: 16 };
   const World = (G.World = { W, H, T, TT, PW: W * T, PH: H * T, CS: 8 });
   World.BIOME_NAMES = { 0: '바다', 1: '해안', 2: '초원', 3: '온대림', 11: '사막', 12: '설원', 13: '산악', 14: '열대우림', 15: '툰드라' };
 

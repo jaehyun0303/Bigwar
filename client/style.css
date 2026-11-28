@@ -206,3 +206,9 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 #wp-mark { color: #ffd36b; font-size: 22px; text-shadow: 0 0 4px #000; line-height: 1; }
 #wp-txt { color: #ffd36b; font-size: 11px; font-weight: bold; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 @media (pointer: coarse), (max-width: 760px) { #hud-obj { top: 64px; font-size: 11px; max-width: 36vw; padding: 4px 7px; } #hud-obj .ob-hint { display: none; } }
+
+#hitm { position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
+#hitm::before, #hitm::after { content: ''; position: absolute; left: 12px; top: -2px; width: 2.5px; height: 30px; background: #fff; box-shadow: 0 0 3px #000; }
+#hitm::before { transform: rotate(45deg); } #hitm::after { transform: rotate(-45deg); }
+#hitm.kill::before, #hitm.kill::after { background: #ff3030; width: 3.5px; }
+#crosshair { transition: transform 0.05s; }

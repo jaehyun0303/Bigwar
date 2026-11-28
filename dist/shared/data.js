@@ -172,14 +172,18 @@
   t('fut_antigrav', 'fut', '반중력 장치', ['fut_supercond', 'fut_fusion', 'rkt_space'], { gdp: 0.1 }, [], '중력장을 상쇄하는 장치. 인류의 이동 방식을 바꾼다.');
   t('fut_hover', 'fut', '반중력 호버탱크', ['fut_antigrav', 'fut_railgun'], { powArm: 0.2 }, ['u_hover'], '지면·수면 위를 떠서 고속 기동하는 전차. B: 도약 부스트(120m 순간 이동).');
   t('fut_gravfighter', 'fut', '반중력 전투기', ['fut_antigrav', 'air_stealth'], { powAir: 0.2 }, ['u_grav'], '실속이 없는 전투기. 공중 정지·수직 이착륙, B: 초공간 도약(300m).');
-  t('fut_gravpack', 'fut', '반중력 강화갑옷', ['fut_antigrav', 'fut_exo'], { fly: 1, garmor: 0.35, hp: 0.4 }, [], '강화 외골격에 반중력 장치를 내장. 무거운 장갑판의 무게를 없애 기동력이 폭증: 다단 점프(Space 최대 4회), 초공간 도약(X, 35m 순간이동 3회 충전), 공중 자유 이동, 활공(Space 유지), 지상 이동 +40%, 피해 35% 감소, 추락 피해 무시.');
+  t('fut_gravpack', 'fut', '반중력 강화갑옷', ['fut_antigrav', 'fut_exo'], { fly: 1, garmor: 0.35, hp: 0.4 }, [], '강화 외골격에 반중력 장치를 내장. 장갑의 무게를 없애 기동력이 폭증: 다단 점프(Space 4회), 대시 도약(X, 고속 돌진), 공간 도약(Z, 조준점으로 순간이동), 공중 자유 이동·활공, 지상 이동 +40%, 피해 35% 감소, 추락 피해 무시. 도약은 횟수 제한 없음.');
   t('fut_gravhull', 'fut', '반중력 장갑 (차량·함정)', ['fut_antigrav', 'arm_composite'], { powArm: 0.2, varmor: 0.25 }, [], '차체에 반중력장을 걸어 충격을 분산. 아군 차량·함정이 받는 피해 25% 감소.');
   t('fut_orbital', 'fut', '궤도 폭격 (신의 지팡이)', ['ele_satellite', 'fut_railgun', 'fut_megastruct'], {}, ['u_orbital'], '궤도에서 텅스텐 봉을 떨어뜨리는 비핵 전략 무기.');
   t('fut_shield', 'fut', '에너지 방어막', ['fut_plasma', 'fut_antigrav'], { powArm: 0.3, aa: 0.3, nukeDef: 0.4 }, [], '도시와 차량을 감싸는 역장.');
   t('fut_qnet', 'fut', '양자 지휘망', ['ele_quantum', 'doc_multidomain'], { pow: 0.2, res: 0.15 }, [], '도청 불가능한 실시간 전장 네트워크.');
   t('fut_agi', 'fut', '범용 인공지능', ['ele_quantum', 'fut_qnet'], { res: 0.5, ind: 0.2 }, [], '인간 수준을 넘어선 AI가 연구를 주도한다.');
   t('fut_antimatter', 'fut', '반물질 탄두', ['fut_agi', 'fut_fusion', 'nuc_hbomb'], { nukePow: 2 }, ['u_antimatter'], '수소폭탄의 수백 배 위력.');
-  t('fut_singularity', 'fut', '기술적 특이점', ['fut_agi', 'fut_shield', 'fut_antimatter', 'fut_gravfighter'], { ind: 0.3, gdp: 0.3, res: 0.3, pow: 0.3, stab: 10 }, [], '문명이 다음 단계로 도약한다.');
+  t('fut_energygun', 'fut', '에너지건', ['fut_laser', 'fut_fusion'], { powInf: 0.15 }, ['w_energy'], '휴대용 핵융합 셀로 고에너지 탄을 연사. 낙차·탄약 걱정 없음.');
+  t('fut_gravgun', 'fut', '반중력 에너지건', ['fut_energygun', 'fut_antigrav'], { powInf: 0.1 }, ['w_gravgun'], '착탄점에 반중력장을 터뜨려 적을 공중으로 날려버린다. 차량도 들어 올린다.');
+  t('fut_blade', 'fut', '에너지 블레이드', ['fut_plasma', 'fut_exo'], { powInf: 0.1 }, ['w_blade'], '플라즈마 칼날. 장갑도 베어낸다. 반중력 도약과 조합하면 최강의 근접전.');
+  t('fut_juggernaut', 'fut', '저거넛 캐논', ['fut_shield', 'fut_agi', 'nuc_hbomb'], { nukePow: 1 }, ['u_juggernaut'], '에너지계의 수소폭탄. 응축된 핵융합 에너지를 한 점에 쏟아부어 수소폭탄보다 강력하며, 방사능 낙진이 없다.');
+  t('fut_singularity', 'fut', '기술적 특이점', ['fut_agi', 'fut_shield', 'fut_antimatter', 'fut_gravfighter', 'fut_juggernaut'], { ind: 0.3, gdp: 0.3, res: 0.3, pow: 0.3, stab: 10 }, [], '문명이 다음 단계로 도약한다.');
 
   // tier/cost 계산
   const TECH = {};
@@ -261,6 +265,7 @@
   u('u_laseraa', '레이저 방공 대대', 'fut_laser', 'aa', 'powArt', 3500, 120, 100, { aa: 80, def: 8 });
   u('u_grav', '반중력 전투비행대', 'fut_gravfighter', 'air', 'powAir', 12000, 380, 30, { air: 120, atk: 50, def: 8 });
   u('u_orbital', '궤도 폭격 위성', 'fut_orbital', 'msl', 'pow', 6000, 200, 0, { strike: 120 });
+  u('u_juggernaut', '저거넛 캐논', 'fut_juggernaut', 'nuke', 'pow', 30000, 700, 0, { nuke: 1 });
   u('u_antimatter', '반물질 탄두', 'fut_antimatter', 'nuke', 'pow', 40000, 900, 0, { nuke: 1 });
   G.UNITS = U;
   G.UNIT_ORDER = Object.keys(U);
@@ -277,6 +282,9 @@
     lmg: { name: '경기관총', dmg: 22, rate: 12, spread: 0.035, speed: 850, range: 600, mag: 100, reload: 4.5, auto: true, airHit: true, price: 5000, tech: 'inf_lmg' },
     sniper: { name: '저격총', dmg: 140, rate: 0.7, spread: 0.0015, speed: 900, range: 1300, mag: 5, reload: 3, price: 7000, tech: 'inf_sniper' },
     rpg: { name: 'RPG 로켓', dmg: 420, splash: 6, rate: 0.4, spread: 0.01, speed: 140, range: 400, mag: 1, reload: 3, proj: 'rocket', anti: true, price: 9000, tech: 'inf_rpg' },
+    energy: { name: '에너지건', dmg: 48, rate: 9, spread: 0.006, speed: 1600, range: 900, mag: 80, reload: 1.5, auto: true, airHit: true, proj: 'energy', anti: true, price: 32000, tech: 'fut_energygun' },
+    gravgun: { name: '반중력 에너지건', dmg: 160, splash: 9, rate: 1.6, spread: 0.004, speed: 700, range: 700, mag: 12, reload: 2.2, proj: 'grav', anti: true, gravity: true, price: 45000, tech: 'fut_gravgun' },
+    blade: { name: '에너지 블레이드', dmg: 420, rate: 2.2, spread: 0, speed: 0, range: 5, mag: 999, reload: 0, melee: true, anti: true, price: 30000, tech: 'fut_blade' },
     laser: { name: '레이저 소총', dmg: 34, rate: 12, spread: 0.002, speed: 20000, range: 800, mag: 60, reload: 2.5, auto: true, airHit: true, proj: 'laser', price: 25000, tech: 'fut_laser' },
     rail: { name: '휴대용 레일건', dmg: 300, rate: 0.8, spread: 0.001, speed: 4000, range: 1500, mag: 6, reload: 3, anti: true, airHit: true, price: 30000, tech: 'fut_railgun' },
     plasma: { name: '플라즈마 발사기', dmg: 550, splash: 9, rate: 0.6, spread: 0.01, speed: 260, range: 600, mag: 4, reload: 3, proj: 'plasma', anti: true, price: 40000, tech: 'fut_plasma' },
@@ -299,8 +307,8 @@
     v_agm: { name: '공대지 미사일', dmg: 600, splash: 10, rate: 1, spread: 0, speed: 380, range: 4000, mag: 4, reload: 0, proj: 'missile', homing: 'ground', anti: true, tech: 'rkt_guided' },
     v_bomb: { name: '항공 폭탄', dmg: 1000, splash: 30, rate: 2, spread: 0, speed: 0, range: 0, mag: 6, reload: 0, proj: 'bomb', anti: true },
   };
-  G.PERSONAL_WEAPONS = ['pistol', 'shotgun', 'rifle', 'smg', 'ar', 'lmg', 'sniper', 'rpg', 'laser', 'rail', 'plasma'];
-  G.WEAPON_RANK = { pistol: 0, shotgun: 0, rifle: 0, smg: 1, ar: 2, lmg: 3, sniper: 4, rpg: 4, laser: 3, rail: 6, plasma: 7 };
+  G.PERSONAL_WEAPONS = ['pistol', 'shotgun', 'rifle', 'smg', 'ar', 'lmg', 'sniper', 'rpg', 'laser', 'rail', 'plasma', 'energy', 'gravgun', 'blade'];
+  G.WEAPON_RANK = { pistol: 0, shotgun: 0, rifle: 0, smg: 1, ar: 2, lmg: 3, sniper: 4, rpg: 4, laser: 3, rail: 6, plasma: 7, energy: 5, gravgun: 7, blade: 4 };
 
   // ============================== 탑승 장비 (L=전장, W=전폭/익폭, H=높이, m) ==============================
   G.VEHICLES = {

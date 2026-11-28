@@ -389,17 +389,19 @@
 
   Sim.nuke = function (att, prov) {
     const S = G.S, tgt = Sim.N(prov.owner);
-    const k = ['u_icbm', 'u_nukem', 'u_ssbn', 'u_nuke'].find((u) => (att.stock[u] || 0) >= 1);
+    const k = (prov._jugg ? ['u_juggernaut'] : ['u_icbm', 'u_nukem', 'u_ssbn', 'u_nuke']).find((u) => (att.stock[u] || 0) >= 1);
+    delete prov._jugg;
     if (!k || !tgt) return false;
     if (k !== 'u_ssbn') att.stock[k] -= 1; else att.stock[k] -= 0.34;
     const teff = Sim.eff(tgt), aeff = Sim.eff(att);
     const mine = [att.id, tgt.id];
-    if (k !== 'u_nuke' && Math.random() < teff.nukeDef * 0.6) {
+    const jg = k === 'u_juggernaut';
+    if (k !== 'u_nuke' && !jg && Math.random() < teff.nukeDef * 0.6) {
       Sim.log('🛡 ' + tgt.name + '이(가) ' + att.name + '의 핵미사일을 요격했습니다!', 'major', mine);
       return true;
     }
-    const pow = 1 + aeff.nukePow, def = 1 - Math.min(0.6, teff.nukeDef * 0.5);
-    prov.pop *= 1 - 0.55 * pow * def;
+    const pow = (1 + aeff.nukePow) * (jg ? 2.5 : 1), def = 1 - Math.min(0.6, teff.nukeDef * 0.5) * (jg ? 0.5 : 1);
+    prov.pop *= Math.max(0.05, 1 - 0.55 * pow * def);
     prov.pop = Math.max(20, prov.pop);
     prov.control -= 70 * def;
     prov.infra = Math.max(0.5, prov.infra - 1);
@@ -407,10 +409,25 @@
     tgt.stabMod -= 15; att.stabMod -= 10;
     tgt.nukedBy[att.id] = true;
     Sim.alive().forEach((n) => { if (n !== att) n.rel[att.id] = Math.max(-100, (n.rel[att.id] || 0) - 50); });
-    Sim.log('☢ ' + att.name + '이(가) ' + tgt.name + '의 ' + prov.name + '에 핵공격을 감행했습니다!', 'major', Sim.alive().map((x) => x.id));
-    if (H().onNuke) H().onNuke(prov);
+    Sim.log((jg ? '⚡ ' + att.name + '이(가) ' + tgt.name + '의 ' + prov.name + '에 저거넛 캐논을 발사했습니다! 도시가 증발했습니다.' : '☢ ' + att.name + '이(가) ' + tgt.name + '의 ' + prov.name + '에 핵공격을 감행했습니다!'), 'major', Sim.alive().map((x) => x.id));
+    if (H().onNuke) H().onNuke(prov, jg);
     if (prov.control <= 0) Sim.transfer(prov, att.id, 'war');
     return true;
+  };
+
+  Sim.missileStrike = function (att, prov) {
+    const k = ['u_cm', 'u_bm', 'u_orbital'].find((u) => (att.stock[u] || 0) >= 1);
+    const tgt = Sim.N(prov.owner);
+    if (!k || !tgt) return '사용 가능한 미사일이 없습니다. (순항/탄도 미사일·궤도 폭격 생산 필요)';
+    att.stock[k] -= 1;
+    const U = G.UNITS[k], teff = Sim.eff(tgt);
+    if (k !== 'u_orbital' && Math.random() < Math.min(0.6, Sim.power(tgt).aa / 30000 + teff.nukeDef * 0.3)) { Sim.log('🛡 ' + tgt.name + '이(가) ' + att.name + '의 ' + U.name + '을(를) 요격했습니다.', 'war', [att.id, tgt.id]); return null; }
+    prov.control -= U.strike * 0.25; prov.infra = Math.max(0.5, prov.infra - U.strike / 400);
+    Sim.attrit(tgt, U.strike / 6000); tgt.stabMod -= 2;
+    Sim.log('🚀 ' + att.name + '의 ' + U.name + '이(가) ' + prov.name + '을(를) 타격했습니다!', 'war', [att.id, tgt.id]);
+    if (H().onStrike) H().onStrike(prov, k);
+    if (prov.control <= 0) Sim.transfer(prov, att.id, 'war');
+    return null;
   };
 
   // ---------------------------------------------------------------- AI

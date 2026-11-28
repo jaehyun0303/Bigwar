@@ -211,6 +211,12 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 #wp-txt { color: #ffd36b; font-size: 11px; font-weight: bold; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 @media (pointer: coarse), (max-width: 760px) { #hud-obj { top: 64px; font-size: 11px; max-width: 36vw; padding: 4px 7px; } #hud-obj .ob-hint { display: none; } }
 
+#hitm { position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
+#hitm::before, #hitm::after { content: ''; position: absolute; left: 12px; top: -2px; width: 2.5px; height: 30px; background: #fff; box-shadow: 0 0 3px #000; }
+#hitm::before { transform: rotate(45deg); } #hitm::after { transform: rotate(-45deg); }
+#hitm.kill::before, #hitm.kill::after { background: #ff3030; width: 3.5px; }
+#crosshair { transition: transform 0.05s; }
+
 html, body { height: 100%; background: #0d1117; }
 </style>
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
@@ -231,6 +237,7 @@ html, body { height: 100%; background: #0d1117; }
     </div>
     <div id="hud-br"><div id="hud-weapon"></div></div>
     <div id="crosshair"></div>
+    <div id="hitm"></div>
     <div id="flighthud" class="hidden">
       <div id="fh-spd"></div><div id="fh-alt"></div><div id="fh-hdg"></div><div id="fh-thr"></div><div id="fh-wpn"></div>
       <div id="fh-pipper"></div><div id="fh-horizon"></div>

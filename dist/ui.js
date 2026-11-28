@@ -492,6 +492,10 @@
       const ann = [];
       Sim().provsOf(n.id).forEach((p) => G.World.adj[p.id].forEach((q) => { if (S0.provinces[q].owner === -1 && !ann.includes(q)) ann.push(q); }));
       const pw = Sim().power(n);
+      const enemyProvs = S0.provinces.filter((p) => p.owner >= 0 && Sim().atWar(n.id, p.owner));
+      const msl = ['u_cm', 'u_bm', 'u_orbital'].map((u) => Math.floor(n.stock[u] || 0)), jg = Math.floor(n.stock.u_juggernaut || 0);
+      h += '<div class="grid2"><div class="card"><h3>🚀 전략 타격 (순항 ' + msl[0] + ' · 탄도 ' + msl[1] + ' · 궤도 ' + msl[2] + ')</h3>' + (enemyProvs.length && msl.some((x) => x > 0) ? enemyProvs.map((p) => btn('strike', p.id, '🚀 ' + e(p.name))).join('') : '<p class="hint">' + (enemyProvs.length ? '미사일이 없습니다. 미사일 테크(순항/탄도)를 연구하고 군수 탭에서 생산하세요.' : '교전 중인 적이 없습니다.') + '</p>') + '</div>';
+      h += '<div class="card"><h3>⚡ 저거넛 캐논 (보유 ' + jg + ')</h3>' + (jg && enemyProvs.length ? enemyProvs.map((p) => btn('jugg', p.id, '⚡ ' + e(p.name), false, 'danger')).join('') + '<p class="warn">수소폭탄보다 강력. 도시가 증발합니다.</p>' : '<p class="hint">미래 과학 → 저거넛 캐논 연구 후 생산</p>') + '</div></div>';
       h += '<div class="grid2"><div class="card"><h3>무주지 병합 ($6,000)</h3>' + (ann.length ? ann.map((q) => btn('annex', q, e(S0.provinces[q].name) + ' 병합')).join('') : '<p class="hint">인접 무주지 없음</p>') + '</div><div class="card"><h3>☢ 핵 공격 (보유 ' + pw.nukes + ')</h3>';
       if (pw.nukes > 0) h += S0.provinces.filter((p) => p.owner >= 0 && Sim().atWar(n.id, p.owner)).map((p) => btn('nuke', p.id, '☢ ' + e(p.name), false, 'danger')).join('') + '<p class="warn">전 세계 관계 악화 · 안정도 하락</p>';
       else h += '<p class="hint">핵무기 없음</p>';
@@ -548,8 +552,8 @@
   UI.tabs.log = () => '<h2>기록</h2><div class="loglist">' + S().log.slice().reverse().map((x) => '<div class="l-' + x.type + '">D+' + x.day + ' ' + e(x.msg) + '</div>').join('') + '</div>';
   UI.tabs.settings = function () {
     const C = G.Client;
-    return '<h2>설정</h2><div class="grid2"><div class="card"><h3>조작</h3><label>마우스 감도 <input type="range" min="0.0005" max="0.006" step="0.0005" value="' + C.sens + '" data-c="sens"></label><label class="chk"><input type="checkbox" data-c="invert"' + (C.invert ? ' checked' : '') + '> 마우스 상하 반전</label><p class="hint">서버 하루 = ' + S().daySec + '초 · 다음 날까지 ' + Math.round(S().dayLeft || 0) + '초</p></div>' +
-      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>함선</b>: W/S 기관(전진·후진) · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장 1~4 · 잠수함 Z 잠항 / Space 부상 · 해안 근처에서 E 하선 · 병기창에서 출항, 암시장에서 보트 구매<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 강화갑옷</b>: Space 점프(공중에서 3번 더) · Space 유지 활공 · X 초공간 도약(35m, 3회 충전) · 공중 자유 이동<br><b>호버탱크·반중력 전투기</b>: B 도약 부스트<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · N 추적 임무 변경 · M 지도 · Enter 채팅(Tab 채널 전환) · ` 관리자(테스트) · 휠 카메라 거리</p></div></div>';
+    return '<h2>설정</h2><div class="grid2"><div class="card"><h3>조작</h3><label>마우스 감도 <input type="range" min="0.0005" max="0.006" step="0.0005" value="' + C.sens + '" data-c="sens"></label><label class="chk"><input type="checkbox" data-c="invert"' + (C.invert ? ' checked' : '') + '> 마우스 상하 반전</label><label class="chk"><input type="checkbox" data-c="assist"' + (C.assist ? ' checked' : '') + '> 비행 보조 (전투기가 보는 방향으로 자동 선회, 모바일 권장)</label><p class="hint">서버 하루 = ' + S().daySec + '초 · 다음 날까지 ' + Math.round(S().dayLeft || 0) + '초</p></div>' +
+      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>함선</b>: W/S 기관(전진·후진) · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장 1~4 · 잠수함 Z 잠항 / Space 부상 · 해안 근처에서 E 하선 · 병기창에서 출항, 암시장에서 보트 구매<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 강화갑옷</b>: Space 점프(공중에서 3번 더) · Space 유지 활공 · X 대시 도약 · Z 공간 도약(조준점으로 순간이동) · 무제한<br><b>보병</b>: 우클릭 정조준(줌·탄퍼짐 감소)<br><b>호버탱크·반중력 전투기</b>: B 도약 부스트<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · N 추적 임무 변경 · M 지도 · Enter 채팅(Tab 채널 전환) · ` 관리자(테스트) · 휠 카메라 거리</p></div></div>';
   };
 
   // ------------------------------------------------------------ 대화창
@@ -614,6 +618,8 @@
     acceptPeace(v) { act('acceptPeace', { v: +v }); },
     gift(v) { act('gift', { v: +v }); },
     annex(v) { act('annex', { v: +v }); },
+    strike(v) { act('strike', { v: +v }); },
+    jugg(v) { UI.ask('저거넛 캐논을 ' + S().provinces[v].name + '에 발사합니까? 도시가 증발합니다.', () => act('jugg', { v: +v })); },
     nuke(v) { UI.ask('정말로 ' + S().provinces[v].name + '에 핵공격을 하시겠습니까?', () => act('nuke', { v: +v })); },
     leave() { UI.ask('전역하시겠습니까?', () => act('leave')); },
     runElection() { act('runElection'); },
@@ -657,6 +663,7 @@
     appoint(el) { act('appoint', { post: el.dataset.k, v: el.value || null }); },
     sens(el) { G.Client.sens = +el.value; },
     invert(el) { G.Client.invert = el.checked; },
+    assist(el) { G.Client.assist = el.checked; },
   };
   document.addEventListener('click', (ev) => { const t = ev.target.closest('[data-a]'); if (!t || t.disabled) return; const f = UI.acts[t.dataset.a]; if (f) { ev.preventDefault(); f(t.dataset.v); } });
   document.addEventListener('change', (ev) => { const t = ev.target.closest('[data-c]'); if (t && UI.changes[t.dataset.c]) UI.changes[t.dataset.c](t); });
