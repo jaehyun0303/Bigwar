@@ -33,6 +33,7 @@
     document.body.appendChild(d);
   };
   UI.float = function (msg) { const d = document.createElement('div'); d.className = 'floater'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 1600); };
+  UI.redFlash = function () { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:#ff2010;opacity:0.75;z-index:45;transition:opacity 2.5s;pointer-events:none'; document.body.appendChild(d); setTimeout(() => (d.style.opacity = 0), 300); setTimeout(() => d.remove(), 3000); };
   UI.nukeFlash = function () { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:45;transition:opacity 3s;pointer-events:none'; document.body.appendChild(d); setTimeout(() => (d.style.opacity = 0), 400); setTimeout(() => d.remove(), 3500); };
 
   // ------------------------------------------------------------ HUD
@@ -437,7 +438,7 @@
     if (!d || !x) return;
     const unl = x.unl.map((u) => (G.UNITS[u] ? '🛡 ' + G.UNITS[u].name : G.WEAPONS[u.slice(2)] ? '🔫 ' + G.WEAPONS[u.slice(2)].name : u));
     const veh = G.MIL_VEHICLES.filter((k) => G.VEHICLES[k].units.some((u) => x.unl.includes(u))).map((k) => '🚙 ' + G.VEHICLES[k].name + ' 탑승');
-    d.innerHTML = '<b style="color:' + G.BRANCHES[x.br].color + '">[' + G.BRANCHES[x.br].name + '] ' + e(x.name) + '</b> — ' + x.cost + ' RP' + (n.techs[id] ? ' ✅' : '') + '<br>' + e(x.desc) + (x.req.length ? '<br>선행: ' + x.req.map((r) => (n.techs[r] ? '✅' : '❌') + e(G.TECH[r].name)).join(', ') : '') + (Object.keys(x.eff).length ? '<br>효과: ' + G.effText(x.eff) : '') + (unl.length || veh.length ? '<br>해금: ' + unl.concat(veh).join(', ') : '');
+    d.innerHTML = '<b style="color:' + G.BRANCHES[x.br].color + '">[' + G.BRANCHES[x.br].name + '] ' + e(x.name) + '</b> — ' + x.cost + ' RP' + (n.techs[id] ? ' ✅' : '') + '<br>' + e(x.desc) + (x.req.length ? '<br>선행: ' + x.req.map((r) => (n.techs[r] ? '✅' : '❌') + e(G.TECH[r].name)).join(', ') : '') + (x.br === 'fut' && !Sim().alienFallen() ? '<br><span class="warn">🔒 외계 제국을 몰락시켜야 연구 가능 (외교 탭 → 우주)</span>' : '') + (Object.keys(x.eff).length ? '<br>효과: ' + G.effText(x.eff) : '') + (unl.length || veh.length ? '<br>해금: ' + unl.concat(veh).join(', ') : '');
   };
   UI.drawTechLines = function () {
     const svg = $('techsvg');
@@ -488,6 +489,23 @@
       h += '</tr>';
     }
     h += '</table>';
+    // 연합
+    const als = S0.alliances || [], myAl = als.find((a) => a.members.includes(n.id));
+    h += '<div class="card"><h3>🤝 연합</h3>' + (als.length ? als.map((a) => '<div><b>' + e(a.name) + '</b> — ' + a.members.map((m) => '<span style="color:' + S0.nations[m].color + '">■</span>' + e(S0.nations[m].name) + (a.leader === m ? '(맹주)' : '')).join(', ') + '</div>').join('') : '<p class="hint">결성된 연합이 없습니다.</p>');
+    if (ed) {
+      if (!myAl) h += '<p><input id="alname" value="' + e(n.name.split(' ')[0]) + ' 연합" style="width:180px"> ' + btn('allyCreate', '', '연합 창설') + '</p>';
+      else {
+        h += '<p>가입 초대: ' + Sim().alive().filter((x) => x.id !== n.id && !als.some((a) => a.members.includes(x.id))).map((x) => btn('allyInvite', x.id, e(x.name))).join('') + '</p>';
+        const foes = [...new Set(myAl.members.flatMap((m) => Sim().warsOf(m).map((w) => Sim().enemyOf(w, m))))].filter((f) => !myAl.members.includes(f));
+        if (foes.length) h += '<p>동맹국 참전 요청: ' + foes.map((f) => btn('allyCall', f, '⚔ ' + e(S0.nations[f].name))).join('') + '</p>';
+        h += btn('allyLeave', '', '연합 탈퇴', false, 'danger');
+      }
+      const invs = (S0.allyInvites || []).filter((x) => x.to === n.id);
+      if (invs.length) h += '<p>받은 초대: ' + invs.map((x) => { const a = als.find((y) => y.id === x.al); return a ? btn('allyAccept', a.id, e(a.name) + ' 가입') : ''; }).join('') + '</p>';
+    }
+    h += '<p class="hint">연합 회원국이 공격받으면 다른 회원국이 자동으로 참전합니다(상호 방위). 회원국끼리는 전쟁할 수 없습니다.</p></div>';
+    const A = S0.alien || {};
+    h += '<div class="card"><h3>🌌 우주 — ' + e(A.name || '외계 제국') + '</h3>' + (A.fallen ? '<p class="good">몰락함 (D+' + A.fallenDay + ', ' + e(S0.nations[A.fallenBy] ? S0.nations[A.fallenBy].name : '?') + ') — 미래 과학 연구 가능</p>' : '<p>외계 제국 전력 ' + G.fmt(A.hp) + ' / ' + G.fmt(A.maxHp) + '</p>' + bar(A.hp, A.maxHp || 1, '#a050ff') + '<p class="hint">미래 과학은 우주 개발 기술을 모두 연구하고 외계 제국을 몰락시켜야 열립니다. 우주 전투기·순양함·모함을 생산한 뒤 원정을 보내세요. 원정 중에는 외계 전투정이 영토를 습격합니다.</p>' + (ed ? (n.techs.spc_xeno ? btn('expedition', '', n.expedition ? '🛰 원정 중단' : '🚀 우주 원정 개시', false, n.expedition ? '' : 'danger') + ' 우주 전력 ' + G.fmt(Object.keys(n.stock).reduce((s, u) => s + (n.stock[u] || 0) * (G.UNITS[u].space || 0), 0)) : '<p class="warn">우주 개발 → 외계 문명 접촉 기술 필요</p>') : '') + (n.expedition ? '<p class="warn">원정 중</p>' : '')) + '</div>';
     if (ed) {
       const ann = [];
       Sim().provsOf(n.id).forEach((p) => G.World.adj[p.id].forEach((q) => { if (S0.provinces[q].owner === -1 && !ann.includes(q)) ann.push(q); }));
@@ -545,7 +563,7 @@
     h += '<div class="card"><h3>기술 · 재고</h3>' + btn('adm', 'tech:nofut', '현대 기술 전부') + btn('adm', 'tech:all', '미래 기술까지 전부') + '<br><select id="adm-tech" data-op="tech">' + opt(G.TECHS.map((t) => [t.id, '[' + G.BRANCHES[t.br].name + '] ' + t.name])) + '</select> ' + btn('admSel', 'adm-tech', '해금 (선행 포함)');
     h += '<br><select id="adm-unit">' + opt(G.UNIT_ORDER.map((u) => [u, G.UNITS[u].name])) + '</select> <input id="adm-cnt" type="number" value="10" min="1" style="width:70px"> ' + btn('admStock', '', '재고 지급') + '</div>';
     h += '<div class="card"><h3>국가 · 외교</h3><select id="adm-nat">' + nats + '</select><br>' + btn('admNat', 'join', '이 국가 소속') + btn('admNat', 'war', '선전포고') + btn('admNat', 'peace', '강화') + '<br>' + btn('adm', 'leader:', '내 국가의 지도자 되기');
-    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + '</div>';
+    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + btn('adm', 'ufo:', '외계 전투정') + '<h3>우주</h3>' + btn('adm', 'alien:', '외계 제국 몰락 (미래 과학 해금)') + '</div>';
     h += '<div class="card"><h3>시간</h3>' + btn('adm', 'days:1', '+1일') + btn('adm', 'days:10', '+10일') + btn('adm', 'days:100', '+100일') + '<br><label>하루 길이(초) <input id="adm-ds" type="number" value="' + S().daySec + '" style="width:80px"></label> ' + btn('admDs', '', '적용') + '</div></div>';
     return h;
   };
@@ -584,7 +602,7 @@
     h += '<div class="card"><h3>장비 출고 (국가 재고 차감) — 전투기는 활주로에 배치됩니다</h3>' + G.MIL_VEHICLES.map((k) => {
       const d = G.VEHICLES[k], st = d.units.reduce((s, u) => s + (n.stock[u] || 0), 0);
       const lo = d.loadouts ? ' <select id="lo_' + k + '">' + Object.keys(d.loadouts).map((x) => '<option value="' + x + '">' + G.LOADOUT_NAMES[x] + '</option>').join('') + '</select>' : '';
-      const noPort = d.kind === 'ship' && !G.World.cities[cid].port;
+      const noPort = d.kind === 'ship' && !d.grav && !G.World.cities[cid].port;
       return '<div>' + (d.kind === 'ship' ? '⚓ ' : '') + e(d.name) + ' — 재고 ' + Math.floor(st) + ' · ' + G.RANKS[d.rank].name + '+' + lo + (noPort ? ' <small>(항구 없음)</small>' : '') + ' ' + btn('reqV', k, d.kind === 'ship' ? '출항' : '출고', st < 1 || rk < d.rank || noPort) + '</div>';
     }).join('') + '</div>' + btn('heal', '', '탄약 보급 및 치료');
     const fl = S().orders.filter((o) => o.nid === n.id && o.status === 'active');
@@ -619,6 +637,12 @@
     gift(v) { act('gift', { v: +v }); },
     annex(v) { act('annex', { v: +v }); },
     strike(v) { act('strike', { v: +v }); },
+    allyCreate() { act('allyCreate', { name: $('alname').value }); },
+    allyInvite(v) { act('allyInvite', { v: +v }); },
+    allyAccept(v) { act('allyAccept', { v: +v }); },
+    allyLeave() { UI.ask('연합에서 탈퇴하시겠습니까?', () => act('allyLeave')); },
+    allyCall(v) { act('allyCall', { v: +v }); },
+    expedition() { act('expedition'); },
     jugg(v) { UI.ask('저거넛 캐논을 ' + S().provinces[v].name + '에 발사합니까? 도시가 증발합니다.', () => act('jugg', { v: +v })); },
     nuke(v) { UI.ask('정말로 ' + S().provinces[v].name + '에 핵공격을 하시겠습니까?', () => act('nuke', { v: +v })); },
     leave() { UI.ask('전역하시겠습니까?', () => act('leave')); },

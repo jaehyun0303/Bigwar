@@ -14,6 +14,7 @@
     rkt: { name: '미사일', color: '#e07b39' },
     ele: { name: '전자·정보', color: '#41c4b0' },
     nuc: { name: '핵', color: '#e5e04a' },
+    spc: { name: '우주 개발', color: '#8fb4ff' },
     fut: { name: '미래 과학', color: '#ff5fd2' },
   };
 
@@ -159,7 +160,17 @@
   t('nuc_warhead', 'nuc', '핵탄두 소형화', ['nuc_bomb', 'rkt_ballistic'], {}, ['u_nukem'], '미사일 탑재 핵탄두.');
   t('nuc_hbomb', 'nuc', '수소폭탄', ['nuc_warhead'], { nukePow: 1 }, [], '열핵무기. 핵 피해 대폭 증가.');
 
-  // --- 미래 과학 (후반부 · 공상과학 영역)
+  // --- 우주 개발 (모두 완료 + 외계 제국 몰락 → 미래 과학 해금)
+  t('spc_station', 'spc', '궤도 정거장', ['rkt_space', 'ele_satellite'], { res: 0.05 }, [], '지구 궤도의 상설 거점.');
+  t('spc_drive', 'spc', '핵추진 우주 엔진', ['spc_station', 'nuc_fission'], {}, [], '행성 간 항행이 가능한 추진기관.');
+  t('spc_shipyard', 'spc', '궤도 조선소', ['spc_station', 'ind_auto'], { ind: 0.05 }, [], '무중력 조선소에서 대형 우주선 건조.');
+  t('spc_fighter', 'spc', '우주 전투기', ['spc_drive', 'air_jet4'], {}, ['u_spacefighter'], '대기권과 우주를 오가는 전투기.');
+  t('spc_cruiser', 'spc', '우주 순양함', ['spc_drive', 'spc_shipyard', 'nav_aegis'], {}, ['u_spacecruiser'], '레이저 포탑을 갖춘 우주 전투함.');
+  t('spc_carrier', 'spc', '우주 모함', ['spc_cruiser', 'spc_fighter'], {}, ['u_spacecarrier'], '우주 전투기 편대를 운용하는 모함.');
+  t('spc_nav', 'spc', '항성간 항법', ['spc_drive', 'ele_ai'], { res: 0.05 }, [], '다른 항성계로 가는 항로 계산.');
+  t('spc_xeno', 'spc', '외계 문명 접촉', ['spc_nav', 'spc_carrier'], {}, [], '외계 제국의 존재를 확인. 우주 원정이 가능해진다. (외교 탭 → 우주 원정)');
+
+  // --- 미래 과학 (후반부 · 공상과학 영역) — 우주 개발 전부 + 외계 제국 몰락 후 연구 가능
   t('fut_fusion', 'fut', '핵융합 발전', ['ind_nucpower', 'ele_ai'], { ind: 0.35, gdp: 0.15 }, [], '토카막 핵융합로. 사실상 무한한 에너지.');
   t('fut_supercond', 'fut', '상온 초전도체', ['ind_semicon', 'ele_quantum'], { ind: 0.1, pow: 0.05 }, [], '저항 0의 송전·강력한 전자기장.');
   t('fut_megastruct', 'fut', '우주 엘리베이터', ['fut_supercond', 'rkt_space'], { gdp: 0.2, ind: 0.1 }, [], '궤도까지 이어진 탄소나노튜브 케이블.');
@@ -183,8 +194,13 @@
   t('fut_gravgun', 'fut', '반중력 에너지건', ['fut_energygun', 'fut_antigrav'], { powInf: 0.1 }, ['w_gravgun'], '착탄점에 반중력장을 터뜨려 적을 공중으로 날려버린다. 차량도 들어 올린다.');
   t('fut_blade', 'fut', '에너지 블레이드', ['fut_plasma', 'fut_exo'], { powInf: 0.1 }, ['w_blade'], '플라즈마 칼날. 장갑도 베어낸다. 반중력 도약과 조합하면 최강의 근접전.');
   t('fut_juggernaut', 'fut', '저거넛 캐논', ['fut_shield', 'fut_agi', 'nuc_hbomb'], { nukePow: 1 }, ['u_juggernaut'], '에너지계의 수소폭탄. 응축된 핵융합 에너지를 한 점에 쏟아부어 수소폭탄보다 강력하며, 방사능 낙진이 없다.');
+  t('fut_jcannon', 'fut', '저거넛 캐논포', ['fut_juggernaut'], {}, ['w_jcannon'], '저거넛 캐논의 휴대·함재 버전. 충전 3초, 탄속이 매우 느리지만 폭발은 모든 것을 날려버린다.');
+  t('fut_gravfleet', 'fut', '반중력 함대', ['fut_antigrav', 'nav_aegis'], { powNav: 0.3 }, ['u_gravfrigate', 'u_gravcruiser'], '바다와 육지 위를 떠다니는 함대. 초공간 도약(B) 가능.');
+  t('fut_dreadnought', 'fut', '반중력 드레드노트', ['fut_gravfleet', 'fut_jcannon'], { powNav: 0.2 }, ['u_dreadnought'], '저거넛 캐논포를 탑재한 거대 반중력 전함.');
   t('fut_singularity', 'fut', '기술적 특이점', ['fut_agi', 'fut_shield', 'fut_antimatter', 'fut_gravfighter', 'fut_juggernaut'], { ind: 0.3, gdp: 0.3, res: 0.3, pow: 0.3, stab: 10 }, [], '문명이 다음 단계로 도약한다.');
 
+  // 미래 과학은 우주 개발의 끝(외계 문명 접촉) 이후 — 선행 조건에 추가 (외계 제국 몰락 조건은 sim.js 에서)
+  T.forEach((x) => { if (x.br === 'fut' && !x.req.includes('spc_xeno')) x.req.push('spc_xeno'); });
   // tier/cost 계산
   const TECH = {};
   T.forEach((x) => (TECH[x.id] = x));
@@ -197,7 +213,7 @@
     return x.tier;
   };
   T.forEach((x) => tierOf(x.id, 0));
-  T.forEach((x) => (x.cost = x.tier === 0 ? 0 : Math.round((220 * Math.pow(1.8, Math.min(x.tier, 9) - 1) * Math.pow(1.3, Math.max(0, x.tier - 9))) / 10) * 10));
+  T.forEach((x) => (x.cost = x.tier === 0 ? 0 : Math.round((220 * Math.pow(1.8, Math.min(x.tier, 9) - 1) * Math.pow(1.15, Math.max(0, x.tier - 9))) / 10) * 10));
   G.TECHS = T;
   G.TECH = TECH;
   G.MAX_TIER = Math.max(...T.map((x) => x.tier));
@@ -220,7 +236,7 @@
   // ============================== 전략 유닛 ==============================
   // cat: inf, mech, arm, art, aa, air, cas, nav, msl, nuke     pk: 전투력 보정 키
   const U = {};
-  const u = (id, name, tech, cat, pk, cost, ic, man, s) => (U[id] = Object.assign({ id, name, tech, cat, pk, cost, ic, man, atk: 0, def: 0, air: 0, aa: 0, nav: 0, strike: 0, nuke: 0 }, s));
+  const u = (id, name, tech, cat, pk, cost, ic, man, s) => (U[id] = Object.assign({ id, name, tech, cat, pk, cost, ic, man, atk: 0, def: 0, air: 0, aa: 0, nav: 0, strike: 0, nuke: 0, space: 0 }, s));
   u('u_inf', '소총 보병대대', 'inf_rifle', 'inf', 'powInf', 100, 5, 500, { atk: 3, def: 4 });
   u('u_assault', '돌격 보병대대', 'inf_assault', 'inf', 'powInf', 220, 9, 500, { atk: 6, def: 6 });
   u('u_at', '대전차 보병대대', 'inf_rpg', 'inf', 'powInf', 260, 10, 500, { atk: 7, def: 6 });
@@ -265,6 +281,12 @@
   u('u_laseraa', '레이저 방공 대대', 'fut_laser', 'aa', 'powArt', 3500, 120, 100, { aa: 80, def: 8 });
   u('u_grav', '반중력 전투비행대', 'fut_gravfighter', 'air', 'powAir', 12000, 380, 30, { air: 120, atk: 50, def: 8 });
   u('u_orbital', '궤도 폭격 위성', 'fut_orbital', 'msl', 'pow', 6000, 200, 0, { strike: 120 });
+  u('u_spacefighter', '우주 전투비행대', 'spc_fighter', 'air', 'powAir', 8000, 260, 30, { air: 60, atk: 25, space: 30 });
+  u('u_spacecruiser', '우주 순양함', 'spc_cruiser', 'nav', 'powNav', 20000, 600, 400, { nav: 40, space: 120 });
+  u('u_spacecarrier', '우주 모함', 'spc_carrier', 'nav', 'powNav', 45000, 1200, 1500, { nav: 50, space: 260 });
+  u('u_gravfrigate', '반중력 호위함', 'fut_gravfleet', 'nav', 'powNav', 9000, 300, 150, { nav: 70, aa: 20, atk: 30, def: 20 });
+  u('u_gravcruiser', '반중력 순양함', 'fut_gravfleet', 'nav', 'powNav', 18000, 520, 300, { nav: 120, aa: 40, atk: 60, def: 40 });
+  u('u_dreadnought', '반중력 드레드노트', 'fut_dreadnought', 'nav', 'powNav', 50000, 1200, 800, { nav: 260, aa: 60, atk: 160, def: 120 });
   u('u_juggernaut', '저거넛 캐논', 'fut_juggernaut', 'nuke', 'pow', 30000, 700, 0, { nuke: 1 });
   u('u_antimatter', '반물질 탄두', 'fut_antimatter', 'nuke', 'pow', 40000, 900, 0, { nuke: 1 });
   G.UNITS = U;
@@ -284,6 +306,9 @@
     rpg: { name: 'RPG 로켓', dmg: 420, splash: 6, rate: 0.4, spread: 0.01, speed: 140, range: 400, mag: 1, reload: 3, proj: 'rocket', anti: true, price: 9000, tech: 'inf_rpg' },
     energy: { name: '에너지건', dmg: 48, rate: 9, spread: 0.006, speed: 1600, range: 900, mag: 80, reload: 1.5, auto: true, airHit: true, proj: 'energy', anti: true, price: 32000, tech: 'fut_energygun' },
     gravgun: { name: '반중력 에너지건', dmg: 160, splash: 9, rate: 1.6, spread: 0.004, speed: 700, range: 700, mag: 12, reload: 2.2, proj: 'grav', anti: true, gravity: true, price: 45000, tech: 'fut_gravgun' },
+    jcannon: { name: '저거넛 캐논포', dmg: 25000, splash: 110, rate: 0.15, spread: 0, speed: 70, range: 1200, mag: 1, reload: 9, proj: 'jugg', anti: true, charge: 3, price: 250000, tech: 'fut_jcannon' },
+    v_jcannon: { name: '저거넛 캐논포', dmg: 40000, splash: 160, rate: 0.1, spread: 0, speed: 90, range: 3000, mag: 6, reload: 0, proj: 'jugg', anti: true, charge: 3, tech: 'fut_jcannon' },
+    v_alien: { name: '외계 광선', dmg: 90, splash: 6, rate: 3, spread: 0.01, speed: 1200, range: 1500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
     blade: { name: '에너지 블레이드', dmg: 420, rate: 2.2, spread: 0, speed: 0, range: 5, mag: 999, reload: 0, melee: true, anti: true, price: 30000, tech: 'fut_blade' },
     laser: { name: '레이저 소총', dmg: 34, rate: 12, spread: 0.002, speed: 20000, range: 800, mag: 60, reload: 2.5, auto: true, airHit: true, proj: 'laser', price: 25000, tech: 'fut_laser' },
     rail: { name: '휴대용 레일건', dmg: 300, rate: 0.8, spread: 0.001, speed: 4000, range: 1500, mag: 6, reload: 3, anti: true, airHit: true, price: 30000, tech: 'fut_railgun' },
@@ -307,8 +332,8 @@
     v_agm: { name: '공대지 미사일', dmg: 600, splash: 10, rate: 1, spread: 0, speed: 380, range: 4000, mag: 4, reload: 0, proj: 'missile', homing: 'ground', anti: true, tech: 'rkt_guided' },
     v_bomb: { name: '항공 폭탄', dmg: 1000, splash: 30, rate: 2, spread: 0, speed: 0, range: 0, mag: 6, reload: 0, proj: 'bomb', anti: true },
   };
-  G.PERSONAL_WEAPONS = ['pistol', 'shotgun', 'rifle', 'smg', 'ar', 'lmg', 'sniper', 'rpg', 'laser', 'rail', 'plasma', 'energy', 'gravgun', 'blade'];
-  G.WEAPON_RANK = { pistol: 0, shotgun: 0, rifle: 0, smg: 1, ar: 2, lmg: 3, sniper: 4, rpg: 4, laser: 3, rail: 6, plasma: 7, energy: 5, gravgun: 7, blade: 4 };
+  G.PERSONAL_WEAPONS = ['pistol', 'shotgun', 'rifle', 'smg', 'ar', 'lmg', 'sniper', 'rpg', 'laser', 'rail', 'plasma', 'energy', 'gravgun', 'blade', 'jcannon'];
+  G.WEAPON_RANK = { pistol: 0, shotgun: 0, rifle: 0, smg: 1, ar: 2, lmg: 3, sniper: 4, rpg: 4, laser: 3, rail: 6, plasma: 7, energy: 5, gravgun: 7, blade: 4, jcannon: 10 };
 
   // ============================== 탑승 장비 (L=전장, W=전폭/익폭, H=높이, m) ==============================
   G.VEHICLES = {
@@ -327,6 +352,10 @@
     aegis: { name: '이지스 구축함', kind: 'ship', hp: 20000, speed: 16, accel: 0.8, turn: 0.12, L: 165, W: 21, H: 32, weapons: ['v_navgun', 'v_sam', 'v_ssm', 'v_ciws'], armor: 0.7, turret: true, rank: 11, units: ['u_aegis'] },
     sub: { name: '잠수함', kind: 'ship', sub: true, hp: 8000, speed: 12, accel: 0.6, turn: 0.15, L: 75, W: 9, H: 10, weapons: ['v_torp', 'v_ssm'], armor: 0.5, rank: 9, units: ['u_sub', 'u_ssn'] },
     carrier: { name: '항공모함', kind: 'ship', hp: 45000, speed: 15, accel: 0.5, turn: 0.08, L: 330, W: 76, H: 45, weapons: ['v_ciws', 'v_sam'], armor: 0.7, rank: 13, units: ['u_carrier'] },
+    gravfrigate: { name: '반중력 호위함', kind: 'ship', grav: true, hp: 18000, speed: 60, accel: 6, turn: 0.45, L: 90, W: 16, H: 18, weapons: ['v_laser_a', 'v_sam', 'v_plasma'], armor: 0.75, turret: true, rank: 9, units: ['u_gravfrigate'] },
+    gravcruiser: { name: '반중력 순양함', kind: 'ship', grav: true, hp: 35000, speed: 45, accel: 4, turn: 0.3, L: 180, W: 30, H: 34, weapons: ['v_rail', 'v_sam', 'v_ciws', 'v_plasma'], armor: 0.8, turret: true, rank: 11, units: ['u_gravcruiser'] },
+    dreadnought: { name: '반중력 드레드노트', kind: 'ship', grav: true, hp: 90000, speed: 32, accel: 2.5, turn: 0.18, L: 380, W: 70, H: 60, weapons: ['v_jcannon', 'v_rail', 'v_sam', 'v_ciws'], armor: 0.85, turret: true, rank: 13, units: ['u_dreadnought'] },
+    ufo: { name: '외계 전투정', kind: 'jet', vtol: true, alien: true, hp: 3000, speed: 300, stall: 0, thrust: 60, pitchRate: 3, rollRate: 5, yawRate: 2, L: 22, W: 22, H: 6, armor: 0.4, weapons: ['v_alien'] },
     heli: { name: '수송 헬기', kind: 'heli', hp: 1000, speed: 70, accel: 10, L: 15, W: 2.5, H: 4, weapons: ['v_mg'], armor: 0.1, rank: 8, units: ['u_heli'] },
     aheli: { name: '공격 헬기', kind: 'heli', hp: 1600, speed: 80, accel: 12, L: 17, W: 2, H: 3.8, weapons: ['v_gun', 'v_rocket', 'v_agm'], armor: 0.2, rank: 10, units: ['u_aheli'] },
     prop: { name: '프로펠러 전투기', kind: 'jet', hp: 700, speed: 170, stall: 50, thrust: 14, pitchRate: 1.6, rollRate: 2.8, yawRate: 0.5, L: 9.5, W: 11, H: 3, armor: 0, rank: 8, units: ['u_prop'], loadouts: { aa: ['v_gun'], ag: ['v_gun', 'v_rocket'], bomb: ['v_gun', 'v_bomb'] } },
@@ -337,6 +366,7 @@
     bomber: { name: '전략 폭격기', kind: 'jet', hp: 3000, speed: 200, stall: 60, thrust: 12, pitchRate: 0.6, rollRate: 1.0, yawRate: 0.3, L: 30, W: 40, H: 8, armor: 0.1, rank: 11, units: ['u_bomber'], loadouts: { bomb: ['v_bomb', 'v_mg'] } },
   };
   G.MIL_VEHICLES = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].units);
+  G.ALIEN = { name: '케르바 성간 제국', hp: 600000, desc: '오리온 팔 너머에서 온 외계 제국. 궤도 함대로 지구를 노린다.' };
   G.AIRCRAFT = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].kind === 'jet');
   G.SHIPS = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].kind === 'ship');
   G.LOADOUT_NAMES = { aa: '공대공 (제공)', ag: '공대지 (지상 공격)', bomb: '폭장 (폭격)' };

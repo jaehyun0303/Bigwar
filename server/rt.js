@@ -40,7 +40,7 @@ RT.fromQuat = function (v) {
 // ------------------------------------------------------------ 적대
 RT.playerOf = (e) => (e.pid ? G.S.players[e.pid] : e.driver && e.driver.pid ? G.S.players[e.driver.pid] : e.owner ? RT.playerOf(e.owner) : null);
 RT.playerHostile = function (p, f) {
-  if (f === -9) return true;
+  if (f === -9 || f === -7) return true;
   if (f === null || f === undefined || f < 0) return false;
   if (p.nation >= 0 && Sim.atWar(p.nation, f)) return true;
   if (p.nation === f) return (p.wanted[f] || 0) >= 30;
@@ -55,7 +55,7 @@ RT.hostile = function (a, b) {
     if (pa.nation >= 0 && pa.nation === pb.nation) return false;
     return (pa.nation >= 0 && pb.nation >= 0 && Sim.atWar(pa.nation, pb.nation)) || (pa.pvp && pb.pvp);
   }
-  if (a.fac === -9 || b.fac === -9) return !(a.fac === -9 && b.fac === -9);
+  if (a.fac === -9 || b.fac === -9 || a.fac === -7 || b.fac === -7) return a.fac !== b.fac;
   if (pa) return RT.playerHostile(pa, b.fac);
   if (pb) return RT.playerHostile(pb, a.fac);
   return Sim.atWar(a.fac, b.fac);
@@ -79,7 +79,7 @@ RT.shoot = function (src, wkey, ox, oy, oz, dx, dy, dz, aimTarget) {
     let ex = dx + (Math.random() - 0.5) * 2 * s, ey = dy + (Math.random() - 0.5) * 2 * s, ez = dz + (Math.random() - 0.5) * 2 * s;
     const el = Math.hypot(ex, ey, ez); ex /= el; ey /= el; ez /= el;
     const sp = kind === 'bomb' ? 0 : W0.speed;
-    const p = { kind, x: ox, y: oy, z: oz, vx: ex * sp + inherit.x, vy: ey * sp + inherit.y, vz: ez * sp + inherit.z, dmg: W0.dmg, splash: W0.splash || 0, anti: !!W0.anti, life: kind === 'bomb' ? 30 : (W0.range / Math.max(1, W0.speed)) * 1.15, owner: src, fac: src.fac, pside: src.pside, aa: !!W0.airHit, homing: W0.homing, grav: kind === 'missile' || kind === 'laser' || kind === 'torpedo' || kind === 'energy' ? 0 : kind === 'rocket' ? 0.25 : kind === 'plasma' || kind === 'grav' ? 0.1 : 1, gravity: !!W0.gravity, id: RT.idc++ };
+    const p = { kind, x: ox, y: oy, z: oz, vx: ex * sp + inherit.x, vy: ey * sp + inherit.y, vz: ez * sp + inherit.z, dmg: W0.dmg, splash: W0.splash || 0, anti: !!W0.anti, life: kind === 'bomb' ? 30 : (W0.range / Math.max(1, W0.speed)) * 1.15, owner: src, fac: src.fac, pside: src.pside, aa: !!W0.airHit, homing: W0.homing, grav: kind === 'missile' || kind === 'laser' || kind === 'torpedo' || kind === 'energy' || kind === 'jugg' ? 0 : kind === 'rocket' ? 0.25 : kind === 'plasma' || kind === 'grav' ? 0.1 : 1, gravity: !!W0.gravity, id: RT.idc++ };
     if (W0.homing) p.target = aimTarget || RT.seek(p, W0.homing, 3000);
     RT.projs.push(p);
   }
@@ -115,9 +115,15 @@ RT.humanFire = function (h, tx, ty, tz) {
     return true;
   }
   if (h.mag <= 0) { h.rl = W0.reload; return false; }
+  if (W0.charge) {
+    if (!h.chargeT) { h.chargeT = RT.t + W0.charge; RT.fxAdd({ k: 'ch', x: h.x, y: h.y, z: h.z + 1.4, r: W0.charge, yaw: h.id }); return false; }
+    if (RT.t < h.chargeT) return false;
+    h.chargeT = 0;
+  }
   h.cd = 1 / W0.rate; h.mag--;
   h.protect = 0;
   const m = RT.muzzle(h);
+  if (W0.charge) { const dd = Math.hypot(tx - m.x, ty - m.y, tz - m.z); if (dd < 150) { const k = 150 / Math.max(1, dd); tx = m.x + (tx - m.x) * k; ty = m.y + (ty - m.y) * k; tz = Math.max(m.z + 2, m.z + (tz - m.z) * k); } }
   RT.shoot(h, h.weapon, m.x, m.y, m.z, tx - m.x, ty - m.y, tz - m.z);
   if (h.mag <= 0) h.rl = W0.reload;
   return true;
@@ -127,6 +133,12 @@ RT.vehFire = function (v, i, dx, dy, dz, tgt) {
   if (!wk) return false;
   const W0 = G.WEAPONS[wk];
   if (v.cd[i] > 0 || v.rl[i] > 0) return false;
+  if (W0.charge && v.mag[i] > 0) {
+    v.chargeT = v.chargeT || {};
+    if (!v.chargeT[i]) { v.chargeT[i] = RT.t + W0.charge; RT.fxAdd({ k: 'ch', x: v.x, y: v.y, z: v.z + v.d.H * 0.5, r: W0.charge, yaw: v.id }); return false; }
+    if (RT.t < v.chargeT[i]) return false;
+    v.chargeT[i] = 0;
+  }
   if (v.mag[i] <= 0) { if (W0.reload) v.rl[i] = W0.reload; return false; }
   v.cd[i] = 1 / W0.rate; v.mag[i]--;
   const d = v.d;
@@ -237,6 +249,7 @@ RT.onPlayerKill = function (p, t, mult) {
     p.popularity = Math.max(0, (p.popularity || 0) - 1);
     return;
   }
+  if (f === -7) { P.addMerit(p, 120 * mult, '외계 전투정 격추'); p.money += Math.round(2000 * mult); return; }
   if (f === -9) { P.addMerit(p, 2 * mult); P.missionEvent(p, 'kill', { role: 'bandit', faction: -9 }); return; }
   if (f === null || f < 0) return;
   const veh = t.kind === 'v';
@@ -510,13 +523,23 @@ RT.controlPlayer = function (p, h, dt) {
   h.weapon = p.weapons[p.cur] || 'pistol';
   const W0 = G.WEAPONS[h.weapon];
   if (inp.f1 && (W0.auto || !p._fired) && inp.aim) { if (RT.humanFire(h, inp.aim[0], inp.aim[1], inp.aim[2])) p._fired = true; }
-  if (!inp.f1) p._fired = false;
+  if (!inp.f1) { p._fired = false; h.chargeT = 0; }
   if (h.hp < h.maxHp && RT.t - (h.lastHit || 0) > (nat && nat.techs.fut_nano ? 2 : 6)) h.hp = Math.min(h.maxHp, h.hp + dt * (nat && nat.techs.fut_nano ? 15 : 3));
 };
 
 RT.drivePlayer = function (p, v, inp, dt) {
   const k = inp.k || {}, d = v.d;
-  if ((d.hover || d.vtol) && k.b && !p._bb && (v.boostT || 0) < RT.t) {
+  if (d.grav && k.b && !p._bb && (v.boostT || 0) < RT.t && inp.aim) {
+    // 반중력 함대: 초공간 도약 — 조준점으로 순간이동 (최대 4km)
+    v.boostT = RT.t + 1.5;
+    let tx = inp.aim[0], ty = inp.aim[1];
+    const dd = Math.hypot(tx - v.x, ty - v.y);
+    if (dd > 4000) { tx = v.x + ((tx - v.x) / dd) * 4000; ty = v.y + ((ty - v.y) / dd) * 4000; }
+    RT.fxAdd({ k: 'wp', x: v.x, y: v.y, z: v.z, r: d.L * 0.3 });
+    v.x = G.clamp(tx, 150, W().PW - 150); v.y = G.clamp(ty, 150, W().PH - 150);
+    v.z = Math.max(W().surface(v.x, v.y), W().buildingH(v.x, v.y)) + 30 + (v.alt || 0);
+    RT.fxAdd({ k: 'wp', x: v.x, y: v.y, z: v.z, r: d.L * 0.3 });
+  } else if ((d.hover || d.vtol) && k.b && !p._bb && (v.boostT || 0) < RT.t) {
     v.boostT = RT.t + 3;
     const f = d.kind === 'jet' ? fwd(v) : { x: Math.cos(v.yaw), y: Math.sin(v.yaw), z: 0 };
     const dist = d.kind === 'jet' ? 300 : 120, sx = v.x, sy = v.y, sz = v.z;
@@ -682,6 +705,16 @@ RT.physShip = function (v, inp, dt) {
   v.roll = G.lerp(v.roll, -(inp.st || 0) * 0.06 * Math.min(1, Math.abs(v.spd) / d.speed), dt);
   const fx = Math.cos(v.yaw), fy = Math.sin(v.yaw), nx = v.x + fx * v.spd * dt, ny = v.y + fy * v.spd * dt;
   const bow = Math.sign(v.spd || 1) * d.L * 0.48;
+  if (d.grav) {
+    // 반중력 함선: 바다·육지 위를 떠서 항행 (고층 건물은 넘어감)
+    const bx = nx + fx * bow, by = ny + fy * bow;
+    const want = Math.max(W().surface(bx, by), W().surface(nx, ny), W().buildingH(bx, by), W().buildingH(nx, ny)) + 30 + (inp.up || 0) * 0;
+    v.alt = G.clamp((v.alt || 0) + (inp.up || 0) * 25 * dt, 0, 600);
+    if (nx > 100 && ny > 100 && nx < W().PW - 100 && ny < W().PH - 100) { v.x = nx; v.y = ny; } else v.spd *= -0.2;
+    v.z = G.lerp(v.z, want + v.alt, Math.min(1, dt * 1.5));
+    v.vel = { x: fx * v.spd, y: fy * v.spd, z: 0 };
+    return;
+  }
   if (W().isWater(nx + fx * bow, ny + fy * bow) && W().isWater(nx, ny)) { v.x = nx; v.y = ny; }
   else { if (Math.abs(v.spd) > 5 && !(v.groundT > RT.t)) { v.groundT = RT.t + 1.5; RT.damage(v, Math.abs(v.spd) * 25, true, null); if (v.driver) G.Net.notify(v.driver.pid, '⚠ 좌초! 후진(S)으로 빠져나오세요', 'bad'); } v.spd *= -0.2; }
   if (d.sub) { v.depth = G.clamp((v.depth || 0) + (inp.up || 0) * 3 * dt, -30, 0); v.z = v.depth; }
@@ -921,13 +954,14 @@ RT.aiShip = function (v, dt) {
     if (t && dist < 2500) a += Math.PI / 2 * (v.side || 1); // 측면 기동 (함포 사격)
     const look = Math.max(200, d.L * 2);
     let pick = null;
-    for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2]) { const b = a + off; if (W().isWater(v.x + Math.cos(b) * look, v.y + Math.sin(b) * look) && W().isWater(v.x + Math.cos(b) * look * 0.5, v.y + Math.sin(b) * look * 0.5)) { pick = b; break; } }
+    for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2]) { const b = a + off; if (d.grav) { pick = a; break; } if (W().isWater(v.x + Math.cos(b) * look, v.y + Math.sin(b) * look) && W().isWater(v.x + Math.cos(b) * look * 0.5, v.y + Math.sin(b) * look * 0.5)) { pick = b; break; } }
     if (pick === null) { v.in.thr = -0.5; v.in.st = 1; }
     else { v.in.st = G.clamp(G.angNorm(pick - v.yaw) * 2, -1, 1); v.in.thr = t || dist > 300 ? 1 : 0; }
     if (d.sub) v.in.up = t ? -1 : 1;
   }
   if (!t) return;
   const c = center(t, v), dist = Math.hypot(c.x - v.x, c.y - v.y), air = isAir(t);
+  if (d.grav && dist > 2500 && (v.boostT || 0) < RT.t) { v.boostT = RT.t + 8; RT.fxAdd({ k: 'wp', x: v.x, y: v.y, z: v.z, r: d.L * 0.3 }); const a = Math.atan2(v.y - c.y, v.x - c.x); v.x = c.x + Math.cos(a) * 1200; v.y = c.y + Math.sin(a) * 1200; RT.fxAdd({ k: 'wp', x: v.x, y: v.y, z: v.z, r: d.L * 0.3 }); }
   // 함포
   const gx = v.x + Math.cos(v.yaw) * d.L * 0.3, gy = v.y + Math.sin(v.yaw) * d.L * 0.3, ta = Math.atan2(c.y - gy, c.x - gx);
   v.turret = turnTo(v.turret, ta, 0.8, dt);
@@ -1001,6 +1035,13 @@ RT.updProjs = function (dt) {
   for (const p of RT.projs) {
     if (p.dead) continue;
     p.life -= dt;
+    if (p.tpoint) {
+      const s = Math.hypot(p.vx, p.vy, p.vz), tx = p.tpoint.x - p.x, ty = p.tpoint.y - p.y, tz = p.tpoint.z - p.z, tl = Math.hypot(tx, ty, tz) || 1;
+      const k = Math.min(1, (p.turn || 1.5) * dt);
+      let nx = p.vx / s + (tx / tl - p.vx / s) * k, ny = p.vy / s + (ty / tl - p.vy / s) * k, nz = p.vz / s + (tz / tl - p.vz / s) * k;
+      const nl = Math.hypot(nx, ny, nz); p.vx = (nx / nl) * s; p.vy = (ny / nl) * s; p.vz = (nz / nl) * s;
+      if (tl < s * dt * 1.5) { p.x = p.tpoint.x; p.y = p.tpoint.y; p.z = p.tpoint.z; RT.impact(p, null); continue; }
+    }
     if (p.homing && p.target && !p.target.dead) {
       const c = center(p.target), s = Math.hypot(p.vx, p.vy, p.vz);
       let tx = c.x - p.x, ty = c.y - p.y, tz = c.z - p.z;
@@ -1023,7 +1064,7 @@ RT.updProjs = function (dt) {
       let shot = false;
       for (const v of RT.vehicles) {
         if (v.dead || v.d.kind !== 'ship' || !(v.driver || v.ai) || v === p.owner || Math.abs(v.x - p.x) > 2500 || Math.abs(v.y - p.y) > 2500) continue;
-        if (!RT.hostile(v, p.owner)) continue;
+        if (p.owner && !RT.hostile(v, p.owner)) continue;
         const dd = Math.hypot(v.x - p.x, v.y - p.y), ci = v.weapons.indexOf('v_ciws'), sa = v.weapons.indexOf('v_sam');
         let ch = 0;
         if (ci >= 0 && v.mag[ci] > 0 && dd < 1500) { ch += 0.8 * dt; v.mag[ci] = Math.max(0, v.mag[ci] - 1); }
@@ -1084,8 +1125,19 @@ RT.updProjs = function (dt) {
   }
   RT.projs = RT.projs.filter((p) => !p.dead);
 };
+RT.juggBlast = function (x, y, z, rad, dmg, att) {
+  RT.fxAdd({ k: 'jx', x, y, z, r: rad });
+  const Wd = W(), rt = Math.ceil(rad / Wd.T);
+  const cx = Math.floor(x / Wd.T), cy = Math.floor(y / Wd.T);
+  for (let dy = -rt; dy <= rt; dy++) for (let dx = -rt; dx <= rt; dx++) { if (dx * dx + dy * dy > rt * rt) continue; const tx = cx + dx, ty = cy + dy; if (tx >= 0 && ty >= 0 && tx < Wd.W && ty < Wd.H) RT.collapse(ty * Wd.W + tx); }
+  for (const e of RT.humans) { if (e.dead || e.veh) continue; const d = Math.hypot(e.x - x, e.y - y); if (d > rad * 1.6) continue; if (d < rad) RT.damage(e, dmg * (1 - d / (rad * 1.2)), true, att); e.air = true; e.vz = 30 * (1 - d / (rad * 1.6)) + 8; const a = Math.atan2(e.y - y, e.x - x); e.x += Math.cos(a) * 10; e.y += Math.sin(a) * 10; }
+  for (const v of RT.vehicles) { if (v.dead) continue; const d = Math.hypot(v.x - x, v.y - y); if (d < rad * 1.3) { v.lastAtt = att; RT.damage(v, dmg * 2 * (1 - d / (rad * 1.5)), true, att); if (v.d.kind === 'ground') { v.spd = -20; v.yaw += G.rand(-2, 2); } } }
+  RT.noise.push({ x, y, t: RT.t });
+};
 RT.impact = function (p, hit) {
   p.dead = true;
+  if (p.nukeOf) { RT.onNuke(p.nukeOf, false, true); return; }
+  if (p.kind === 'jugg') { if (hit && hit.kind === 'v') hit.lastAtt = p.owner; RT.juggBlast(p.x, p.y, p.z, p.splash, p.dmg, p.owner); if (p.strat) RT.onNuke(p.strat, true, true); return; }
   if (p.gravity) {
     RT.fxAdd({ k: 'gv', x: p.x, y: p.y, z: p.z, r: 14 });
     for (const e of RT.humans) { if (e.dead || e.veh || e === p.owner || Math.abs(e.x - p.x) > 14 || Math.abs(e.y - p.y) > 14) continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d > 14) continue; e.air = true; e.vz = 16 + (14 - d); const a = Math.atan2(e.y - p.y, e.x - p.x); e.x += Math.cos(a) * 3; e.y += Math.sin(a) * 3; }
@@ -1207,6 +1259,13 @@ RT.spawnFor = function (p) {
     RT.vehicles.forEach((v) => { if (v.ai === 'mil' && v.d.kind === 'ship' && RT.hostile(v, pe)) v.objective = { x: px, y: py }; });
     if (cnt(RT.vehicles, (v) => v.ai === 'boat', 3000) < 3 && Math.random() < 0.2) { const pos = W().randomWater(px, py, 600, 2500); if (pos) { const b = RT.mkVehicle('boat', pos.x, pos.y, Math.random() * 6.28, null); b.ai = 'boat'; } }
   }
+  // 외계 제국 습격 (우주 원정 중인 국가 영토)
+  const AL = S.alien, pnat = P.nation(p);
+  if (AL && !AL.fallen && ((pnat && pnat.expedition) || (owner >= 0 && S.nations[owner].expedition)) && cnt(RT.vehicles, (v) => v.fac === -7, 5000) < 3 && Math.random() < 0.04) {
+    const a = Math.random() * 6.28, u = RT.mkVehicle('ufo', px + Math.cos(a) * 2500, py + Math.sin(a) * 2500, a + Math.PI, -7, 'aa', null);
+    u.ai = 'mil'; u.z = W().surface(u.x, u.y) + 500; u.spd = 200; u.objective = { x: px, y: py }; RT.setEuler(u);
+    G.Net.notify(p.id, '👽 외계 전투정이 접근합니다!', 'war');
+  }
   // 분대원
   const n = P.nation(p);
   const squadMax = n ? (n.leaderPid === p.id ? 6 : G.RANKS[p.rank].squad) : 0;
@@ -1234,13 +1293,37 @@ RT.spawner = function () {
   if (RT.humans.length > 140 * Math.max(1, online.length)) RT.humans = RT.humans.filter((h) => h.pid || h.role === 'squad' || near(h, 350));
 };
 
+RT.anyPlayerNear = (x, y, r) => Object.values(G.S.players).some((p) => p._e && Math.hypot(p._e.x - x, p._e.y - y) < r);
+// 전략 무기: 멀리서 실제로 날아와 떨어지는 탄체 생성
+RT.strikeProj = function (kind, tx, ty, opts) {
+  const tz = W().surface(tx, ty) + 1, a = Math.random() * 6.28;
+  let x, y, z, sp;
+  if (kind === 'ballistic') { x = tx + Math.cos(a) * 3500; y = ty + Math.sin(a) * 3500; z = tz + 4500; sp = 1100; }
+  else if (kind === 'orbital') { x = tx + Math.cos(a) * 300; y = ty + Math.sin(a) * 300; z = tz + 7000; sp = 2200; }
+  else if (kind === 'jugg') { x = tx + Math.cos(a) * 7000; y = ty + Math.sin(a) * 7000; z = tz + 1800; sp = 330; }
+  else { x = tx + Math.cos(a) * 6000; y = ty + Math.sin(a) * 6000; z = tz + 70; sp = 260; }
+  const dx = tx - x, dy = ty - y, dz = tz - z, l = Math.hypot(dx, dy, dz);
+  const p = Object.assign({ kind: kind === 'jugg' ? 'jugg' : kind === 'orbital' ? 'shell' : 'missile', x, y, z, vx: (dx / l) * sp, vy: (dy / l) * sp, vz: (dz / l) * sp, dmg: 2500, splash: 40, anti: true, life: l / sp + 15, owner: null, fac: -1, pside: false, grav: 0, id: RT.idc++, tpoint: { x: tx, y: ty, z: tz }, turn: kind === 'cruise' ? 1.2 : 3, strategic: true }, opts || {});
+  if (kind === 'cruise') { p.cruiseAlt = tz + 60; }
+  RT.projs.push(p);
+  RT.fxAdd({ k: 'wa', x: tx, y: ty, z: tz, r: Math.round(l / sp), yaw: kind === 'jugg' ? 1 : 0 });
+  return p;
+};
 RT.onStrike = function (prov, k) {
   const c = W().cities[prov.id];
+  if (RT.anyPlayerNear(c.px, c.py, 6000)) {
+    const n = k === 'u_orbital' ? 4 : k === 'u_bm' ? 2 : 3;
+    for (let i = 0; i < n; i++) RT.strikeProj(k === 'u_bm' ? 'ballistic' : k === 'u_orbital' ? 'orbital' : 'cruise', c.px + G.rand(-220, 220), c.py + G.rand(-220, 220), { dmg: k === 'u_orbital' ? 4000 : 2500, splash: k === 'u_orbital' ? 45 : 35 });
+    return;
+  }
+  if (true) { for (let i = 0; i < 3; i++) { const x = c.px + G.rand(-200, 200), y = c.py + G.rand(-200, 200); RT.damageBuildings(x, y, W().ground(x, y), 1500, 30); } return; }
   if (!Object.values(G.S.players).some((p) => p._e && Math.hypot(p._e.x - c.px, p._e.y - c.py) < 4000)) { for (let i = 0; i < 3; i++) { const x = c.px + G.rand(-200, 200), y = c.py + G.rand(-200, 200); RT.damageBuildings(x, y, W().ground(x, y), 1500, 30); } return; }
   for (let i = 0; i < (k === 'u_orbital' ? 5 : 2); i++) setTimeout(() => { const x = c.px + G.rand(-220, 220), y = c.py + G.rand(-220, 220); RT.explode(x, y, W().ground(x, y) + 1, 1500, k === 'u_orbital' ? 40 : 28, null, true); }, 1200 + i * 350);
 };
-RT.onNuke = function (prov, jg) {
+RT.onNuke = function (prov, jg, arrived) {
   const c = W().cities[prov.id];
+  if (jg && !arrived && RT.anyPlayerNear(c.px, c.py, 12000)) { RT.strikeProj('jugg', c.px, c.py, { dmg: 60000, splash: 260, strat: prov }); return; }
+  if (!jg && !arrived && RT.anyPlayerNear(c.px, c.py, 12000)) { const pj = RT.strikeProj('ballistic', c.px, c.py, { dmg: 0, splash: 1, nukeOf: prov }); pj.kind = 'missile'; return; }
   const R0 = jg ? 1400 : 700;
   RT.fxAdd({ k: 'n', x: c.px, y: c.py, z: W().ground(c.px, c.py), r: jg ? 1400 : 600, yaw: jg ? 1 : 0 });
   const Wd = W(), rt = Math.ceil((jg ? 900 : 450) / Wd.T);

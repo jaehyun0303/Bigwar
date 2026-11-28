@@ -34,7 +34,8 @@
     return e;
   };
   Sim.has = (n, id) => !!n.techs[id];
-  Sim.techAvail = (n, id) => !n.techs[id] && G.TECH[id].req.every((r) => n.techs[r]);
+  Sim.alienFallen = () => !!(G.S.alien && G.S.alien.fallen);
+  Sim.techAvail = (n, id) => !n.techs[id] && G.TECH[id].req.every((r) => n.techs[r]) && (G.TECH[id].br !== 'fut' || Sim.alienFallen());
   Sim.unitAvail = (n, u) => !!n.techs[G.UNITS[u].tech];
   Sim.weaponAvail = (n, w) => { const W0 = G.WEAPONS[w]; return !W0.tech || !!n.techs[W0.tech]; };
 
@@ -121,6 +122,8 @@
     Sim.wars();
     for (const n of Sim.alive()) Sim.ai(n);
     Sim.politics();
+    Sim.space();
+    Sim.allianceAI();
     if (H().daily) H().daily(offline);
     for (const n of S.nations) if (!n.dead && !Sim.provsOf(n.id).length) Sim.kill(n);
   };
@@ -277,13 +280,24 @@
   };
 
   // ---------------------------------------------------------------- 전쟁
-  Sim.declareWar = function (a, b, reason) {
+  Sim.declareWar = function (a, b, reason, noChain) {
     if (Sim.atWar(a.id, b.id) || a === b) return;
+    if (Sim.allied(a.id, b.id)) return;
     G.S.wars.push({ a: a.id, b: b.id, start: G.S.day });
     a.rel[b.id] = Math.min(a.rel[b.id] || 0, -60); b.rel[a.id] = Math.min(b.rel[a.id] || 0, -60);
     b.stabMod += 5; a.stabMod -= 3;
     G.S.peaceOffers = G.S.peaceOffers.filter((o) => !((o.from === a.id && o.to === b.id) || (o.from === b.id && o.to === a.id)));
     Sim.log('⚔ ' + a.name + '이(가) ' + b.name + '에 선전포고! ' + (reason || ''), 'war', [a.id, b.id]);
+    // 연합: 공격받은 쪽 동맹국 자동 참전 (상호 방위)
+    if (!noChain) {
+      const al = Sim.allianceOf(b.id);
+      if (al) for (const mid of al.members) {
+        const m = Sim.N(mid);
+        if (!m || m.dead || mid === b.id || mid === a.id || Sim.atWar(mid, a.id)) continue;
+        if (m.leaderPid && !m.policy.autoDiplomacy) { Sim.log('📯 ' + al.name + ' 동맹국 ' + b.name + '이(가) 공격받았습니다! 외교 탭에서 참전할 수 있습니다.', 'war', [mid]); continue; }
+        Sim.declareWar(m, a, '(' + al.name + ' 상호 방위 조약)', true);
+      }
+    }
   };
   Sim.makePeace = function (w, msg) {
     const i = G.S.wars.indexOf(w);
@@ -336,6 +350,7 @@
         if (X.policy.stance === 'pacifist' || X.policy.stance === 'defensive') continue;
         for (const m of ['u_cm', 'u_bm']) if ((X.stock[m] || 0) >= 1 && Math.random() < 0.3) {
           X.stock[m] -= 1; tp.control -= G.UNITS[m].strike * 0.15; Sim.attrit(Y, 0.002);
+          if (H().onStrike && Math.random() < 0.5) H().onStrike(tp, m, X.id);
           break;
         }
       }
@@ -430,6 +445,87 @@
     return null;
   };
 
+  // ---------------------------------------------------------------- 연합 (동맹 블록)
+  Sim.alliances = () => (G.S.alliances = G.S.alliances || []);
+  Sim.allianceOf = (nid) => Sim.alliances().find((a) => a.members.includes(nid)) || null;
+  Sim.allied = (a, b) => { const x = Sim.allianceOf(a); return !!(x && x.members.includes(b)); };
+  Sim.createAlliance = function (founder, name) {
+    if (Sim.allianceOf(founder.id)) return '이미 연합에 가입되어 있습니다.';
+    const al = { id: (G.S.allianceSeq = (G.S.allianceSeq || 0) + 1), name: String(name || founder.name + ' 연합').slice(0, 24), members: [founder.id], leader: founder.id, founded: G.S.day };
+    Sim.alliances().push(al);
+    Sim.log('🤝 ' + al.name + ' 창설 (맹주: ' + founder.name + ')', 'major', [founder.id]);
+    return null;
+  };
+  Sim.joinAlliance = function (n, al) {
+    if (Sim.allianceOf(n.id)) return '이미 연합에 가입되어 있습니다.';
+    if (al.members.some((m) => Sim.atWar(m, n.id))) return '연합 회원국과 전쟁 중입니다.';
+    al.members.push(n.id);
+    al.members.forEach((m) => { if (m !== n.id) { const x = Sim.N(m); x.rel[n.id] = Math.max(x.rel[n.id] || 0, 50); n.rel[m] = Math.max(n.rel[m] || 0, 50); } });
+    Sim.log('🤝 ' + n.name + '이(가) ' + al.name + '에 가입했습니다. (' + al.members.length + '개국)', 'major', al.members);
+    return null;
+  };
+  Sim.leaveAlliance = function (n) {
+    const al = Sim.allianceOf(n.id);
+    if (!al) return;
+    al.members = al.members.filter((m) => m !== n.id);
+    Sim.log('💔 ' + n.name + '이(가) ' + al.name + '에서 탈퇴했습니다.', 'major', al.members.concat([n.id]));
+    if (al.leader === n.id) al.leader = al.members[0];
+    if (al.members.length < 2) { G.S.alliances = Sim.alliances().filter((x) => x !== al); if (al.members.length) Sim.log('🤝 ' + al.name + ' 해체', 'major', al.members); }
+  };
+  // 초대 수락 판단 (AI)
+  Sim.wouldJoin = function (n, al) {
+    if (Sim.allianceOf(n.id) || al.members.length >= 5) return false;
+    const rel = al.members.reduce((s, m) => s + (n.rel[m] || 0), 0) / al.members.length;
+    const commonFoe = Sim.warsOf(n.id).some((w) => al.members.some((m) => Sim.atWar(m, Sim.enemyOf(w, n.id))));
+    const threat = Sim.alive().some((x) => !al.members.includes(x.id) && x !== n && Sim.power(x).total > Sim.power(n).total * 1.5 && G.World.adj && Sim.provsOf(x.id).some((p) => G.World.adj[p.id].some((q) => G.S.provinces[q].owner === n.id)));
+    return rel + (commonFoe ? 40 : 0) + (threat ? 20 : 0) > 40;
+  };
+  Sim.allianceAI = function () {
+    if (G.S.day % 7) return;
+    for (const n of Sim.alive()) {
+      if (!Sim.auto(n, 'autoDiplomacy') || Math.random() > 0.3) continue;
+      const mine = Sim.allianceOf(n.id);
+      if (!mine) {
+        const cands = Sim.alliances().filter((al) => Sim.wouldJoin(n, al));
+        if (cands.length) { Sim.joinAlliance(n, G.pick(cands)); continue; }
+        if (Math.random() < 0.25 && Sim.alliances().length < 6) {
+          const partner = Sim.alive().filter((x) => x !== n && !Sim.allianceOf(x.id) && !x.leaderPid && (n.rel[x.id] || 0) > -5 && !Sim.atWar(n.id, x.id)).sort((a, b) => (n.rel[b.id] || 0) - (n.rel[a.id] || 0))[0];
+          if (partner) { Sim.createAlliance(n, n.name.split(' ')[0] + '-' + partner.name.split(' ')[0] + ' 조약기구'); Sim.joinAlliance(partner, Sim.allianceOf(n.id)); }
+        }
+      } else if (Sim.alliances().length && mine.members.some((m) => Sim.atWar(m, n.id))) Sim.leaveAlliance(n);
+    }
+    G.S.alliances = Sim.alliances().filter((al) => { al.members = al.members.filter((m) => Sim.N(m) && !Sim.N(m).dead); return al.members.length >= 2; });
+  };
+
+  // ---------------------------------------------------------------- 우주: 외계 제국 원정
+  Sim.alien = () => (G.S.alien = G.S.alien || { name: G.ALIEN.name, hp: G.ALIEN.hp, maxHp: G.ALIEN.hp, fallen: false, raids: {} });
+  Sim.spacePower = (n) => { let s = 0; const e = Sim.eff(n); for (const u in n.stock) s += (n.stock[u] || 0) * (G.UNITS[u].space || 0); return s * (1 + e.pow); };
+  Sim.space = function () {
+    const A = Sim.alien();
+    if (A.fallen) return;
+    for (const n of Sim.alive()) {
+      if (!n.techs.spc_xeno) continue;
+      if (!n.expedition && Sim.auto(n, 'autoDiplomacy') && Sim.spacePower(n) > 4000 && Math.random() < 0.05) { n.expedition = true; Sim.log('🚀 ' + n.name + '이(가) ' + A.name + '에 대한 우주 원정을 개시했습니다!', 'major', Sim.alive().map((x) => x.id)); }
+      if (!n.expedition) continue;
+      const sp = Sim.spacePower(n);
+      const dmg = sp * (0.8 + Math.random() * 0.4);
+      A.hp -= dmg;
+      n.spaceDmg = (n.spaceDmg || 0) + dmg;
+      // 외계 제국 반격: 우주 함대 손실 + 지상 습격
+      for (const u in n.stock) if (G.UNITS[u].space) n.stock[u] *= 0.985;
+      A.raids[n.id] = (A.raids[n.id] || 0) + 1;
+      if (Math.random() < 0.15) { const ps = Sim.provsOf(n.id); if (ps.length) { const p = G.pick(ps); p.control -= 8; p.infra = Math.max(0.5, p.infra - 0.05); Sim.log('👽 ' + A.name + ' 함대가 ' + n.name + '의 ' + p.name + '을(를) 궤도 폭격했습니다!', 'war', [n.id]); } }
+      if (sp < 100) { n.expedition = false; Sim.log('🛰 ' + n.name + '의 우주 함대가 전멸해 원정이 중단되었습니다.', 'major', [n.id]); }
+      if (A.hp <= 0) {
+        A.fallen = true; A.hp = 0; A.fallenBy = n.id; A.fallenDay = G.S.day;
+        n.rpBank = (n.rpBank || 0) + 60000; n.stabMod += 25;
+        Sim.alive().forEach((x) => { x.expedition = false; });
+        Sim.log('🌌 ' + n.name + '이(가) ' + A.name + '을(를) 몰락시켰습니다! 외계 기술이 지구에 전해져 미래 과학 연구가 가능해졌습니다.', 'major', Sim.alive().map((x) => x.id));
+        return;
+      }
+    }
+  };
+
   // ---------------------------------------------------------------- AI
   Sim.ai = function (n) {
     const S = G.S;
@@ -452,7 +548,8 @@
       const nb = new Set();
       Sim.provsOf(n.id).forEach((p) => W().adj[p.id].forEach((q) => { const o = S.provinces[q].owner; if (o >= 0 && o !== n.id) nb.add(o); }));
       const ratio = n.policy.stance === 'aggressive' ? 0.95 : 0.6;
-      const c = [...nb].map(Sim.N).filter((t) => !t.dead && !Sim.atWar(n.id, t.id) && (n.rel[t.id] || 0) < 25 && t.peaceCd <= 0 && Sim.power(t).total < my.total * ratio);
+      const blocP = (x) => { const al = Sim.allianceOf(x.id); return al ? al.members.reduce((s, m) => s + Sim.power(Sim.N(m)).total, 0) : Sim.power(x).total; };
+      const c = [...nb].map(Sim.N).filter((t) => !t.dead && !Sim.atWar(n.id, t.id) && !Sim.allied(n.id, t.id) && (n.rel[t.id] || 0) < 25 && t.peaceCd <= 0 && blocP(t) < blocP(n) * ratio);
       if (c.length) Sim.declareWar(n, G.pick(c), '');
     }
     // 무주지 병합

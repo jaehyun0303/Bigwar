@@ -88,7 +88,7 @@ function stateFor(p) {
   const n = P.nation(p);
   return {
     t: 'state', day: S.day, daySec: S.settings.daySec, dayLeft: S.settings.daySec - dayT,
-    nations: S.nations, provinces: S.provinces, wars: S.wars, peaceOffers: S.peaceOffers, destroyed: S.destroyed,
+    nations: S.nations, provinces: S.provinces, wars: S.wars, peaceOffers: S.peaceOffers, destroyed: S.destroyed, alliances: S.alliances || [], allyInvites: S.allyInvites || [], alien: Sim.alien(),
     orders: S.orders.filter((o) => o.status !== 'done' || (n && o.nid === n.id)).map((o) => (n && o.nid === n.id ? o : { id: o.id, nid: o.nid, vt: o.vt, count: o.alive, mission: '?', status: o.status })),
     players: Object.values(S.players).map((q) => ({ id: q.id, name: q.name, nation: q.nation, rank: q.rank, on: !!q.online, post: P.post(q) })),
     log: S.log.filter((e) => e.type === 'major' || e.nats.includes(p.nation)).slice(-150),
@@ -119,7 +119,7 @@ function snapFor(p, lastTm) {
   const pr = [];
   for (const q of RT.projs) {
     if (Math.abs(q.x - cx) > 1600 || Math.abs(q.y - cy) > 1600) continue;
-    pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
+    pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav', 'jugg'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
   }
   const fx = RT.fx.filter((f) => f.tm > lastTm && Math.abs(f.x - cx) < 3000 && Math.abs(f.y - cy) < 3000).map((f) => [f.k, r1(f.x), r1(f.y), r1(f.z), f.r || f.vt || 0, f.yaw || f.id || 0]);
   const pk = RT.pickups.filter((k) => Math.abs(k.x - cx) < 300 && Math.abs(k.y - cy) < 300).map((k) => [k.id, r1(k.x), r1(k.y), r1(k.z)]);
@@ -191,7 +191,10 @@ const ACTS = {
     if (n.leaderPid !== p.id && p.rank < d.rank) return G.RANKS[d.rank].name + ' 이상만 사용할 수 있습니다.';
     n.stock[u] -= 1;
     let v;
-    if (d.kind === 'ship') {
+    if (d.kind === 'ship' && d.grav) {
+      v = RT.mkVehicle(a.v, c.armory.x, c.armory.y, 0, p.nation, a.lo, n);
+      v.z = G.World.surface(v.x, v.y) + 40;
+    } else if (d.kind === 'ship') {
       if (!c.port) { n.stock[u] += 1; return '이 도시에는 항구가 없습니다.'; }
       v = RT.mkVehicle(a.v, c.port.x, c.port.y, c.port.yaw, p.nation, a.lo, n);
       v.depth = 0;
@@ -264,6 +267,20 @@ const ACTS = {
   gift(p, a) { const n = leaderN(p); return n ? P.leaderAct.gift(p, n, a.v) : '권한 없음'; },
   annex(p, a) { const n = leaderN(p); return n ? P.leaderAct.annex(p, n, +a.v) : '권한 없음'; },
   nuke(p, a) { const n = leaderN(p); return n ? P.leaderAct.nuke(p, n, +a.v) : '권한 없음'; },
+  allyCreate(p, a) { const n = leaderN(p); if (!n) return '국가 원수만 가능합니다.'; return Sim.createAlliance(n, a.name); },
+  allyInvite(p, a) {
+    const n = leaderN(p), t = G.S.nations[+a.v], al = n && Sim.allianceOf(n.id);
+    if (!al) return '먼저 연합을 창설하세요.';
+    if (!t || t.dead) return '대상 오류';
+    if (al.members.length >= 6) return '연합은 최대 6개국입니다.';
+    if (t.leaderPid) { (G.S.allyInvites = G.S.allyInvites || []).push({ al: al.id, to: t.id, day: G.S.day }); G.Net.notify(t.leaderPid, '🤝 ' + al.name + '에서 가입 초대가 왔습니다. (외교 탭)', 'major'); return '상대국 지도자에게 초대를 보냈습니다.'; }
+    if (!Sim.wouldJoin(t, al) && Math.random() > 0.25) return t.name + '이(가) 가입을 거절했습니다. (관계를 개선하거나 공동의 적이 필요)';
+    return Sim.joinAlliance(t, al);
+  },
+  allyAccept(p, a) { const n = leaderN(p), inv = (G.S.allyInvites || []).find((x) => x.al === +a.v && n && x.to === n.id), al = Sim.alliances().find((x) => x.id === +a.v); if (!n || !inv || !al) return '초대가 없습니다.'; G.S.allyInvites = G.S.allyInvites.filter((x) => x !== inv); return Sim.joinAlliance(n, al); },
+  allyLeave(p) { const n = leaderN(p); if (!n) return '국가 원수만 가능합니다.'; Sim.leaveAlliance(n); },
+  allyCall(p, a) { const n = leaderN(p), al = n && Sim.allianceOf(n.id), e = G.S.nations[+a.v]; if (!al || !e) return '오류'; let k = 0; for (const m of al.members) { const x = Sim.N(m); if (m !== n.id && !Sim.atWar(m, e.id) && !x.leaderPid) { Sim.declareWar(x, e, '(' + al.name + ' 참전 요청)', true); k++; } } return k ? null : '참전할 수 있는 동맹국이 없습니다.'; },
+  expedition(p) { const n = leaderN(p); if (!n) return '국가 원수만 가능합니다.'; if (!n.techs.spc_xeno) return '우주 개발 → 외계 문명 접촉 기술이 필요합니다.'; if (Sim.alien().fallen) return '외계 제국은 이미 몰락했습니다.'; n.expedition = !n.expedition; Sim.log(n.expedition ? '🚀 ' + n.name + '이(가) ' + Sim.alien().name + '에 대한 우주 원정을 개시했습니다!' : '🛰 ' + n.name + '이(가) 우주 원정을 중단했습니다.', 'major', Sim.alive().map((x) => x.id)); },
   strike(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; return Sim.missileStrike(n, pr); },
   jugg(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; if ((n.stock.u_juggernaut || 0) < 1) return '저거넛 캐논이 없습니다. (테크: 저거넛 캐논 → 생산)'; pr._jugg = true; Sim.nuke(n, pr); return null; },
   appoint(p, a) { return P.appoint(p, a.post, a.v); },
@@ -325,6 +342,8 @@ ACTS.admin = function (p, a) {
     case 'war': { const t = G.S.nations[+v]; if (!n || !t || t === n) return '대상 오류'; Sim.declareWar(n, t, '(관리자)'); return; }
     case 'peace': { const w = G.S.wars.find((x) => n && ((x.a === n.id && x.b === +v) || (x.b === n.id && x.a === +v))); if (w) Sim.makePeace(w, '(관리자)'); return; }
     case 'unwanted': p.wanted = {}; return say('수배 해제');
+    case 'alien': { const A = Sim.alien(); A.hp = 1; if (n) { n.techs.spc_xeno = true; n.expedition = true; n.stock.u_spacecruiser = (n.stock.u_spacecruiser || 0) + 5; } Sim.space(); return say('외계 제국 몰락 처리'); }
+    case 'ufo': { if (!h) return; const a = Math.random() * 6.28, u = RT.mkVehicle('ufo', h.x + Math.cos(a) * 900, h.y + Math.sin(a) * 900, a + Math.PI, -7, 'aa', null); u.ai = 'mil'; u.z = G.World.surface(u.x, u.y) + 300; u.spd = 200; u.objective = { x: h.x, y: h.y }; RT.setEuler(u); return say('외계 전투정 소환'); }
     case 'days': { const k = G.clamp(+v || 1, 1, 500); for (let i = 0; i < k; i++) Sim.day(false); return say(k + '일 진행 (D+' + G.S.day + ')'); }
     case 'daySec': G.S.settings.daySec = G.clamp(+v || 60, 5, 3600); return say('하루 길이 ' + G.S.settings.daySec + '초');
     case 'enemy': {

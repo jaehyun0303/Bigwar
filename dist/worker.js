@@ -82,6 +82,7 @@ __defs["shared/data.js"] = function (module, exports, require) {
     rkt: { name: '미사일', color: '#e07b39' },
     ele: { name: '전자·정보', color: '#41c4b0' },
     nuc: { name: '핵', color: '#e5e04a' },
+    spc: { name: '우주 개발', color: '#8fb4ff' },
     fut: { name: '미래 과학', color: '#ff5fd2' },
   };
 
@@ -227,7 +228,17 @@ __defs["shared/data.js"] = function (module, exports, require) {
   t('nuc_warhead', 'nuc', '핵탄두 소형화', ['nuc_bomb', 'rkt_ballistic'], {}, ['u_nukem'], '미사일 탑재 핵탄두.');
   t('nuc_hbomb', 'nuc', '수소폭탄', ['nuc_warhead'], { nukePow: 1 }, [], '열핵무기. 핵 피해 대폭 증가.');
 
-  // --- 미래 과학 (후반부 · 공상과학 영역)
+  // --- 우주 개발 (모두 완료 + 외계 제국 몰락 → 미래 과학 해금)
+  t('spc_station', 'spc', '궤도 정거장', ['rkt_space', 'ele_satellite'], { res: 0.05 }, [], '지구 궤도의 상설 거점.');
+  t('spc_drive', 'spc', '핵추진 우주 엔진', ['spc_station', 'nuc_fission'], {}, [], '행성 간 항행이 가능한 추진기관.');
+  t('spc_shipyard', 'spc', '궤도 조선소', ['spc_station', 'ind_auto'], { ind: 0.05 }, [], '무중력 조선소에서 대형 우주선 건조.');
+  t('spc_fighter', 'spc', '우주 전투기', ['spc_drive', 'air_jet4'], {}, ['u_spacefighter'], '대기권과 우주를 오가는 전투기.');
+  t('spc_cruiser', 'spc', '우주 순양함', ['spc_drive', 'spc_shipyard', 'nav_aegis'], {}, ['u_spacecruiser'], '레이저 포탑을 갖춘 우주 전투함.');
+  t('spc_carrier', 'spc', '우주 모함', ['spc_cruiser', 'spc_fighter'], {}, ['u_spacecarrier'], '우주 전투기 편대를 운용하는 모함.');
+  t('spc_nav', 'spc', '항성간 항법', ['spc_drive', 'ele_ai'], { res: 0.05 }, [], '다른 항성계로 가는 항로 계산.');
+  t('spc_xeno', 'spc', '외계 문명 접촉', ['spc_nav', 'spc_carrier'], {}, [], '외계 제국의 존재를 확인. 우주 원정이 가능해진다. (외교 탭 → 우주 원정)');
+
+  // --- 미래 과학 (후반부 · 공상과학 영역) — 우주 개발 전부 + 외계 제국 몰락 후 연구 가능
   t('fut_fusion', 'fut', '핵융합 발전', ['ind_nucpower', 'ele_ai'], { ind: 0.35, gdp: 0.15 }, [], '토카막 핵융합로. 사실상 무한한 에너지.');
   t('fut_supercond', 'fut', '상온 초전도체', ['ind_semicon', 'ele_quantum'], { ind: 0.1, pow: 0.05 }, [], '저항 0의 송전·강력한 전자기장.');
   t('fut_megastruct', 'fut', '우주 엘리베이터', ['fut_supercond', 'rkt_space'], { gdp: 0.2, ind: 0.1 }, [], '궤도까지 이어진 탄소나노튜브 케이블.');
@@ -251,8 +262,13 @@ __defs["shared/data.js"] = function (module, exports, require) {
   t('fut_gravgun', 'fut', '반중력 에너지건', ['fut_energygun', 'fut_antigrav'], { powInf: 0.1 }, ['w_gravgun'], '착탄점에 반중력장을 터뜨려 적을 공중으로 날려버린다. 차량도 들어 올린다.');
   t('fut_blade', 'fut', '에너지 블레이드', ['fut_plasma', 'fut_exo'], { powInf: 0.1 }, ['w_blade'], '플라즈마 칼날. 장갑도 베어낸다. 반중력 도약과 조합하면 최강의 근접전.');
   t('fut_juggernaut', 'fut', '저거넛 캐논', ['fut_shield', 'fut_agi', 'nuc_hbomb'], { nukePow: 1 }, ['u_juggernaut'], '에너지계의 수소폭탄. 응축된 핵융합 에너지를 한 점에 쏟아부어 수소폭탄보다 강력하며, 방사능 낙진이 없다.');
+  t('fut_jcannon', 'fut', '저거넛 캐논포', ['fut_juggernaut'], {}, ['w_jcannon'], '저거넛 캐논의 휴대·함재 버전. 충전 3초, 탄속이 매우 느리지만 폭발은 모든 것을 날려버린다.');
+  t('fut_gravfleet', 'fut', '반중력 함대', ['fut_antigrav', 'nav_aegis'], { powNav: 0.3 }, ['u_gravfrigate', 'u_gravcruiser'], '바다와 육지 위를 떠다니는 함대. 초공간 도약(B) 가능.');
+  t('fut_dreadnought', 'fut', '반중력 드레드노트', ['fut_gravfleet', 'fut_jcannon'], { powNav: 0.2 }, ['u_dreadnought'], '저거넛 캐논포를 탑재한 거대 반중력 전함.');
   t('fut_singularity', 'fut', '기술적 특이점', ['fut_agi', 'fut_shield', 'fut_antimatter', 'fut_gravfighter', 'fut_juggernaut'], { ind: 0.3, gdp: 0.3, res: 0.3, pow: 0.3, stab: 10 }, [], '문명이 다음 단계로 도약한다.');
 
+  // 미래 과학은 우주 개발의 끝(외계 문명 접촉) 이후 — 선행 조건에 추가 (외계 제국 몰락 조건은 sim.js 에서)
+  T.forEach((x) => { if (x.br === 'fut' && !x.req.includes('spc_xeno')) x.req.push('spc_xeno'); });
   // tier/cost 계산
   const TECH = {};
   T.forEach((x) => (TECH[x.id] = x));
@@ -265,7 +281,7 @@ __defs["shared/data.js"] = function (module, exports, require) {
     return x.tier;
   };
   T.forEach((x) => tierOf(x.id, 0));
-  T.forEach((x) => (x.cost = x.tier === 0 ? 0 : Math.round((220 * Math.pow(1.8, Math.min(x.tier, 9) - 1) * Math.pow(1.3, Math.max(0, x.tier - 9))) / 10) * 10));
+  T.forEach((x) => (x.cost = x.tier === 0 ? 0 : Math.round((220 * Math.pow(1.8, Math.min(x.tier, 9) - 1) * Math.pow(1.15, Math.max(0, x.tier - 9))) / 10) * 10));
   G.TECHS = T;
   G.TECH = TECH;
   G.MAX_TIER = Math.max(...T.map((x) => x.tier));
@@ -288,7 +304,7 @@ __defs["shared/data.js"] = function (module, exports, require) {
   // ============================== 전략 유닛 ==============================
   // cat: inf, mech, arm, art, aa, air, cas, nav, msl, nuke     pk: 전투력 보정 키
   const U = {};
-  const u = (id, name, tech, cat, pk, cost, ic, man, s) => (U[id] = Object.assign({ id, name, tech, cat, pk, cost, ic, man, atk: 0, def: 0, air: 0, aa: 0, nav: 0, strike: 0, nuke: 0 }, s));
+  const u = (id, name, tech, cat, pk, cost, ic, man, s) => (U[id] = Object.assign({ id, name, tech, cat, pk, cost, ic, man, atk: 0, def: 0, air: 0, aa: 0, nav: 0, strike: 0, nuke: 0, space: 0 }, s));
   u('u_inf', '소총 보병대대', 'inf_rifle', 'inf', 'powInf', 100, 5, 500, { atk: 3, def: 4 });
   u('u_assault', '돌격 보병대대', 'inf_assault', 'inf', 'powInf', 220, 9, 500, { atk: 6, def: 6 });
   u('u_at', '대전차 보병대대', 'inf_rpg', 'inf', 'powInf', 260, 10, 500, { atk: 7, def: 6 });
@@ -333,6 +349,12 @@ __defs["shared/data.js"] = function (module, exports, require) {
   u('u_laseraa', '레이저 방공 대대', 'fut_laser', 'aa', 'powArt', 3500, 120, 100, { aa: 80, def: 8 });
   u('u_grav', '반중력 전투비행대', 'fut_gravfighter', 'air', 'powAir', 12000, 380, 30, { air: 120, atk: 50, def: 8 });
   u('u_orbital', '궤도 폭격 위성', 'fut_orbital', 'msl', 'pow', 6000, 200, 0, { strike: 120 });
+  u('u_spacefighter', '우주 전투비행대', 'spc_fighter', 'air', 'powAir', 8000, 260, 30, { air: 60, atk: 25, space: 30 });
+  u('u_spacecruiser', '우주 순양함', 'spc_cruiser', 'nav', 'powNav', 20000, 600, 400, { nav: 40, space: 120 });
+  u('u_spacecarrier', '우주 모함', 'spc_carrier', 'nav', 'powNav', 45000, 1200, 1500, { nav: 50, space: 260 });
+  u('u_gravfrigate', '반중력 호위함', 'fut_gravfleet', 'nav', 'powNav', 9000, 300, 150, { nav: 70, aa: 20, atk: 30, def: 20 });
+  u('u_gravcruiser', '반중력 순양함', 'fut_gravfleet', 'nav', 'powNav', 18000, 520, 300, { nav: 120, aa: 40, atk: 60, def: 40 });
+  u('u_dreadnought', '반중력 드레드노트', 'fut_dreadnought', 'nav', 'powNav', 50000, 1200, 800, { nav: 260, aa: 60, atk: 160, def: 120 });
   u('u_juggernaut', '저거넛 캐논', 'fut_juggernaut', 'nuke', 'pow', 30000, 700, 0, { nuke: 1 });
   u('u_antimatter', '반물질 탄두', 'fut_antimatter', 'nuke', 'pow', 40000, 900, 0, { nuke: 1 });
   G.UNITS = U;
@@ -352,6 +374,9 @@ __defs["shared/data.js"] = function (module, exports, require) {
     rpg: { name: 'RPG 로켓', dmg: 420, splash: 6, rate: 0.4, spread: 0.01, speed: 140, range: 400, mag: 1, reload: 3, proj: 'rocket', anti: true, price: 9000, tech: 'inf_rpg' },
     energy: { name: '에너지건', dmg: 48, rate: 9, spread: 0.006, speed: 1600, range: 900, mag: 80, reload: 1.5, auto: true, airHit: true, proj: 'energy', anti: true, price: 32000, tech: 'fut_energygun' },
     gravgun: { name: '반중력 에너지건', dmg: 160, splash: 9, rate: 1.6, spread: 0.004, speed: 700, range: 700, mag: 12, reload: 2.2, proj: 'grav', anti: true, gravity: true, price: 45000, tech: 'fut_gravgun' },
+    jcannon: { name: '저거넛 캐논포', dmg: 25000, splash: 110, rate: 0.15, spread: 0, speed: 70, range: 1200, mag: 1, reload: 9, proj: 'jugg', anti: true, charge: 3, price: 250000, tech: 'fut_jcannon' },
+    v_jcannon: { name: '저거넛 캐논포', dmg: 40000, splash: 160, rate: 0.1, spread: 0, speed: 90, range: 3000, mag: 6, reload: 0, proj: 'jugg', anti: true, charge: 3, tech: 'fut_jcannon' },
+    v_alien: { name: '외계 광선', dmg: 90, splash: 6, rate: 3, spread: 0.01, speed: 1200, range: 1500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
     blade: { name: '에너지 블레이드', dmg: 420, rate: 2.2, spread: 0, speed: 0, range: 5, mag: 999, reload: 0, melee: true, anti: true, price: 30000, tech: 'fut_blade' },
     laser: { name: '레이저 소총', dmg: 34, rate: 12, spread: 0.002, speed: 20000, range: 800, mag: 60, reload: 2.5, auto: true, airHit: true, proj: 'laser', price: 25000, tech: 'fut_laser' },
     rail: { name: '휴대용 레일건', dmg: 300, rate: 0.8, spread: 0.001, speed: 4000, range: 1500, mag: 6, reload: 3, anti: true, airHit: true, price: 30000, tech: 'fut_railgun' },
@@ -375,8 +400,8 @@ __defs["shared/data.js"] = function (module, exports, require) {
     v_agm: { name: '공대지 미사일', dmg: 600, splash: 10, rate: 1, spread: 0, speed: 380, range: 4000, mag: 4, reload: 0, proj: 'missile', homing: 'ground', anti: true, tech: 'rkt_guided' },
     v_bomb: { name: '항공 폭탄', dmg: 1000, splash: 30, rate: 2, spread: 0, speed: 0, range: 0, mag: 6, reload: 0, proj: 'bomb', anti: true },
   };
-  G.PERSONAL_WEAPONS = ['pistol', 'shotgun', 'rifle', 'smg', 'ar', 'lmg', 'sniper', 'rpg', 'laser', 'rail', 'plasma', 'energy', 'gravgun', 'blade'];
-  G.WEAPON_RANK = { pistol: 0, shotgun: 0, rifle: 0, smg: 1, ar: 2, lmg: 3, sniper: 4, rpg: 4, laser: 3, rail: 6, plasma: 7, energy: 5, gravgun: 7, blade: 4 };
+  G.PERSONAL_WEAPONS = ['pistol', 'shotgun', 'rifle', 'smg', 'ar', 'lmg', 'sniper', 'rpg', 'laser', 'rail', 'plasma', 'energy', 'gravgun', 'blade', 'jcannon'];
+  G.WEAPON_RANK = { pistol: 0, shotgun: 0, rifle: 0, smg: 1, ar: 2, lmg: 3, sniper: 4, rpg: 4, laser: 3, rail: 6, plasma: 7, energy: 5, gravgun: 7, blade: 4, jcannon: 10 };
 
   // ============================== 탑승 장비 (L=전장, W=전폭/익폭, H=높이, m) ==============================
   G.VEHICLES = {
@@ -395,6 +420,10 @@ __defs["shared/data.js"] = function (module, exports, require) {
     aegis: { name: '이지스 구축함', kind: 'ship', hp: 20000, speed: 16, accel: 0.8, turn: 0.12, L: 165, W: 21, H: 32, weapons: ['v_navgun', 'v_sam', 'v_ssm', 'v_ciws'], armor: 0.7, turret: true, rank: 11, units: ['u_aegis'] },
     sub: { name: '잠수함', kind: 'ship', sub: true, hp: 8000, speed: 12, accel: 0.6, turn: 0.15, L: 75, W: 9, H: 10, weapons: ['v_torp', 'v_ssm'], armor: 0.5, rank: 9, units: ['u_sub', 'u_ssn'] },
     carrier: { name: '항공모함', kind: 'ship', hp: 45000, speed: 15, accel: 0.5, turn: 0.08, L: 330, W: 76, H: 45, weapons: ['v_ciws', 'v_sam'], armor: 0.7, rank: 13, units: ['u_carrier'] },
+    gravfrigate: { name: '반중력 호위함', kind: 'ship', grav: true, hp: 18000, speed: 60, accel: 6, turn: 0.45, L: 90, W: 16, H: 18, weapons: ['v_laser_a', 'v_sam', 'v_plasma'], armor: 0.75, turret: true, rank: 9, units: ['u_gravfrigate'] },
+    gravcruiser: { name: '반중력 순양함', kind: 'ship', grav: true, hp: 35000, speed: 45, accel: 4, turn: 0.3, L: 180, W: 30, H: 34, weapons: ['v_rail', 'v_sam', 'v_ciws', 'v_plasma'], armor: 0.8, turret: true, rank: 11, units: ['u_gravcruiser'] },
+    dreadnought: { name: '반중력 드레드노트', kind: 'ship', grav: true, hp: 90000, speed: 32, accel: 2.5, turn: 0.18, L: 380, W: 70, H: 60, weapons: ['v_jcannon', 'v_rail', 'v_sam', 'v_ciws'], armor: 0.85, turret: true, rank: 13, units: ['u_dreadnought'] },
+    ufo: { name: '외계 전투정', kind: 'jet', vtol: true, alien: true, hp: 3000, speed: 300, stall: 0, thrust: 60, pitchRate: 3, rollRate: 5, yawRate: 2, L: 22, W: 22, H: 6, armor: 0.4, weapons: ['v_alien'] },
     heli: { name: '수송 헬기', kind: 'heli', hp: 1000, speed: 70, accel: 10, L: 15, W: 2.5, H: 4, weapons: ['v_mg'], armor: 0.1, rank: 8, units: ['u_heli'] },
     aheli: { name: '공격 헬기', kind: 'heli', hp: 1600, speed: 80, accel: 12, L: 17, W: 2, H: 3.8, weapons: ['v_gun', 'v_rocket', 'v_agm'], armor: 0.2, rank: 10, units: ['u_aheli'] },
     prop: { name: '프로펠러 전투기', kind: 'jet', hp: 700, speed: 170, stall: 50, thrust: 14, pitchRate: 1.6, rollRate: 2.8, yawRate: 0.5, L: 9.5, W: 11, H: 3, armor: 0, rank: 8, units: ['u_prop'], loadouts: { aa: ['v_gun'], ag: ['v_gun', 'v_rocket'], bomb: ['v_gun', 'v_bomb'] } },
@@ -405,6 +434,7 @@ __defs["shared/data.js"] = function (module, exports, require) {
     bomber: { name: '전략 폭격기', kind: 'jet', hp: 3000, speed: 200, stall: 60, thrust: 12, pitchRate: 0.6, rollRate: 1.0, yawRate: 0.3, L: 30, W: 40, H: 8, armor: 0.1, rank: 11, units: ['u_bomber'], loadouts: { bomb: ['v_bomb', 'v_mg'] } },
   };
   G.MIL_VEHICLES = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].units);
+  G.ALIEN = { name: '케르바 성간 제국', hp: 600000, desc: '오리온 팔 너머에서 온 외계 제국. 궤도 함대로 지구를 노린다.' };
   G.AIRCRAFT = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].kind === 'jet');
   G.SHIPS = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].kind === 'ship');
   G.LOADOUT_NAMES = { aa: '공대공 (제공)', ag: '공대지 (지상 공격)', bomb: '폭장 (폭격)' };
@@ -885,7 +915,8 @@ __defs["shared/sim.js"] = function (module, exports, require) {
     return e;
   };
   Sim.has = (n, id) => !!n.techs[id];
-  Sim.techAvail = (n, id) => !n.techs[id] && G.TECH[id].req.every((r) => n.techs[r]);
+  Sim.alienFallen = () => !!(G.S.alien && G.S.alien.fallen);
+  Sim.techAvail = (n, id) => !n.techs[id] && G.TECH[id].req.every((r) => n.techs[r]) && (G.TECH[id].br !== 'fut' || Sim.alienFallen());
   Sim.unitAvail = (n, u) => !!n.techs[G.UNITS[u].tech];
   Sim.weaponAvail = (n, w) => { const W0 = G.WEAPONS[w]; return !W0.tech || !!n.techs[W0.tech]; };
 
@@ -972,6 +1003,8 @@ __defs["shared/sim.js"] = function (module, exports, require) {
     Sim.wars();
     for (const n of Sim.alive()) Sim.ai(n);
     Sim.politics();
+    Sim.space();
+    Sim.allianceAI();
     if (H().daily) H().daily(offline);
     for (const n of S.nations) if (!n.dead && !Sim.provsOf(n.id).length) Sim.kill(n);
   };
@@ -1128,13 +1161,24 @@ __defs["shared/sim.js"] = function (module, exports, require) {
   };
 
   // ---------------------------------------------------------------- 전쟁
-  Sim.declareWar = function (a, b, reason) {
+  Sim.declareWar = function (a, b, reason, noChain) {
     if (Sim.atWar(a.id, b.id) || a === b) return;
+    if (Sim.allied(a.id, b.id)) return;
     G.S.wars.push({ a: a.id, b: b.id, start: G.S.day });
     a.rel[b.id] = Math.min(a.rel[b.id] || 0, -60); b.rel[a.id] = Math.min(b.rel[a.id] || 0, -60);
     b.stabMod += 5; a.stabMod -= 3;
     G.S.peaceOffers = G.S.peaceOffers.filter((o) => !((o.from === a.id && o.to === b.id) || (o.from === b.id && o.to === a.id)));
     Sim.log('⚔ ' + a.name + '이(가) ' + b.name + '에 선전포고! ' + (reason || ''), 'war', [a.id, b.id]);
+    // 연합: 공격받은 쪽 동맹국 자동 참전 (상호 방위)
+    if (!noChain) {
+      const al = Sim.allianceOf(b.id);
+      if (al) for (const mid of al.members) {
+        const m = Sim.N(mid);
+        if (!m || m.dead || mid === b.id || mid === a.id || Sim.atWar(mid, a.id)) continue;
+        if (m.leaderPid && !m.policy.autoDiplomacy) { Sim.log('📯 ' + al.name + ' 동맹국 ' + b.name + '이(가) 공격받았습니다! 외교 탭에서 참전할 수 있습니다.', 'war', [mid]); continue; }
+        Sim.declareWar(m, a, '(' + al.name + ' 상호 방위 조약)', true);
+      }
+    }
   };
   Sim.makePeace = function (w, msg) {
     const i = G.S.wars.indexOf(w);
@@ -1187,6 +1231,7 @@ __defs["shared/sim.js"] = function (module, exports, require) {
         if (X.policy.stance === 'pacifist' || X.policy.stance === 'defensive') continue;
         for (const m of ['u_cm', 'u_bm']) if ((X.stock[m] || 0) >= 1 && Math.random() < 0.3) {
           X.stock[m] -= 1; tp.control -= G.UNITS[m].strike * 0.15; Sim.attrit(Y, 0.002);
+          if (H().onStrike && Math.random() < 0.5) H().onStrike(tp, m, X.id);
           break;
         }
       }
@@ -1281,6 +1326,87 @@ __defs["shared/sim.js"] = function (module, exports, require) {
     return null;
   };
 
+  // ---------------------------------------------------------------- 연합 (동맹 블록)
+  Sim.alliances = () => (G.S.alliances = G.S.alliances || []);
+  Sim.allianceOf = (nid) => Sim.alliances().find((a) => a.members.includes(nid)) || null;
+  Sim.allied = (a, b) => { const x = Sim.allianceOf(a); return !!(x && x.members.includes(b)); };
+  Sim.createAlliance = function (founder, name) {
+    if (Sim.allianceOf(founder.id)) return '이미 연합에 가입되어 있습니다.';
+    const al = { id: (G.S.allianceSeq = (G.S.allianceSeq || 0) + 1), name: String(name || founder.name + ' 연합').slice(0, 24), members: [founder.id], leader: founder.id, founded: G.S.day };
+    Sim.alliances().push(al);
+    Sim.log('🤝 ' + al.name + ' 창설 (맹주: ' + founder.name + ')', 'major', [founder.id]);
+    return null;
+  };
+  Sim.joinAlliance = function (n, al) {
+    if (Sim.allianceOf(n.id)) return '이미 연합에 가입되어 있습니다.';
+    if (al.members.some((m) => Sim.atWar(m, n.id))) return '연합 회원국과 전쟁 중입니다.';
+    al.members.push(n.id);
+    al.members.forEach((m) => { if (m !== n.id) { const x = Sim.N(m); x.rel[n.id] = Math.max(x.rel[n.id] || 0, 50); n.rel[m] = Math.max(n.rel[m] || 0, 50); } });
+    Sim.log('🤝 ' + n.name + '이(가) ' + al.name + '에 가입했습니다. (' + al.members.length + '개국)', 'major', al.members);
+    return null;
+  };
+  Sim.leaveAlliance = function (n) {
+    const al = Sim.allianceOf(n.id);
+    if (!al) return;
+    al.members = al.members.filter((m) => m !== n.id);
+    Sim.log('💔 ' + n.name + '이(가) ' + al.name + '에서 탈퇴했습니다.', 'major', al.members.concat([n.id]));
+    if (al.leader === n.id) al.leader = al.members[0];
+    if (al.members.length < 2) { G.S.alliances = Sim.alliances().filter((x) => x !== al); if (al.members.length) Sim.log('🤝 ' + al.name + ' 해체', 'major', al.members); }
+  };
+  // 초대 수락 판단 (AI)
+  Sim.wouldJoin = function (n, al) {
+    if (Sim.allianceOf(n.id) || al.members.length >= 5) return false;
+    const rel = al.members.reduce((s, m) => s + (n.rel[m] || 0), 0) / al.members.length;
+    const commonFoe = Sim.warsOf(n.id).some((w) => al.members.some((m) => Sim.atWar(m, Sim.enemyOf(w, n.id))));
+    const threat = Sim.alive().some((x) => !al.members.includes(x.id) && x !== n && Sim.power(x).total > Sim.power(n).total * 1.5 && G.World.adj && Sim.provsOf(x.id).some((p) => G.World.adj[p.id].some((q) => G.S.provinces[q].owner === n.id)));
+    return rel + (commonFoe ? 40 : 0) + (threat ? 20 : 0) > 40;
+  };
+  Sim.allianceAI = function () {
+    if (G.S.day % 7) return;
+    for (const n of Sim.alive()) {
+      if (!Sim.auto(n, 'autoDiplomacy') || Math.random() > 0.3) continue;
+      const mine = Sim.allianceOf(n.id);
+      if (!mine) {
+        const cands = Sim.alliances().filter((al) => Sim.wouldJoin(n, al));
+        if (cands.length) { Sim.joinAlliance(n, G.pick(cands)); continue; }
+        if (Math.random() < 0.25 && Sim.alliances().length < 6) {
+          const partner = Sim.alive().filter((x) => x !== n && !Sim.allianceOf(x.id) && !x.leaderPid && (n.rel[x.id] || 0) > -5 && !Sim.atWar(n.id, x.id)).sort((a, b) => (n.rel[b.id] || 0) - (n.rel[a.id] || 0))[0];
+          if (partner) { Sim.createAlliance(n, n.name.split(' ')[0] + '-' + partner.name.split(' ')[0] + ' 조약기구'); Sim.joinAlliance(partner, Sim.allianceOf(n.id)); }
+        }
+      } else if (Sim.alliances().length && mine.members.some((m) => Sim.atWar(m, n.id))) Sim.leaveAlliance(n);
+    }
+    G.S.alliances = Sim.alliances().filter((al) => { al.members = al.members.filter((m) => Sim.N(m) && !Sim.N(m).dead); return al.members.length >= 2; });
+  };
+
+  // ---------------------------------------------------------------- 우주: 외계 제국 원정
+  Sim.alien = () => (G.S.alien = G.S.alien || { name: G.ALIEN.name, hp: G.ALIEN.hp, maxHp: G.ALIEN.hp, fallen: false, raids: {} });
+  Sim.spacePower = (n) => { let s = 0; const e = Sim.eff(n); for (const u in n.stock) s += (n.stock[u] || 0) * (G.UNITS[u].space || 0); return s * (1 + e.pow); };
+  Sim.space = function () {
+    const A = Sim.alien();
+    if (A.fallen) return;
+    for (const n of Sim.alive()) {
+      if (!n.techs.spc_xeno) continue;
+      if (!n.expedition && Sim.auto(n, 'autoDiplomacy') && Sim.spacePower(n) > 4000 && Math.random() < 0.05) { n.expedition = true; Sim.log('🚀 ' + n.name + '이(가) ' + A.name + '에 대한 우주 원정을 개시했습니다!', 'major', Sim.alive().map((x) => x.id)); }
+      if (!n.expedition) continue;
+      const sp = Sim.spacePower(n);
+      const dmg = sp * (0.8 + Math.random() * 0.4);
+      A.hp -= dmg;
+      n.spaceDmg = (n.spaceDmg || 0) + dmg;
+      // 외계 제국 반격: 우주 함대 손실 + 지상 습격
+      for (const u in n.stock) if (G.UNITS[u].space) n.stock[u] *= 0.985;
+      A.raids[n.id] = (A.raids[n.id] || 0) + 1;
+      if (Math.random() < 0.15) { const ps = Sim.provsOf(n.id); if (ps.length) { const p = G.pick(ps); p.control -= 8; p.infra = Math.max(0.5, p.infra - 0.05); Sim.log('👽 ' + A.name + ' 함대가 ' + n.name + '의 ' + p.name + '을(를) 궤도 폭격했습니다!', 'war', [n.id]); } }
+      if (sp < 100) { n.expedition = false; Sim.log('🛰 ' + n.name + '의 우주 함대가 전멸해 원정이 중단되었습니다.', 'major', [n.id]); }
+      if (A.hp <= 0) {
+        A.fallen = true; A.hp = 0; A.fallenBy = n.id; A.fallenDay = G.S.day;
+        n.rpBank = (n.rpBank || 0) + 60000; n.stabMod += 25;
+        Sim.alive().forEach((x) => { x.expedition = false; });
+        Sim.log('🌌 ' + n.name + '이(가) ' + A.name + '을(를) 몰락시켰습니다! 외계 기술이 지구에 전해져 미래 과학 연구가 가능해졌습니다.', 'major', Sim.alive().map((x) => x.id));
+        return;
+      }
+    }
+  };
+
   // ---------------------------------------------------------------- AI
   Sim.ai = function (n) {
     const S = G.S;
@@ -1303,7 +1429,8 @@ __defs["shared/sim.js"] = function (module, exports, require) {
       const nb = new Set();
       Sim.provsOf(n.id).forEach((p) => W().adj[p.id].forEach((q) => { const o = S.provinces[q].owner; if (o >= 0 && o !== n.id) nb.add(o); }));
       const ratio = n.policy.stance === 'aggressive' ? 0.95 : 0.6;
-      const c = [...nb].map(Sim.N).filter((t) => !t.dead && !Sim.atWar(n.id, t.id) && (n.rel[t.id] || 0) < 25 && t.peaceCd <= 0 && Sim.power(t).total < my.total * ratio);
+      const blocP = (x) => { const al = Sim.allianceOf(x.id); return al ? al.members.reduce((s, m) => s + Sim.power(Sim.N(m)).total, 0) : Sim.power(x).total; };
+      const c = [...nb].map(Sim.N).filter((t) => !t.dead && !Sim.atWar(n.id, t.id) && !Sim.allied(n.id, t.id) && (n.rel[t.id] || 0) < 25 && t.peaceCd <= 0 && blocP(t) < blocP(n) * ratio);
       if (c.length) Sim.declareWar(n, G.pick(c), '');
     }
     // 무주지 병합
@@ -1862,7 +1989,7 @@ RT.fromQuat = function (v) {
 // ------------------------------------------------------------ 적대
 RT.playerOf = (e) => (e.pid ? G.S.players[e.pid] : e.driver && e.driver.pid ? G.S.players[e.driver.pid] : e.owner ? RT.playerOf(e.owner) : null);
 RT.playerHostile = function (p, f) {
-  if (f === -9) return true;
+  if (f === -9 || f === -7) return true;
   if (f === null || f === undefined || f < 0) return false;
   if (p.nation >= 0 && Sim.atWar(p.nation, f)) return true;
   if (p.nation === f) return (p.wanted[f] || 0) >= 30;
@@ -1877,7 +2004,7 @@ RT.hostile = function (a, b) {
     if (pa.nation >= 0 && pa.nation === pb.nation) return false;
     return (pa.nation >= 0 && pb.nation >= 0 && Sim.atWar(pa.nation, pb.nation)) || (pa.pvp && pb.pvp);
   }
-  if (a.fac === -9 || b.fac === -9) return !(a.fac === -9 && b.fac === -9);
+  if (a.fac === -9 || b.fac === -9 || a.fac === -7 || b.fac === -7) return a.fac !== b.fac;
   if (pa) return RT.playerHostile(pa, b.fac);
   if (pb) return RT.playerHostile(pb, a.fac);
   return Sim.atWar(a.fac, b.fac);
@@ -1901,7 +2028,7 @@ RT.shoot = function (src, wkey, ox, oy, oz, dx, dy, dz, aimTarget) {
     let ex = dx + (Math.random() - 0.5) * 2 * s, ey = dy + (Math.random() - 0.5) * 2 * s, ez = dz + (Math.random() - 0.5) * 2 * s;
     const el = Math.hypot(ex, ey, ez); ex /= el; ey /= el; ez /= el;
     const sp = kind === 'bomb' ? 0 : W0.speed;
-    const p = { kind, x: ox, y: oy, z: oz, vx: ex * sp + inherit.x, vy: ey * sp + inherit.y, vz: ez * sp + inherit.z, dmg: W0.dmg, splash: W0.splash || 0, anti: !!W0.anti, life: kind === 'bomb' ? 30 : (W0.range / Math.max(1, W0.speed)) * 1.15, owner: src, fac: src.fac, pside: src.pside, aa: !!W0.airHit, homing: W0.homing, grav: kind === 'missile' || kind === 'laser' || kind === 'torpedo' || kind === 'energy' ? 0 : kind === 'rocket' ? 0.25 : kind === 'plasma' || kind === 'grav' ? 0.1 : 1, gravity: !!W0.gravity, id: RT.idc++ };
+    const p = { kind, x: ox, y: oy, z: oz, vx: ex * sp + inherit.x, vy: ey * sp + inherit.y, vz: ez * sp + inherit.z, dmg: W0.dmg, splash: W0.splash || 0, anti: !!W0.anti, life: kind === 'bomb' ? 30 : (W0.range / Math.max(1, W0.speed)) * 1.15, owner: src, fac: src.fac, pside: src.pside, aa: !!W0.airHit, homing: W0.homing, grav: kind === 'missile' || kind === 'laser' || kind === 'torpedo' || kind === 'energy' || kind === 'jugg' ? 0 : kind === 'rocket' ? 0.25 : kind === 'plasma' || kind === 'grav' ? 0.1 : 1, gravity: !!W0.gravity, id: RT.idc++ };
     if (W0.homing) p.target = aimTarget || RT.seek(p, W0.homing, 3000);
     RT.projs.push(p);
   }
@@ -1937,9 +2064,15 @@ RT.humanFire = function (h, tx, ty, tz) {
     return true;
   }
   if (h.mag <= 0) { h.rl = W0.reload; return false; }
+  if (W0.charge) {
+    if (!h.chargeT) { h.chargeT = RT.t + W0.charge; RT.fxAdd({ k: 'ch', x: h.x, y: h.y, z: h.z + 1.4, r: W0.charge, yaw: h.id }); return false; }
+    if (RT.t < h.chargeT) return false;
+    h.chargeT = 0;
+  }
   h.cd = 1 / W0.rate; h.mag--;
   h.protect = 0;
   const m = RT.muzzle(h);
+  if (W0.charge) { const dd = Math.hypot(tx - m.x, ty - m.y, tz - m.z); if (dd < 150) { const k = 150 / Math.max(1, dd); tx = m.x + (tx - m.x) * k; ty = m.y + (ty - m.y) * k; tz = Math.max(m.z + 2, m.z + (tz - m.z) * k); } }
   RT.shoot(h, h.weapon, m.x, m.y, m.z, tx - m.x, ty - m.y, tz - m.z);
   if (h.mag <= 0) h.rl = W0.reload;
   return true;
@@ -1949,6 +2082,12 @@ RT.vehFire = function (v, i, dx, dy, dz, tgt) {
   if (!wk) return false;
   const W0 = G.WEAPONS[wk];
   if (v.cd[i] > 0 || v.rl[i] > 0) return false;
+  if (W0.charge && v.mag[i] > 0) {
+    v.chargeT = v.chargeT || {};
+    if (!v.chargeT[i]) { v.chargeT[i] = RT.t + W0.charge; RT.fxAdd({ k: 'ch', x: v.x, y: v.y, z: v.z + v.d.H * 0.5, r: W0.charge, yaw: v.id }); return false; }
+    if (RT.t < v.chargeT[i]) return false;
+    v.chargeT[i] = 0;
+  }
   if (v.mag[i] <= 0) { if (W0.reload) v.rl[i] = W0.reload; return false; }
   v.cd[i] = 1 / W0.rate; v.mag[i]--;
   const d = v.d;
@@ -2059,6 +2198,7 @@ RT.onPlayerKill = function (p, t, mult) {
     p.popularity = Math.max(0, (p.popularity || 0) - 1);
     return;
   }
+  if (f === -7) { P.addMerit(p, 120 * mult, '외계 전투정 격추'); p.money += Math.round(2000 * mult); return; }
   if (f === -9) { P.addMerit(p, 2 * mult); P.missionEvent(p, 'kill', { role: 'bandit', faction: -9 }); return; }
   if (f === null || f < 0) return;
   const veh = t.kind === 'v';
@@ -2332,13 +2472,23 @@ RT.controlPlayer = function (p, h, dt) {
   h.weapon = p.weapons[p.cur] || 'pistol';
   const W0 = G.WEAPONS[h.weapon];
   if (inp.f1 && (W0.auto || !p._fired) && inp.aim) { if (RT.humanFire(h, inp.aim[0], inp.aim[1], inp.aim[2])) p._fired = true; }
-  if (!inp.f1) p._fired = false;
+  if (!inp.f1) { p._fired = false; h.chargeT = 0; }
   if (h.hp < h.maxHp && RT.t - (h.lastHit || 0) > (nat && nat.techs.fut_nano ? 2 : 6)) h.hp = Math.min(h.maxHp, h.hp + dt * (nat && nat.techs.fut_nano ? 15 : 3));
 };
 
 RT.drivePlayer = function (p, v, inp, dt) {
   const k = inp.k || {}, d = v.d;
-  if ((d.hover || d.vtol) && k.b && !p._bb && (v.boostT || 0) < RT.t) {
+  if (d.grav && k.b && !p._bb && (v.boostT || 0) < RT.t && inp.aim) {
+    // 반중력 함대: 초공간 도약 — 조준점으로 순간이동 (최대 4km)
+    v.boostT = RT.t + 1.5;
+    let tx = inp.aim[0], ty = inp.aim[1];
+    const dd = Math.hypot(tx - v.x, ty - v.y);
+    if (dd > 4000) { tx = v.x + ((tx - v.x) / dd) * 4000; ty = v.y + ((ty - v.y) / dd) * 4000; }
+    RT.fxAdd({ k: 'wp', x: v.x, y: v.y, z: v.z, r: d.L * 0.3 });
+    v.x = G.clamp(tx, 150, W().PW - 150); v.y = G.clamp(ty, 150, W().PH - 150);
+    v.z = Math.max(W().surface(v.x, v.y), W().buildingH(v.x, v.y)) + 30 + (v.alt || 0);
+    RT.fxAdd({ k: 'wp', x: v.x, y: v.y, z: v.z, r: d.L * 0.3 });
+  } else if ((d.hover || d.vtol) && k.b && !p._bb && (v.boostT || 0) < RT.t) {
     v.boostT = RT.t + 3;
     const f = d.kind === 'jet' ? fwd(v) : { x: Math.cos(v.yaw), y: Math.sin(v.yaw), z: 0 };
     const dist = d.kind === 'jet' ? 300 : 120, sx = v.x, sy = v.y, sz = v.z;
@@ -2504,6 +2654,16 @@ RT.physShip = function (v, inp, dt) {
   v.roll = G.lerp(v.roll, -(inp.st || 0) * 0.06 * Math.min(1, Math.abs(v.spd) / d.speed), dt);
   const fx = Math.cos(v.yaw), fy = Math.sin(v.yaw), nx = v.x + fx * v.spd * dt, ny = v.y + fy * v.spd * dt;
   const bow = Math.sign(v.spd || 1) * d.L * 0.48;
+  if (d.grav) {
+    // 반중력 함선: 바다·육지 위를 떠서 항행 (고층 건물은 넘어감)
+    const bx = nx + fx * bow, by = ny + fy * bow;
+    const want = Math.max(W().surface(bx, by), W().surface(nx, ny), W().buildingH(bx, by), W().buildingH(nx, ny)) + 30 + (inp.up || 0) * 0;
+    v.alt = G.clamp((v.alt || 0) + (inp.up || 0) * 25 * dt, 0, 600);
+    if (nx > 100 && ny > 100 && nx < W().PW - 100 && ny < W().PH - 100) { v.x = nx; v.y = ny; } else v.spd *= -0.2;
+    v.z = G.lerp(v.z, want + v.alt, Math.min(1, dt * 1.5));
+    v.vel = { x: fx * v.spd, y: fy * v.spd, z: 0 };
+    return;
+  }
   if (W().isWater(nx + fx * bow, ny + fy * bow) && W().isWater(nx, ny)) { v.x = nx; v.y = ny; }
   else { if (Math.abs(v.spd) > 5 && !(v.groundT > RT.t)) { v.groundT = RT.t + 1.5; RT.damage(v, Math.abs(v.spd) * 25, true, null); if (v.driver) G.Net.notify(v.driver.pid, '⚠ 좌초! 후진(S)으로 빠져나오세요', 'bad'); } v.spd *= -0.2; }
   if (d.sub) { v.depth = G.clamp((v.depth || 0) + (inp.up || 0) * 3 * dt, -30, 0); v.z = v.depth; }
@@ -2743,13 +2903,14 @@ RT.aiShip = function (v, dt) {
     if (t && dist < 2500) a += Math.PI / 2 * (v.side || 1); // 측면 기동 (함포 사격)
     const look = Math.max(200, d.L * 2);
     let pick = null;
-    for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2]) { const b = a + off; if (W().isWater(v.x + Math.cos(b) * look, v.y + Math.sin(b) * look) && W().isWater(v.x + Math.cos(b) * look * 0.5, v.y + Math.sin(b) * look * 0.5)) { pick = b; break; } }
+    for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2]) { const b = a + off; if (d.grav) { pick = a; break; } if (W().isWater(v.x + Math.cos(b) * look, v.y + Math.sin(b) * look) && W().isWater(v.x + Math.cos(b) * look * 0.5, v.y + Math.sin(b) * look * 0.5)) { pick = b; break; } }
     if (pick === null) { v.in.thr = -0.5; v.in.st = 1; }
     else { v.in.st = G.clamp(G.angNorm(pick - v.yaw) * 2, -1, 1); v.in.thr = t || dist > 300 ? 1 : 0; }
     if (d.sub) v.in.up = t ? -1 : 1;
   }
   if (!t) return;
   const c = center(t, v), dist = Math.hypot(c.x - v.x, c.y - v.y), air = isAir(t);
+  if (d.grav && dist > 2500 && (v.boostT || 0) < RT.t) { v.boostT = RT.t + 8; RT.fxAdd({ k: 'wp', x: v.x, y: v.y, z: v.z, r: d.L * 0.3 }); const a = Math.atan2(v.y - c.y, v.x - c.x); v.x = c.x + Math.cos(a) * 1200; v.y = c.y + Math.sin(a) * 1200; RT.fxAdd({ k: 'wp', x: v.x, y: v.y, z: v.z, r: d.L * 0.3 }); }
   // 함포
   const gx = v.x + Math.cos(v.yaw) * d.L * 0.3, gy = v.y + Math.sin(v.yaw) * d.L * 0.3, ta = Math.atan2(c.y - gy, c.x - gx);
   v.turret = turnTo(v.turret, ta, 0.8, dt);
@@ -2823,6 +2984,13 @@ RT.updProjs = function (dt) {
   for (const p of RT.projs) {
     if (p.dead) continue;
     p.life -= dt;
+    if (p.tpoint) {
+      const s = Math.hypot(p.vx, p.vy, p.vz), tx = p.tpoint.x - p.x, ty = p.tpoint.y - p.y, tz = p.tpoint.z - p.z, tl = Math.hypot(tx, ty, tz) || 1;
+      const k = Math.min(1, (p.turn || 1.5) * dt);
+      let nx = p.vx / s + (tx / tl - p.vx / s) * k, ny = p.vy / s + (ty / tl - p.vy / s) * k, nz = p.vz / s + (tz / tl - p.vz / s) * k;
+      const nl = Math.hypot(nx, ny, nz); p.vx = (nx / nl) * s; p.vy = (ny / nl) * s; p.vz = (nz / nl) * s;
+      if (tl < s * dt * 1.5) { p.x = p.tpoint.x; p.y = p.tpoint.y; p.z = p.tpoint.z; RT.impact(p, null); continue; }
+    }
     if (p.homing && p.target && !p.target.dead) {
       const c = center(p.target), s = Math.hypot(p.vx, p.vy, p.vz);
       let tx = c.x - p.x, ty = c.y - p.y, tz = c.z - p.z;
@@ -2845,7 +3013,7 @@ RT.updProjs = function (dt) {
       let shot = false;
       for (const v of RT.vehicles) {
         if (v.dead || v.d.kind !== 'ship' || !(v.driver || v.ai) || v === p.owner || Math.abs(v.x - p.x) > 2500 || Math.abs(v.y - p.y) > 2500) continue;
-        if (!RT.hostile(v, p.owner)) continue;
+        if (p.owner && !RT.hostile(v, p.owner)) continue;
         const dd = Math.hypot(v.x - p.x, v.y - p.y), ci = v.weapons.indexOf('v_ciws'), sa = v.weapons.indexOf('v_sam');
         let ch = 0;
         if (ci >= 0 && v.mag[ci] > 0 && dd < 1500) { ch += 0.8 * dt; v.mag[ci] = Math.max(0, v.mag[ci] - 1); }
@@ -2906,8 +3074,19 @@ RT.updProjs = function (dt) {
   }
   RT.projs = RT.projs.filter((p) => !p.dead);
 };
+RT.juggBlast = function (x, y, z, rad, dmg, att) {
+  RT.fxAdd({ k: 'jx', x, y, z, r: rad });
+  const Wd = W(), rt = Math.ceil(rad / Wd.T);
+  const cx = Math.floor(x / Wd.T), cy = Math.floor(y / Wd.T);
+  for (let dy = -rt; dy <= rt; dy++) for (let dx = -rt; dx <= rt; dx++) { if (dx * dx + dy * dy > rt * rt) continue; const tx = cx + dx, ty = cy + dy; if (tx >= 0 && ty >= 0 && tx < Wd.W && ty < Wd.H) RT.collapse(ty * Wd.W + tx); }
+  for (const e of RT.humans) { if (e.dead || e.veh) continue; const d = Math.hypot(e.x - x, e.y - y); if (d > rad * 1.6) continue; if (d < rad) RT.damage(e, dmg * (1 - d / (rad * 1.2)), true, att); e.air = true; e.vz = 30 * (1 - d / (rad * 1.6)) + 8; const a = Math.atan2(e.y - y, e.x - x); e.x += Math.cos(a) * 10; e.y += Math.sin(a) * 10; }
+  for (const v of RT.vehicles) { if (v.dead) continue; const d = Math.hypot(v.x - x, v.y - y); if (d < rad * 1.3) { v.lastAtt = att; RT.damage(v, dmg * 2 * (1 - d / (rad * 1.5)), true, att); if (v.d.kind === 'ground') { v.spd = -20; v.yaw += G.rand(-2, 2); } } }
+  RT.noise.push({ x, y, t: RT.t });
+};
 RT.impact = function (p, hit) {
   p.dead = true;
+  if (p.nukeOf) { RT.onNuke(p.nukeOf, false, true); return; }
+  if (p.kind === 'jugg') { if (hit && hit.kind === 'v') hit.lastAtt = p.owner; RT.juggBlast(p.x, p.y, p.z, p.splash, p.dmg, p.owner); if (p.strat) RT.onNuke(p.strat, true, true); return; }
   if (p.gravity) {
     RT.fxAdd({ k: 'gv', x: p.x, y: p.y, z: p.z, r: 14 });
     for (const e of RT.humans) { if (e.dead || e.veh || e === p.owner || Math.abs(e.x - p.x) > 14 || Math.abs(e.y - p.y) > 14) continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d > 14) continue; e.air = true; e.vz = 16 + (14 - d); const a = Math.atan2(e.y - p.y, e.x - p.x); e.x += Math.cos(a) * 3; e.y += Math.sin(a) * 3; }
@@ -3029,6 +3208,13 @@ RT.spawnFor = function (p) {
     RT.vehicles.forEach((v) => { if (v.ai === 'mil' && v.d.kind === 'ship' && RT.hostile(v, pe)) v.objective = { x: px, y: py }; });
     if (cnt(RT.vehicles, (v) => v.ai === 'boat', 3000) < 3 && Math.random() < 0.2) { const pos = W().randomWater(px, py, 600, 2500); if (pos) { const b = RT.mkVehicle('boat', pos.x, pos.y, Math.random() * 6.28, null); b.ai = 'boat'; } }
   }
+  // 외계 제국 습격 (우주 원정 중인 국가 영토)
+  const AL = S.alien, pnat = P.nation(p);
+  if (AL && !AL.fallen && ((pnat && pnat.expedition) || (owner >= 0 && S.nations[owner].expedition)) && cnt(RT.vehicles, (v) => v.fac === -7, 5000) < 3 && Math.random() < 0.04) {
+    const a = Math.random() * 6.28, u = RT.mkVehicle('ufo', px + Math.cos(a) * 2500, py + Math.sin(a) * 2500, a + Math.PI, -7, 'aa', null);
+    u.ai = 'mil'; u.z = W().surface(u.x, u.y) + 500; u.spd = 200; u.objective = { x: px, y: py }; RT.setEuler(u);
+    G.Net.notify(p.id, '👽 외계 전투정이 접근합니다!', 'war');
+  }
   // 분대원
   const n = P.nation(p);
   const squadMax = n ? (n.leaderPid === p.id ? 6 : G.RANKS[p.rank].squad) : 0;
@@ -3056,13 +3242,37 @@ RT.spawner = function () {
   if (RT.humans.length > 140 * Math.max(1, online.length)) RT.humans = RT.humans.filter((h) => h.pid || h.role === 'squad' || near(h, 350));
 };
 
+RT.anyPlayerNear = (x, y, r) => Object.values(G.S.players).some((p) => p._e && Math.hypot(p._e.x - x, p._e.y - y) < r);
+// 전략 무기: 멀리서 실제로 날아와 떨어지는 탄체 생성
+RT.strikeProj = function (kind, tx, ty, opts) {
+  const tz = W().surface(tx, ty) + 1, a = Math.random() * 6.28;
+  let x, y, z, sp;
+  if (kind === 'ballistic') { x = tx + Math.cos(a) * 3500; y = ty + Math.sin(a) * 3500; z = tz + 4500; sp = 1100; }
+  else if (kind === 'orbital') { x = tx + Math.cos(a) * 300; y = ty + Math.sin(a) * 300; z = tz + 7000; sp = 2200; }
+  else if (kind === 'jugg') { x = tx + Math.cos(a) * 7000; y = ty + Math.sin(a) * 7000; z = tz + 1800; sp = 330; }
+  else { x = tx + Math.cos(a) * 6000; y = ty + Math.sin(a) * 6000; z = tz + 70; sp = 260; }
+  const dx = tx - x, dy = ty - y, dz = tz - z, l = Math.hypot(dx, dy, dz);
+  const p = Object.assign({ kind: kind === 'jugg' ? 'jugg' : kind === 'orbital' ? 'shell' : 'missile', x, y, z, vx: (dx / l) * sp, vy: (dy / l) * sp, vz: (dz / l) * sp, dmg: 2500, splash: 40, anti: true, life: l / sp + 15, owner: null, fac: -1, pside: false, grav: 0, id: RT.idc++, tpoint: { x: tx, y: ty, z: tz }, turn: kind === 'cruise' ? 1.2 : 3, strategic: true }, opts || {});
+  if (kind === 'cruise') { p.cruiseAlt = tz + 60; }
+  RT.projs.push(p);
+  RT.fxAdd({ k: 'wa', x: tx, y: ty, z: tz, r: Math.round(l / sp), yaw: kind === 'jugg' ? 1 : 0 });
+  return p;
+};
 RT.onStrike = function (prov, k) {
   const c = W().cities[prov.id];
+  if (RT.anyPlayerNear(c.px, c.py, 6000)) {
+    const n = k === 'u_orbital' ? 4 : k === 'u_bm' ? 2 : 3;
+    for (let i = 0; i < n; i++) RT.strikeProj(k === 'u_bm' ? 'ballistic' : k === 'u_orbital' ? 'orbital' : 'cruise', c.px + G.rand(-220, 220), c.py + G.rand(-220, 220), { dmg: k === 'u_orbital' ? 4000 : 2500, splash: k === 'u_orbital' ? 45 : 35 });
+    return;
+  }
+  if (true) { for (let i = 0; i < 3; i++) { const x = c.px + G.rand(-200, 200), y = c.py + G.rand(-200, 200); RT.damageBuildings(x, y, W().ground(x, y), 1500, 30); } return; }
   if (!Object.values(G.S.players).some((p) => p._e && Math.hypot(p._e.x - c.px, p._e.y - c.py) < 4000)) { for (let i = 0; i < 3; i++) { const x = c.px + G.rand(-200, 200), y = c.py + G.rand(-200, 200); RT.damageBuildings(x, y, W().ground(x, y), 1500, 30); } return; }
   for (let i = 0; i < (k === 'u_orbital' ? 5 : 2); i++) setTimeout(() => { const x = c.px + G.rand(-220, 220), y = c.py + G.rand(-220, 220); RT.explode(x, y, W().ground(x, y) + 1, 1500, k === 'u_orbital' ? 40 : 28, null, true); }, 1200 + i * 350);
 };
-RT.onNuke = function (prov, jg) {
+RT.onNuke = function (prov, jg, arrived) {
   const c = W().cities[prov.id];
+  if (jg && !arrived && RT.anyPlayerNear(c.px, c.py, 12000)) { RT.strikeProj('jugg', c.px, c.py, { dmg: 60000, splash: 260, strat: prov }); return; }
+  if (!jg && !arrived && RT.anyPlayerNear(c.px, c.py, 12000)) { const pj = RT.strikeProj('ballistic', c.px, c.py, { dmg: 0, splash: 1, nukeOf: prov }); pj.kind = 'missile'; return; }
   const R0 = jg ? 1400 : 700;
   RT.fxAdd({ k: 'n', x: c.px, y: c.py, z: W().ground(c.px, c.py), r: jg ? 1400 : 600, yaw: jg ? 1 : 0 });
   const Wd = W(), rt = Math.ceil((jg ? 900 : 450) / Wd.T);
@@ -3486,7 +3696,7 @@ function stateFor(p) {
   const n = P.nation(p);
   return {
     t: 'state', day: S.day, daySec: S.settings.daySec, dayLeft: S.settings.daySec - dayT,
-    nations: S.nations, provinces: S.provinces, wars: S.wars, peaceOffers: S.peaceOffers, destroyed: S.destroyed,
+    nations: S.nations, provinces: S.provinces, wars: S.wars, peaceOffers: S.peaceOffers, destroyed: S.destroyed, alliances: S.alliances || [], allyInvites: S.allyInvites || [], alien: Sim.alien(),
     orders: S.orders.filter((o) => o.status !== 'done' || (n && o.nid === n.id)).map((o) => (n && o.nid === n.id ? o : { id: o.id, nid: o.nid, vt: o.vt, count: o.alive, mission: '?', status: o.status })),
     players: Object.values(S.players).map((q) => ({ id: q.id, name: q.name, nation: q.nation, rank: q.rank, on: !!q.online, post: P.post(q) })),
     log: S.log.filter((e) => e.type === 'major' || e.nats.includes(p.nation)).slice(-150),
@@ -3517,7 +3727,7 @@ function snapFor(p, lastTm) {
   const pr = [];
   for (const q of RT.projs) {
     if (Math.abs(q.x - cx) > 1600 || Math.abs(q.y - cy) > 1600) continue;
-    pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
+    pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav', 'jugg'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
   }
   const fx = RT.fx.filter((f) => f.tm > lastTm && Math.abs(f.x - cx) < 3000 && Math.abs(f.y - cy) < 3000).map((f) => [f.k, r1(f.x), r1(f.y), r1(f.z), f.r || f.vt || 0, f.yaw || f.id || 0]);
   const pk = RT.pickups.filter((k) => Math.abs(k.x - cx) < 300 && Math.abs(k.y - cy) < 300).map((k) => [k.id, r1(k.x), r1(k.y), r1(k.z)]);
@@ -3589,7 +3799,10 @@ const ACTS = {
     if (n.leaderPid !== p.id && p.rank < d.rank) return G.RANKS[d.rank].name + ' 이상만 사용할 수 있습니다.';
     n.stock[u] -= 1;
     let v;
-    if (d.kind === 'ship') {
+    if (d.kind === 'ship' && d.grav) {
+      v = RT.mkVehicle(a.v, c.armory.x, c.armory.y, 0, p.nation, a.lo, n);
+      v.z = G.World.surface(v.x, v.y) + 40;
+    } else if (d.kind === 'ship') {
       if (!c.port) { n.stock[u] += 1; return '이 도시에는 항구가 없습니다.'; }
       v = RT.mkVehicle(a.v, c.port.x, c.port.y, c.port.yaw, p.nation, a.lo, n);
       v.depth = 0;
@@ -3662,6 +3875,20 @@ const ACTS = {
   gift(p, a) { const n = leaderN(p); return n ? P.leaderAct.gift(p, n, a.v) : '권한 없음'; },
   annex(p, a) { const n = leaderN(p); return n ? P.leaderAct.annex(p, n, +a.v) : '권한 없음'; },
   nuke(p, a) { const n = leaderN(p); return n ? P.leaderAct.nuke(p, n, +a.v) : '권한 없음'; },
+  allyCreate(p, a) { const n = leaderN(p); if (!n) return '국가 원수만 가능합니다.'; return Sim.createAlliance(n, a.name); },
+  allyInvite(p, a) {
+    const n = leaderN(p), t = G.S.nations[+a.v], al = n && Sim.allianceOf(n.id);
+    if (!al) return '먼저 연합을 창설하세요.';
+    if (!t || t.dead) return '대상 오류';
+    if (al.members.length >= 6) return '연합은 최대 6개국입니다.';
+    if (t.leaderPid) { (G.S.allyInvites = G.S.allyInvites || []).push({ al: al.id, to: t.id, day: G.S.day }); G.Net.notify(t.leaderPid, '🤝 ' + al.name + '에서 가입 초대가 왔습니다. (외교 탭)', 'major'); return '상대국 지도자에게 초대를 보냈습니다.'; }
+    if (!Sim.wouldJoin(t, al) && Math.random() > 0.25) return t.name + '이(가) 가입을 거절했습니다. (관계를 개선하거나 공동의 적이 필요)';
+    return Sim.joinAlliance(t, al);
+  },
+  allyAccept(p, a) { const n = leaderN(p), inv = (G.S.allyInvites || []).find((x) => x.al === +a.v && n && x.to === n.id), al = Sim.alliances().find((x) => x.id === +a.v); if (!n || !inv || !al) return '초대가 없습니다.'; G.S.allyInvites = G.S.allyInvites.filter((x) => x !== inv); return Sim.joinAlliance(n, al); },
+  allyLeave(p) { const n = leaderN(p); if (!n) return '국가 원수만 가능합니다.'; Sim.leaveAlliance(n); },
+  allyCall(p, a) { const n = leaderN(p), al = n && Sim.allianceOf(n.id), e = G.S.nations[+a.v]; if (!al || !e) return '오류'; let k = 0; for (const m of al.members) { const x = Sim.N(m); if (m !== n.id && !Sim.atWar(m, e.id) && !x.leaderPid) { Sim.declareWar(x, e, '(' + al.name + ' 참전 요청)', true); k++; } } return k ? null : '참전할 수 있는 동맹국이 없습니다.'; },
+  expedition(p) { const n = leaderN(p); if (!n) return '국가 원수만 가능합니다.'; if (!n.techs.spc_xeno) return '우주 개발 → 외계 문명 접촉 기술이 필요합니다.'; if (Sim.alien().fallen) return '외계 제국은 이미 몰락했습니다.'; n.expedition = !n.expedition; Sim.log(n.expedition ? '🚀 ' + n.name + '이(가) ' + Sim.alien().name + '에 대한 우주 원정을 개시했습니다!' : '🛰 ' + n.name + '이(가) 우주 원정을 중단했습니다.', 'major', Sim.alive().map((x) => x.id)); },
   strike(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; return Sim.missileStrike(n, pr); },
   jugg(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; if ((n.stock.u_juggernaut || 0) < 1) return '저거넛 캐논이 없습니다. (테크: 저거넛 캐논 → 생산)'; pr._jugg = true; Sim.nuke(n, pr); return null; },
   appoint(p, a) { return P.appoint(p, a.post, a.v); },
@@ -3723,6 +3950,8 @@ ACTS.admin = function (p, a) {
     case 'war': { const t = G.S.nations[+v]; if (!n || !t || t === n) return '대상 오류'; Sim.declareWar(n, t, '(관리자)'); return; }
     case 'peace': { const w = G.S.wars.find((x) => n && ((x.a === n.id && x.b === +v) || (x.b === n.id && x.a === +v))); if (w) Sim.makePeace(w, '(관리자)'); return; }
     case 'unwanted': p.wanted = {}; return say('수배 해제');
+    case 'alien': { const A = Sim.alien(); A.hp = 1; if (n) { n.techs.spc_xeno = true; n.expedition = true; n.stock.u_spacecruiser = (n.stock.u_spacecruiser || 0) + 5; } Sim.space(); return say('외계 제국 몰락 처리'); }
+    case 'ufo': { if (!h) return; const a = Math.random() * 6.28, u = RT.mkVehicle('ufo', h.x + Math.cos(a) * 900, h.y + Math.sin(a) * 900, a + Math.PI, -7, 'aa', null); u.ai = 'mil'; u.z = G.World.surface(u.x, u.y) + 300; u.spd = 200; u.objective = { x: h.x, y: h.y }; RT.setEuler(u); return say('외계 전투정 소환'); }
     case 'days': { const k = G.clamp(+v || 1, 1, 500); for (let i = 0; i < k; i++) Sim.day(false); return say(k + '일 진행 (D+' + G.S.day + ')'); }
     case 'daySec': G.S.settings.daySec = G.clamp(+v || 60, 5, 3600); return say('하루 길이 ' + G.S.settings.daySec + '초');
     case 'enemy': {

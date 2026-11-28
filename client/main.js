@@ -386,7 +386,24 @@ function mkVehicle(vt, fac, colorIdx) {
     const hullH = vt === 'carrier' ? 14 : Math.max(1.4, H * 0.4);
     const hullShape = (len, wid) => { const sh = new THREE.Shape(); sh.moveTo(len / 2, 0); sh.quadraticCurveTo(len * 0.32, wid / 2, len * 0.15, wid / 2); sh.lineTo(-len / 2, wid * 0.45); sh.lineTo(-len / 2, -wid * 0.45); sh.lineTo(len * 0.15, -wid / 2); sh.quadraticCurveTo(len * 0.32, -wid / 2, len / 2, 0); return sh; };
     const mkHull = (len, wid, hh, m) => { const geo = new THREE.ExtrudeGeometry(hullShape(len, wid), { depth: hh, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); const x = new THREE.Mesh(geo, m); x.castShadow = x.receiveShadow = true; return x; };
-    if (vt === 'sub') {
+    if (d.grav) {
+      const metal = mat('#8a95a8', { roughness: 0.35, metalness: 0.45 }), glow = new THREE.MeshBasicMaterial({ color: 0x55ccff, transparent: true, opacity: 0.75 });
+      const hull = mkHull(L, Wd, H * 0.35, metal); hull.position.y = -H * 0.2; g.add(hull);
+      const keel = mkHull(L * 0.8, Wd * 0.6, H * 0.2, mat('#566070', { metalness: 0.5, roughness: 0.4 })); keel.position.y = -H * 0.38; g.add(keel);
+      const deck = box(L * 0.5, H * 0.22, Wd * 0.55, metal); deck.position.set(-L * 0.08, H * 0.25, 0); g.add(deck);
+      const bridge = box(L * 0.14, H * 0.2, Wd * 0.35, metal); bridge.position.set(-L * 0.05, H * 0.45, 0); g.add(bridge);
+      const strip = box(L * 0.85, 0.6, 0.3, glow); strip.position.set(0, 0, Wd * 0.48); g.add(strip); const strip2 = strip.clone(); strip2.position.z = -Wd * 0.48; g.add(strip2);
+      const under = new THREE.Mesh(new THREE.PlaneGeometry(L * 0.7, Wd * 0.5), new THREE.MeshBasicMaterial({ color: 0x55ccff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); under.rotation.x = Math.PI / 2; under.position.y = -H * 0.5; g.add(under);
+      for (const z of [-Wd * 0.25, Wd * 0.25]) { const eng = new THREE.Mesh(new THREE.CylinderGeometry(Wd * 0.12, Wd * 0.12, 2, 12), glow); eng.rotation.z = Math.PI / 2; eng.position.set(-L * 0.5, 0, z); g.add(eng); }
+      const t = new THREE.Group(); t.position.set(L * 0.25, H * 0.14, 0);
+      const tur = box(L * 0.08, H * 0.12, Wd * 0.3, metal); tur.position.y = H * 0.06; t.add(tur);
+      const piv = new THREE.Group(); piv.position.set(L * 0.03, H * 0.08, 0);
+      const jc = vt === 'dreadnought', bl = jc ? L * 0.22 : L * 0.12;
+      const barrel = cyl(jc ? 2.2 : 0.6, jc ? 3 : 0.8, bl, jc ? mat('#5a1010', { metalness: 0.6 }) : mat('#2a2d33')); barrel.rotation.z = -Math.PI / 2; barrel.position.x = bl / 2; piv.add(barrel);
+      if (jc) { const tip = new THREE.Mesh(new THREE.SphereGeometry(3.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff2020 })); tip.position.x = bl; piv.add(tip); }
+      t.add(piv); g.add(t); u.turret = t; u.barrel = piv;
+      u.ship = true; u.grav = true;
+    } else if (vt === 'sub') {
       const hull = new THREE.Mesh(new THREE.CapsuleGeometry(Wd / 2, L * 0.8, 6, 16), black); hull.rotation.z = Math.PI / 2; hull.position.y = 0; g.add(hull);
       const sail = box(L * 0.12, H * 0.55, 1.6, black); sail.position.set(L * 0.15, Wd / 2 + H * 0.2, 0); g.add(sail);
       const pl = box(4, 0.3, 9, black); pl.position.set(L * 0.15, Wd / 2 + H * 0.3, 0); g.add(pl);
@@ -450,6 +467,14 @@ function mkVehicle(vt, fac, colorIdx) {
     const tr = new THREE.Group(); tr.position.set(-L * 0.57, H * 0.75, 0.2);
     const tb = box(0.1, 2.2, 0.15, darkM); tr.add(tb); g.add(tr); u.trotor = tr;
   } else {
+    if (vt === 'ufo') {
+      const sm = mat('#9aa6b2', { metalness: 0.9, roughness: 0.2 });
+      const disc = new THREE.Mesh(new THREE.SphereGeometry(L / 2, 24, 10), sm); disc.scale.y = 0.18; g.add(disc);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(L * 0.18, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x55ff99, transparent: true, opacity: 0.7, emissive: 0x115533 })); dome.position.y = L * 0.06; g.add(dome);
+      for (let k = 0; k < 10; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.7, 6, 4), new THREE.MeshBasicMaterial({ color: k % 2 ? 0x55ff99 : 0xff4466 })); const a = (k / 10) * 6.283; l.position.set(Math.cos(a) * L * 0.46, -0.3, Math.sin(a) * L * 0.46); g.add(l); }
+      g.userData = { rotor: null, ufo: disc };
+      return g;
+    }
     // 고정익
     const gray = vt === 'grav' ? mat('#2a2d36', { roughness: 0.25, metalness: 0.8 }) : mat(new THREE.Color(natColor(fac)).lerp(new THREE.Color('#8a9099'), 0.75).getStyle(), { roughness: 0.45, metalness: 0.35 });
     const big = vt === 'bomber';
@@ -479,6 +504,13 @@ function mkVehicle(vt, fac, colorIdx) {
   return g;
 }
 function mkProj(kind) {
+  if (kind === 10) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(4, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
+    const g1 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xff3020, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g1.scale.setScalar(40); m.add(g1);
+    const g2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xffb0a0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g2.scale.setScalar(14); m.add(g2);
+    const l = new THREE.PointLight(0xff2010, 400, 600, 2); m.add(l);
+    return m;
+  }
   if (kind === 8) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 7), new THREE.MeshBasicMaterial({ color: 0x66ffee })); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x33ffdd, blending: THREE.AdditiveBlending, depthWrite: false })); gl.scale.setScalar(3); m.add(gl); return m; }
   if (kind === 9) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 8), new THREE.MeshBasicMaterial({ color: 0xc27bff })); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xa040ff, blending: THREE.AdditiveBlending, depthWrite: false })); gl.scale.setScalar(7); m.add(gl); return m; }
   if (kind === 7) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 6, 8), mat('#202428')); m.rotation.x = Math.PI / 2; const g = new THREE.Group(); g.add(m); return g; }
@@ -527,6 +559,26 @@ function onFx(f) {
     Audio.boom(d, r);
   } else if (k === 'f') { puff(x, y, z, { color: 0x222222, op: 0.85, size: 7, life: 3, grow: 1.5, vz: 0.3 }); Audio.boom(d * 2, 2); }
   else if (k === 's') puff(x, y, z, { color: 0x555555, op: 0.5, size: 3, life: 2, grow: 2, vz: 1 });
+  else if (k === 'ch') {
+    // 저거넛 캐논 충전: 붉은 에너지가 모임
+    const n0 = Math.round(r * 10);
+    for (let i = 0; i < n0; i++) setTimeout(() => puff(x + G.rand(-3, 3), y + G.rand(-3, 3), z + G.rand(-1, 2), { color: 0xff2a1a, add: true, op: 0.9, size: 1 + i * 0.15, life: 0.4, grow: -0.5, vz: 0 }), i * 100);
+    Audio.charge(d, r);
+  }
+  else if (k === 'jx') {
+    for (let i = 0; i < 40; i++) puff(x + G.rand(-r, r) * 0.5, y + G.rand(-r, r) * 0.5, z + G.rand(0, r * 0.8), { color: i % 3 ? 0xff2a10 : 0xffd0a0, add: true, op: 1, size: r * 0.4, life: 1.2, grow: 3, vz: 20 });
+    for (let i = 0; i < 30; i++) puff(x + G.rand(-r, r), y + G.rand(-r, r), z + G.rand(0, r * 0.5), { color: 0x3a2522, op: 0.8, size: r * 0.35, life: 10, grow: 2, vz: 8 });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1, 3, 48), new THREE.MeshBasicMaterial({ color: 0xff4020, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(x, z + 2, y); scene.add(ring);
+    let s0 = 1; const iv = setInterval(() => { s0 += r * 0.06; ring.scale.setScalar(s0); ring.material.opacity *= 0.93; if (ring.material.opacity < 0.03) { clearInterval(iv); scene.remove(ring); } }, 30);
+    flash(x, y, z + 20, 50000, r * 20);
+    if (d < r * 8) { G.UI.redFlash(); }
+    Audio.boom(d * 0.3, 120);
+  }
+  else if (k === 'wa') {
+    const me = C.me;
+    if (me && Math.hypot(me.x - x, me.y - y) < 3000) { G.UI.toast(f[5] === 1 ? '⚠ 저거넛 캐논이 날아옵니다! ' + r + '초 — 대피하세요!' : '⚠ 미사일 접근! ' + r + '초 후 탄착', 'bad'); Audio.siren(); }
+  }
   else if (k === 'tr') puff(x, y, z, { color: 0x55ccff, add: true, op: 0.8, size: 1.4, life: 0.35, grow: 1.5, vz: 0 });
   else if (k === 'wp') { for (let i = 0; i < 14; i++) puff(x + G.rand(-3, 3), y + G.rand(-3, 3), z + G.rand(-1, 2), { color: i % 2 ? 0xffffff : 0x55aaff, add: true, op: 1, size: 2 + Math.random() * 3, life: 0.6, grow: 3, vz: G.rand(-1, 3) }); flash(x, y, z, 60, 40); Audio.zap(d, 900, 120); }
   else if (k === 'gv') { for (let i = 0; i < 12; i++) puff(x + G.rand(-r, r) * 0.5, y + G.rand(-r, r) * 0.5, z + G.rand(0, r * 0.5), { color: 0xa040ff, add: true, op: 0.9, size: r * 0.5, life: 0.7, grow: 2.5, vz: 6 }); flash(x, y, z, 30, 50); Audio.zap(d, 200, 60); }
@@ -631,10 +683,11 @@ function updateEntities(now) {
       if (u.ship) {
         o.rotation.z += Math.sin(now * 0.5 + id) * 0.012 * Math.min(1, 40 / d.L);
         const yaw = b[6], spd = b[14];
-        if (Math.abs(spd) > 2 && z > -5 && Math.random() < 0.5) { const sx = x - Math.cos(yaw) * d.L * 0.5, sy = y - Math.sin(yaw) * d.L * 0.5; puff(sx + G.rand(-2, 2), sy + G.rand(-2, 2), 0.3, { color: 0xffffff, op: 0.55, size: d.W * 0.5, life: 5, grow: 2.5, vz: 0 }); }
+        if (Math.abs(spd) > 2 && z > -5 && z < 5 && Math.random() < 0.5) { const sx = x - Math.cos(yaw) * d.L * 0.5, sy = y - Math.sin(yaw) * d.L * 0.5; puff(sx + G.rand(-2, 2), sy + G.rand(-2, 2), 0.3, { color: 0xffffff, op: 0.55, size: d.W * 0.5, life: 5, grow: 2.5, vz: 0 }); }
         if (Math.abs(spd) > 6 && z > -5 && Math.random() < 0.3) puff(x + Math.cos(yaw) * d.L * 0.47, y + Math.sin(yaw) * d.L * 0.47, 0.8, { color: 0xffffff, op: 0.5, size: d.W * 0.4, life: 1.2, grow: 1.5, vz: 1 });
       }
       if (u.prop) u.prop.rotation.x += 0.9;
+      if (u.ufo) u.ufo.rotation.y += 0.05;
       if (u.ab) { const s = G.clamp(b[14] / d.speed, 0.2, 1.2); u.ab.scale.set(1, s * 1.5, 1); u.ab.material.opacity = 0.4 + s * 0.4; }
       if (b[11] < 0.3 && Math.random() < 0.15) puff(x, y, z + 1, { color: 0x222222, op: 0.6, size: 3, life: 2.5, grow: 2, vz: 2 });
       r.pos = { x, y, z }; r.name = b[17]; r.vt = b[2];
@@ -653,6 +706,8 @@ function updateEntities(now) {
       r.obj.position.set(x, z, y);
       _v.set(x + p[5], z + p[7], y + p[6]);
       r.obj.lookAt(_v);
+      if (p[1] === 10) puff(x, y, z, { color: 0xff3020, add: true, op: 0.8, size: 10, life: 1.5, grow: 2, vz: 0 });
+      if (p[1] === 3 && Math.random() < 0.9) puff(x, y, z, { color: 0xdddddd, op: 0.6, size: 3, life: 4, grow: 2.5, vz: 0.3 });
       if (p[1] === 7 && Math.random() < 0.6) puff(x, y, 0.2, { color: 0xffffff, op: 0.5, size: 1.5, life: 3, grow: 2, vz: 0 });
       if ((p[1] === 1 || p[1] === 3 || p[1] === 6) && Math.random() < 0.7) puff(x, y, z, { color: 0xcccccc, op: 0.5, size: 1.2, life: 1.5, grow: 2, vz: 0.2 });
     }
@@ -1002,6 +1057,8 @@ Audio.noise = (dur, vol, freq) => {
   const g = c.createGain(); g.gain.value = Math.min(0.4, vol);
   n.connect(f); f.connect(g); g.connect(c.destination); n.start();
 };
+Audio.siren = () => { const c = Audio.ctx; if (!c) return; const o = c.createOscillator(), g = c.createGain(); o.type = 'square'; for (let i = 0; i < 6; i++) o.frequency.setValueAtTime(i % 2 ? 600 : 900, c.currentTime + i * 0.35); g.gain.value = 0.04; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 2.1); };
+Audio.charge = (dist, sec) => { const c = Audio.ctx; if (!c) return; const v = 0.07 / (1 + dist / 80); if (v < 0.003) return; const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(80, c.currentTime); o.frequency.exponentialRampToValueAtTime(1400, c.currentTime + sec); g.gain.value = v; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + sec); };
 Audio.zap = (dist, f0, f1, vol) => {
   const c = Audio.ctx;
   if (!c) return;
@@ -1253,7 +1310,8 @@ if (C.touch) (function () {
     show('tb-warp', kind === 'foot' && agMe);
     show('tb-ads', kind === 'foot');
     if (kind !== 'foot' && C.ads) { C.ads = false; $('tb-ads').classList.remove('on'); }
-    show('tb-boost', !!(d && (d.hover || d.vtol)));
+    show('tb-boost', !!(d && (d.hover || d.vtol || d.grav)));
+    $('tb-boost').textContent = d && d.grav ? '초공간' : '부스트';
     $('tb-up').textContent = kind === 'foot' ? '점프' : d && d.sub ? '부상' : '상승';
     show('tb-down', kind === 'heli' || (d && (d.vtol || d.sub)));
     $('tb-down').textContent = d && d.sub ? '잠항' : '하강';
