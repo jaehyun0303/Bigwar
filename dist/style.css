@@ -144,3 +144,6 @@ input, select { background: #1b2230; color: #fff; border: 1px solid #36404f; pad
 .reg { margin-top: 10px; color: #9fb3c8; }
 .fdiag { background: #0c1119; border: 1px solid #2a3240; border-radius: 4px; }
 .flight { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+
+.askbox { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; z-index: 80; }
+.askin { background: #121822; border: 1px solid #6b2424; border-radius: 8px; padding: 18px 22px; max-width: 420px; text-align: center; }

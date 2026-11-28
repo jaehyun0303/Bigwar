@@ -22,6 +22,16 @@
     setTimeout(() => d.classList.add('fade'), 6000);
     setTimeout(() => d.remove(), 7000);
   };
+  // 페이지 내 확인 대화상자 (브라우저 confirm 대체)
+  UI.ask = function (msg, yes) {
+    const d = document.createElement('div');
+    d.className = 'askbox';
+    d.innerHTML = '<div class="askin"><p></p><div><button class="btn danger" data-ok>확인</button> <button class="btn" data-no>취소</button></div></div>';
+    d.querySelector('p').textContent = msg;
+    d.querySelector('[data-ok]').onclick = () => { d.remove(); yes(); };
+    d.querySelector('[data-no]').onclick = () => d.remove();
+    document.body.appendChild(d);
+  };
   UI.float = function (msg) { const d = document.createElement('div'); d.className = 'floater'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 1600); };
   UI.nukeFlash = function () { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:45;transition:opacity 3s;pointer-events:none'; document.body.appendChild(d); setTimeout(() => (d.style.opacity = 0), 400); setTimeout(() => d.remove(), 3500); };
 
@@ -511,15 +521,15 @@
     changeGov() { act('changeGov', { v: $('govsel').value }); },
     withdraw() { act('withdraw', { v: +$('amt').value }); },
     deposit() { act('deposit', { v: +$('amt').value }); },
-    war(v) { if (confirm(S().nations[v].name + '에 선전포고하시겠습니까?')) act('war', { v: +v }); },
+    war(v) { UI.ask(S().nations[v].name + '에 선전포고하시겠습니까?', () => act('war', { v: +v })); },
     peace(v) { act('peace', { v: +v }); },
     acceptPeace(v) { act('acceptPeace', { v: +v }); },
     gift(v) { act('gift', { v: +v }); },
     annex(v) { act('annex', { v: +v }); },
-    nuke(v) { if (confirm('정말로 ' + S().provinces[v].name + '에 핵공격을 하시겠습니까?')) act('nuke', { v: +v }); },
-    leave() { if (confirm('전역하시겠습니까?')) act('leave'); },
+    nuke(v) { UI.ask('정말로 ' + S().provinces[v].name + '에 핵공격을 하시겠습니까?', () => act('nuke', { v: +v })); },
+    leave() { UI.ask('전역하시겠습니까?', () => act('leave')); },
     runElection() { act('runElection'); },
-    coup() { if (confirm('쿠데타를 일으키시겠습니까? 실패하면 반역자가 됩니다.')) act('coup', { v: 'junta' }); },
+    coup() { UI.ask('쿠데타를 일으키시겠습니까? 실패하면 반역자가 됩니다.', () => act('coup', { v: 'junta' })); },
     rev(v) { act('rev', { v }); },
     revolution() { act('revolution', { name: $('revname').value, gov: $('revgov').value }); },
     dropM(v) { act('dropM', { v: +v }); },

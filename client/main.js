@@ -857,7 +857,7 @@ function onRaw(data) {
       if (LOCAL && C.pendingLogin && /이미 존재/.test(m.msg)) { G.Net.send({ t: 'login', name: C.pendingLogin, pass: 'local-play', mode: 'login' }); C.pendingLogin = null; }
       else $('lerr').textContent = m.msg;
       break;
-    case 'kicked': alert('다른 곳에서 접속하여 연결이 종료되었습니다.'); break;
+    case 'kicked': G.UI.toast('다른 곳에서 접속하여 연결이 종료되었습니다.', 'bad'); break;
   }
 }
 if (LOCAL) {
@@ -906,7 +906,7 @@ function localTitle() {
   $('b-reg-join').onclick = () => start('join');
   if (has) {
     $('b-cont').onclick = () => { G.Net.send({ t: 'login', name, pass: 'local-play', mode: 'login' }); $('loading').textContent = '월드 생성 중...'; $('loading').classList.remove('hidden'); };
-    $('b-wipe').onclick = () => { if (confirm('저장된 세계와 캐릭터를 모두 삭제하고 새로 시작합니까?')) { localStorage.removeItem(LS_W); localStorage.removeItem(LS_A); localStorage.removeItem(LS_NAME); location.reload(); } };
+    $('b-wipe').onclick = () => G.UI.ask('저장된 세계와 캐릭터를 모두 삭제하고 새로 시작합니까?', () => { try { localStorage.removeItem(LS_W); localStorage.removeItem(LS_A); localStorage.removeItem(LS_NAME); } catch (e) { /* */ } location.reload(); });
   }
 }
 if (!LOCAL) {

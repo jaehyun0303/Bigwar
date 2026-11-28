@@ -43,6 +43,11 @@ let html = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
 html = html.replace('./vendor/three/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@' + THREE_VER + '/build/three.module.js')
   .replace('./vendor/three/examples/jsm/', 'https://cdn.jsdelivr.net/npm/three@' + THREE_VER + '/examples/jsm/')
   .replace('<script src="shared/util.js"></script>', '<script>window.BIGWAR_LOCAL = true;</script>\n  <script src="shared/util.js"></script>');
-fs.writeFileSync(path.join(OUT, 'index.html'), html);
+// 아티팩트 게시용: 문서 골격 제거, CSS 인라인
+const css = fs.readFileSync(path.join(ROOT, 'client/style.css'), 'utf8');
+html = html.replace(/<!doctype html>\s*/i, '').replace(/<\/?html[^>]*>/g, '').replace(/<\/?head>/g, '').replace(/<\/?body>/g, '')
+  .replace(/<meta name="viewport"[^>]*>/, '').replace(/<script src=/g, '<script charset="utf-8" src=').replace('<script type="module" src=', '<script type="module" charset="utf-8" src=')
+  .replace('<link rel="stylesheet" href="style.css">', '<style>\n' + css + '\nhtml, body { height: 100%; background: #0d1117; }\n</style>');
+fs.writeFileSync(path.join(OUT, 'index.html'), html.trim() + '\n');
 const size = fs.readdirSync(OUT, { recursive: true }).filter((f) => f.endsWith('.js') || f.endsWith('.html') || f.endsWith('.css')).reduce((s, f) => s + fs.statSync(path.join(OUT, f)).size, 0);
 console.log('dist built:', Math.round(size / 1024) + 'KB');
