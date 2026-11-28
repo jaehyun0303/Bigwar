@@ -50,6 +50,7 @@
     $('hud-rank').innerHTML = (n ? '<span style="color:' + n.color + '">■</span> ' + e(n.name) + ' · ' : '') + '<b>' + e(p.rankName) + '</b>' + (n && n.leaderPid !== p.id && p.rank < G.RANKS.length - 1 ? ' <small>공훈 ' + Math.floor(p.merit) + '/' + G.RANKS[p.rank + 1].merit + '</small>' : '');
     const wl = Object.keys(m.wanted || {}).filter((k) => m.wanted[k] >= 1).map((k) => '<span class="' + (m.wanted[k] >= 10 ? 'warn' : '') + '">' + e(S().nations[k].name) + ' ' + '★'.repeat(Math.min(5, Math.ceil(m.wanted[k] / 20))) + '</span>');
     $('hud-wanted').innerHTML = wl.length ? '수배: ' + wl.join(' ') : '';
+    if (m.blink >= 0) $('hud-wanted').innerHTML = '<span style="color:#66ccff">⚡ 초공간 도약 ' + '●'.repeat(m.blink) + '○'.repeat(3 - m.blink) + ' (X)</span> ' + $('hud-wanted').innerHTML;
     if (m.prot) $('hud-wanted').innerHTML = '<span style="color:#7fe3ff">🛡 부활 보호 ' + m.prot + '초</span> ' + $('hud-wanted').innerHTML;
     if (m.v) {
       const d = G.VEHICLES[m.vt];
@@ -548,7 +549,7 @@
   UI.tabs.settings = function () {
     const C = G.Client;
     return '<h2>설정</h2><div class="grid2"><div class="card"><h3>조작</h3><label>마우스 감도 <input type="range" min="0.0005" max="0.006" step="0.0005" value="' + C.sens + '" data-c="sens"></label><label class="chk"><input type="checkbox" data-c="invert"' + (C.invert ? ' checked' : '') + '> 마우스 상하 반전</label><p class="hint">서버 하루 = ' + S().daySec + '초 · 다음 날까지 ' + Math.round(S().dayLeft || 0) + '초</p></div>' +
-      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>함선</b>: W/S 기관(전진·후진) · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장 1~4 · 잠수함 Z 잠항 / Space 부상 · 해안 근처에서 E 하선 · 병기창에서 출항, 암시장에서 보트 구매<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 장비 보유 국가 보병</b>: Space로 비행<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · N 추적 임무 변경 · M 지도 · Enter 채팅(Tab 채널 전환) · ` 관리자(테스트) · 휠 카메라 거리</p></div></div>';
+      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>함선</b>: W/S 기관(전진·후진) · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장 1~4 · 잠수함 Z 잠항 / Space 부상 · 해안 근처에서 E 하선 · 병기창에서 출항, 암시장에서 보트 구매<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 강화갑옷</b>: Space 점프(공중에서 3번 더) · Space 유지 활공 · X 초공간 도약(35m, 3회 충전) · 공중 자유 이동<br><b>호버탱크·반중력 전투기</b>: B 도약 부스트<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · N 추적 임무 변경 · M 지도 · Enter 채팅(Tab 채널 전환) · ` 관리자(테스트) · 휠 카메라 거리</p></div></div>';
   };
 
   // ------------------------------------------------------------ 대화창

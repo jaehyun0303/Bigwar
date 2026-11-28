@@ -236,6 +236,23 @@ RT.playerDied = function (h, att) {
   const ap = att ? RT.playerOf(att) : null;
   if (ap && ap !== p) G.Net.broadcastChat('⚔ ' + ap.name + ' → ' + p.name);
 };
+// 초공간 도약: 짧은 거리 순간이동 (장애물 직전까지), 잠깐 무적
+RT.blink = function (e, dx, dy, dz, dist) {
+  const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+  const sx = e.x, sy = e.y, sz = e.z;
+  let x = sx, y = sy, z = sz + 1;
+  for (let s = 1; s <= dist; s++) {
+    const nx = sx + dx * s, ny = sy + dy * s, nz = Math.max(sz + 1 + dz * s, W().ground(nx, ny) + 0.5);
+    if (W().blocked3(nx, ny, nz) || (W().tileAt(nx, ny) === W().TT.WATER && nz < 1) || nx < 5 || ny < 5 || nx > W().PW - 5 || ny > W().PH - 5) break;
+    x = nx; y = ny; z = nz;
+  }
+  RT.fxAdd({ k: 'bl', x: sx, y: sy, z: sz + 1, r: 3 });
+  e.x = x; e.y = y;
+  const g = W().ground(x, y);
+  if (z - 1 > g + 0.5) { e.air = true; e.z = z - 1; e.vz = 0; } else e.z = g;
+  e.protect = Math.max(e.protect || 0, RT.t + 0.3);
+  RT.fxAdd({ k: 'bl', x, y, z, r: 3 });
+};
 RT.respawn = function (h) {
   const p = G.S.players[h.pid], S = G.S;
   // 안전한 부활 지점: 자국 > 중립, 전선·적 병력·사망 지점에서 먼 곳
@@ -353,13 +370,14 @@ RT.update = function (dt) {
       const g = W().ground(h.x, h.y);
       if (h.chute) { h.z -= 6 * dt; if (h.z <= g) { h.z = g; h.chute = false; } }
       else if (h.air) {
-        h.vz = (h.vz || 0) - GRAV * 0.6 * dt;
+        h.vz = (h.vz || 0) - GRAV * (h.glide && h.vz < 0 ? 0.12 : 0.75) * dt;
+        if (h.glide && h.vz < -3) h.vz = -3;
         h.z += h.vz * dt;
         const floor = Math.max(g, W().tileAt(h.x, h.y) === W().TT.BUILD ? W().buildingH(h.x, h.y) : g);
         if (h.z <= floor) {
           const n0 = h.fac >= 0 ? G.S.nations[h.fac] : null;
           if (h.vz < -14 && !(n0 && Sim.eff(n0).garmor)) RT.damage(h, (-h.vz - 14) * 8, true, null);
-          h.z = floor; h.vz = 0; if (floor <= g + 0.1) h.air = false;
+          h.z = floor; h.vz = 0; h.jumps = 0; if (floor <= g + 0.1) h.air = false;
         }
       } else h.z = Math.max(g, W().tileAt(h.x, h.y) === W().TT.WATER ? 0 : g);
     }
@@ -397,11 +415,28 @@ RT.controlPlayer = function (p, h, dt) {
   let mf = (k.w ? 1 : 0) - (k.s ? 1 : 0), ms = (k.d ? 1 : 0) - (k.a ? 1 : 0);
   h.moving = mf || ms ? 1 : 0;
   const nat = P.nation(p), eff = nat ? Sim.eff(nat) : null;
-  if (k.space && eff && eff.fly) { h.air = true; h.vz = Math.min(14, (h.vz || 0) + 26 * dt); }
+  // 반중력 기동: 다단 점프(4회) · 초공간 도약(X) · 공중 자유 이동 · 활공(Space 유지)
+  const ag = !!(eff && eff.fly);
+  if (k.space && !p._sp) {
+    if (!h.air) { h.air = true; h.vz = ag ? 11 : 5; h.jumps = 1; }
+    else if (ag && (h.jumps || 0) < 4) { h.vz = Math.max(h.vz, 0) + 10; h.jumps = (h.jumps || 0) + 1; RT.fxAdd({ k: 'bl', x: h.x, y: h.y, z: h.z, r: 1 }); }
+  }
+  p._sp = !!k.space;
+  h.glide = ag && !!k.space;
+  if (ag) {
+    h.blinkCh = Math.min(3, (h.blinkCh === undefined ? 3 : h.blinkCh) + dt / 1.8);
+    if (k.x && !p._bx && h.blinkCh >= 1) {
+      h.blinkCh -= 1;
+      let dx = Math.cos(cy) * mf - Math.sin(cy) * ms, dy = Math.sin(cy) * mf + Math.cos(cy) * ms, dz = 0;
+      if (!mf && !ms) { const cp = inp.cp || 0; dx = Math.cos(cy) * Math.cos(cp); dy = Math.sin(cy) * Math.cos(cp); dz = Math.sin(cp); }
+      RT.blink(h, dx, dy, dz, 35);
+    }
+  }
+  p._bx = !!k.x;
   if (mf || ms) {
     const l = Math.hypot(mf, ms);
     const tile = W().tileAt(h.x, h.y);
-    const sp = h.air ? 16 : h.speed * (k.shift ? 1.65 : 1) * (tile === W().TT.FOREST || tile === W().TT.JUNGLE || tile === W().TT.SNOW ? 0.8 : 1) * (eff && eff.hp >= 0.6 ? 1.25 : 1);
+    const sp = h.air ? (ag ? 18 : 4) : h.speed * (ag ? 1.4 : 1) * (k.shift ? 1.65 : 1) * (tile === W().TT.FOREST || tile === W().TT.JUNGLE || tile === W().TT.SNOW ? 0.8 : 1) * (eff && eff.hp >= 0.6 ? 1.25 : 1);
     const ax = (Math.cos(cy) * mf - Math.sin(cy) * ms) / l, ay = (Math.sin(cy) * mf + Math.cos(cy) * ms) / l;
     const nx = h.x + ax * sp * dt, ny = h.y + ay * sp * dt;
     const blocked = (x, y) => (h.air ? W().blocked3(x, y, h.z + 0.5) || (W().tileAt(x, y) === W().TT.WATER && h.z < 0.5) : W().collides(x, y, h.r));
@@ -419,6 +454,15 @@ RT.controlPlayer = function (p, h, dt) {
 
 RT.drivePlayer = function (p, v, inp, dt) {
   const k = inp.k || {}, d = v.d;
+  if ((d.hover || d.vtol) && k.b && !p._bb && (v.boostT || 0) < RT.t) {
+    v.boostT = RT.t + 3;
+    const f = d.kind === 'jet' ? fwd(v) : { x: Math.cos(v.yaw), y: Math.sin(v.yaw), z: 0 };
+    const dist = d.kind === 'jet' ? 300 : 120, sx = v.x, sy = v.y, sz = v.z;
+    let x = sx, y = sy, z = sz;
+    for (let s = 5; s <= dist; s += 5) { const nx = sx + f.x * s, ny = sy + f.y * s, nz = sz + f.z * s; if ((d.kind === 'jet' ? W().blocked3(nx, ny, nz) : W().solidHover(nx, ny)) || nx < 50 || ny < 50 || nx > W().PW - 50 || ny > W().PH - 50) break; x = nx; y = ny; z = nz; }
+    RT.fxAdd({ k: 'bl', x: sx, y: sy, z: sz + 2, r: 8 }); v.x = x; v.y = y; if (d.kind === 'jet') v.z = z; RT.fxAdd({ k: 'bl', x, y, z: v.z + 2, r: 8 });
+  }
+  p._bb = !!k.b;
   const aim = inp.aim || [v.x + Math.cos(inp.cy || 0) * 500, v.y + Math.sin(inp.cy || 0) * 500, v.z];
   if (d.kind === 'ground') {
     v.in = { thr: (k.w ? 1 : 0) - (k.s ? 1 : 0), st: (k.d ? 1 : 0) - (k.a ? 1 : 0) };
@@ -762,6 +806,15 @@ RT.aiHuman = function (h, dt) {
     h.pitch = Math.atan2(c.z - h.z - 1.45, d);
     if (!h.los || d > Math.min(W0.range, 350) * 0.7) RT.moveToward(h, c.x, c.y, h.speed, dt);
     else if (Math.random() < 0.5) tryMove(h, a + h.side * Math.PI / 2, h.speed * 0.4 * dt);
+    // 반중력 보병 AI: 도약으로 회피·접근, 가끔 점프
+    const hn = h.fac >= 0 ? G.S.nations[h.fac] : null;
+    if (hn && hn.techs.fut_gravpack && (h.blinkT || 0) < RT.t) {
+      h.blinkT = RT.t + G.rand(2.5, 5);
+      const side = a + (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2 + (d > 120 ? -Math.sign(G.angNorm(a)) * 0 : 0);
+      const toward = d > 150 && Math.random() < 0.5;
+      RT.blink(h, Math.cos(toward ? a : side), Math.sin(toward ? a : side), 0, toward ? 35 : 18);
+      if (Math.random() < 0.4) { h.air = true; h.vz = 10; }
+    }
     if (h.los && d < W0.range && Math.abs(G.angNorm(h.yaw - a)) < 0.2) {
       const tt = d / W0.speed, vx = t.vel ? t.vel.x : t.kind === 'v' ? Math.cos(t.yaw) * t.spd : 0, vy = t.vel ? t.vel.y : t.kind === 'v' ? Math.sin(t.yaw) * t.spd : 0;
       const err = 1 + d * 0.012; // AI 조준 오차

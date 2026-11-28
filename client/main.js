@@ -510,6 +510,7 @@ function onFx(f) {
     Audio.boom(d, r);
   } else if (k === 'f') { puff(x, y, z, { color: 0x222222, op: 0.85, size: 7, life: 3, grow: 1.5, vz: 0.3 }); Audio.boom(d * 2, 2); }
   else if (k === 's') puff(x, y, z, { color: 0x555555, op: 0.5, size: 3, life: 2, grow: 2, vz: 1 });
+  else if (k === 'bl') { for (let i = 0; i < 6; i++) puff(x + G.rand(-r, r) * 0.4, y + G.rand(-r, r) * 0.4, z + G.rand(-1, 1), { color: 0x66ccff, add: true, op: 0.9, size: 1.2 + r * 0.6, life: 0.5, grow: 2.5, vz: 1 }); flash(x, y, z, 8, 25); Audio.noise(0.15, 0.08 / (1 + d / 60), 4000); }
   else if (k === 'i') puff(x, y, z, { color: 0x9a8f7a, op: 0.5, size: 0.6, life: 0.6, grow: 2, vz: 0.5 });
   else if (k === 'm') puff(x, y, z, { color: 0xffd080, add: true, op: 1, size: 0.6, life: 0.15 });
   else if (k === 'b') puff(x, y, z + 1, { color: 0x8a1010, op: 0.8, size: 0.5, life: 0.5, grow: 2 });
@@ -734,7 +735,7 @@ function sendInput(dt) {
   const sr = G.clamp(C.stick[1] + (ts ? ts[1] : (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0)), -1, 1);
   const sy = (k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0);
   G.Net.send({
-    t: 'in', k: { w: !!k.KeyW, a: !!k.KeyA, s: !!k.KeyS, d: !!k.KeyD, shift: !!(k.ShiftLeft || k.ShiftRight), ctrl: !!(k.ControlLeft || k.ControlRight || k.KeyC), space: !!k.Space, z: !!k.KeyZ },
+    t: 'in', k: { w: !!k.KeyW, a: !!k.KeyA, s: !!k.KeyS, d: !!k.KeyD, shift: !!(k.ShiftLeft || k.ShiftRight), ctrl: !!(k.ControlLeft || k.ControlRight || k.KeyC), space: !!k.Space, z: !!k.KeyZ, x: !!(k.KeyX && !C.me.v), b: !!k.KeyB },
     f1: C.mouse.l && C.locked, f2: C.mouse.r && C.locked && !!C.me.v, f3: (C.mouse.m || k.KeyX || (inJet && !G.VEHICLES[C.me.vt].vtol && k.Space)) && C.locked,
     f4: !!(C.me.v && k.KeyR && C.locked),
     aim: C.aim, cy: C.yaw, cp: C.pitch, st: [sp, sr, sy],
@@ -1023,6 +1024,8 @@ if (C.touch) (function () {
       <button class="tb" data-hold="f3" id="tb-f3">무장3</button>
       <button class="tb" data-hold="f4" id="tb-f4">무장4</button>
       <button class="tb" data-hold="Space" id="tb-up">점프</button>
+      <button class="tb" data-hold="KeyX" id="tb-blink">도약</button>
+      <button class="tb" data-hold="KeyB" id="tb-boost">부스트</button>
       <button class="tb" data-hold="KeyZ" id="tb-down">하강</button>
       <button class="tb" data-hold="ShiftLeft" id="tb-thr">추력+</button>
       <button class="tb" data-hold="ControlLeft" id="tb-thrd">추력−</button>
@@ -1101,8 +1104,11 @@ if (C.touch) (function () {
     show('tb-f2', nw > 1); show('tb-f3', nw > 2); show('tb-f4', nw > 3);
     if (d && me.ws) { $('tb-fire').textContent = G.WEAPONS[me.ws[0]] ? G.WEAPONS[me.ws[0]].name.slice(0, 5) : '사격'; ['tb-f2', 'tb-f3', 'tb-f4'].forEach((id, i) => { if (me.ws[i + 1]) $(id).textContent = G.WEAPONS[me.ws[i + 1]].name.slice(0, 5); }); }
     else $('tb-fire').textContent = '사격';
-    show('tb-up', kind === 'foot' ? !!(G.S.nations[G.S.player.nation] && G.Sim.eff(G.S.nations[G.S.player.nation]).fly) : kind === 'heli' || (d && (d.vtol || d.sub)));
-    $('tb-up').textContent = kind === 'foot' ? '비행' : d && d.sub ? '부상' : '상승';
+    const agMe = !!(G.S.nations[G.S.player.nation] && G.Sim.eff(G.S.nations[G.S.player.nation]).fly);
+    show('tb-up', kind === 'foot' || kind === 'heli' || (d && (d.vtol || d.sub)));
+    show('tb-blink', kind === 'foot' && agMe);
+    show('tb-boost', !!(d && (d.hover || d.vtol)));
+    $('tb-up').textContent = kind === 'foot' ? '점프' : d && d.sub ? '부상' : '상승';
     show('tb-down', kind === 'heli' || (d && (d.vtol || d.sub)));
     $('tb-down').textContent = d && d.sub ? '잠항' : '하강';
     $('tb-down').dataset.hold = kind === 'heli' ? 'ControlLeft' : 'KeyZ';
