@@ -118,7 +118,8 @@
   t('air_swarm', 'air', '드론 군집', ['air_drone', 'ele_ai'], { powAir: 0.25 }, [], 'AI 자율 군집 비행.');
 
   // --- 해군
-  t('nav_destroyer', 'nav', '구축함', ['ind_steel', 'ind_oil'], {}, ['u_destroyer'], '다목적 수상 전투함.');
+  t('nav_patrol', 'nav', '연안 경비정', ['ind_steel'], {}, ['u_patrol'], '고속 경비정. 함선 조종 해금.');
+  t('nav_destroyer', 'nav', '구축함', ['nav_patrol', 'ind_oil'], {}, ['u_destroyer'], '다목적 수상 전투함.');
   t('nav_sub', 'nav', '디젤 잠수함', ['nav_destroyer', 'ele_radio'], {}, ['u_sub'], '통상 파괴전.');
   t('nav_carrier', 'nav', '항공모함', ['nav_destroyer', 'air_prop', 'ind_mass'], {}, ['u_carrier'], '해상 비행장.');
   t('nav_aegis', 'nav', '이지스 구축함', ['nav_destroyer', 'ele_radar2', 'rkt_guided'], {}, ['u_aegis'], '함대 방공.');
@@ -241,6 +242,7 @@
   u('u_heli', '수송헬기대', 'air_heli', 'cas', 'powAir', 900, 45, 40, { air: 2, atk: 6, def: 4 });
   u('u_aheli', '공격헬기대', 'air_attackheli', 'cas', 'powAir', 2000, 90, 40, { air: 4, atk: 25, def: 3 });
   u('u_drone', '무인공격기대', 'air_drone', 'cas', 'powAir', 1200, 50, 10, { air: 3, atk: 16 });
+  u('u_patrol', '고속정 전대', 'nav_patrol', 'nav', 'powNav', 600, 40, 60, { nav: 6, aa: 1, def: 1 });
   u('u_destroyer', '구축함', 'nav_destroyer', 'nav', 'powNav', 2000, 120, 300, { nav: 20, aa: 3, def: 3 });
   u('u_sub', '디젤 잠수함', 'nav_sub', 'nav', 'powNav', 1800, 100, 60, { nav: 22 });
   u('u_carrier', '항공모함', 'nav_carrier', 'nav', 'powNav', 9000, 400, 2000, { nav: 50, air: 12, atk: 10 });
@@ -280,6 +282,11 @@
     v_rail: { name: '전자기 레일건', dmg: 950, splash: 3, rate: 0.35, spread: 0.0005, speed: 5000, range: 5000, mag: 40, reload: 0, proj: 'shell', anti: true },
     v_plasma: { name: '플라즈마 포', dmg: 700, splash: 12, rate: 1, spread: 0.01, speed: 300, range: 1500, mag: 20, reload: 0, proj: 'plasma', anti: true },
     v_laser_a: { name: '항공 레이저', dmg: 60, rate: 15, spread: 0.001, speed: 20000, range: 2000, mag: 1000, reload: 0, auto: true, airHit: true, proj: 'laser' },
+    v_navgun: { name: '127mm 함포', dmg: 520, splash: 10, rate: 0.6, spread: 0.002, speed: 820, range: 6000, mag: 300, reload: 0, proj: 'shell', anti: true },
+    v_ciws: { name: 'CIWS 근접방어', dmg: 26, rate: 45, spread: 0.004, speed: 1100, range: 2000, mag: 1500, reload: 0, auto: true, airHit: true },
+    v_ssm: { name: '함대함 미사일', dmg: 1400, splash: 15, rate: 0.5, spread: 0, speed: 300, range: 9000, mag: 8, reload: 0, proj: 'missile', homing: 'ground', anti: true, tech: 'rkt_guided' },
+    v_sam: { name: '함대공 미사일', dmg: 600, splash: 15, rate: 1, spread: 0, speed: 900, range: 9000, mag: 32, reload: 0, proj: 'missile', homing: 'air', airHit: true, tech: 'rkt_guided' },
+    v_torp: { name: '어뢰', dmg: 4500, splash: 12, rate: 0.3, spread: 0, speed: 28, range: 4000, mag: 12, reload: 0, proj: 'torpedo', homing: 'ship', anti: true },
     v_mg: { name: '기관총', dmg: 18, rate: 10, spread: 0.02, speed: 850, range: 900, mag: 200, reload: 4, auto: true, airHit: true },
     v_can_s: { name: '37mm 포', dmg: 130, splash: 4, rate: 1.2, spread: 0.004, speed: 1000, range: 1500, mag: 60, reload: 0, proj: 'shell', anti: true },
     v_can: { name: '75mm 전차포', dmg: 280, splash: 6, rate: 0.4, spread: 0.003, speed: 800, range: 2000, mag: 40, reload: 0, proj: 'shell', anti: true },
@@ -305,6 +312,12 @@
     mbt3: { name: '3세대 전차', kind: 'ground', hp: 4800, speed: 20, accel: 4, turn: 0.65, L: 10, W: 3.7, H: 2.4, weapons: ['v_can_xl', 'v_mg'], armor: 0.8, turret: true, tank: true, rank: 9, units: ['u_mbt3'] },
     railtank: { name: '레일건 전차', kind: 'ground', hp: 6000, speed: 22, accel: 4.5, turn: 0.7, L: 10.5, W: 3.8, H: 2.5, weapons: ['v_rail', 'v_mg'], armor: 0.82, turret: true, tank: true, rank: 9, units: ['u_railtank'] },
     hover: { name: '반중력 호버탱크', kind: 'ground', hover: true, hp: 5500, speed: 42, accel: 9, turn: 1.3, L: 9, W: 4.2, H: 2.2, weapons: ['v_rail', 'v_plasma'], armor: 0.8, turret: true, tank: true, rank: 10, units: ['u_hover'] },
+    boat: { name: '민간 보트', kind: 'ship', hp: 400, speed: 18, accel: 3, turn: 0.6, L: 7, W: 2.5, H: 2, weapons: [], armor: 0 },
+    patrol: { name: '고속 경비정', kind: 'ship', hp: 3000, speed: 24, accel: 3, turn: 0.35, L: 35, W: 7, H: 8, weapons: ['v_can_s', 'v_mg', 'v_ssm'], armor: 0.4, turret: true, rank: 4, units: ['u_patrol'] },
+    destroyer: { name: '구축함', kind: 'ship', hp: 15000, speed: 16, accel: 0.8, turn: 0.12, L: 150, W: 18, H: 28, weapons: ['v_navgun', 'v_ssm', 'v_ciws', 'v_torp'], armor: 0.65, turret: true, rank: 8, units: ['u_destroyer'] },
+    aegis: { name: '이지스 구축함', kind: 'ship', hp: 20000, speed: 16, accel: 0.8, turn: 0.12, L: 165, W: 21, H: 32, weapons: ['v_navgun', 'v_sam', 'v_ssm', 'v_ciws'], armor: 0.7, turret: true, rank: 11, units: ['u_aegis'] },
+    sub: { name: '잠수함', kind: 'ship', sub: true, hp: 8000, speed: 12, accel: 0.6, turn: 0.15, L: 75, W: 9, H: 10, weapons: ['v_torp', 'v_ssm'], armor: 0.5, rank: 9, units: ['u_sub', 'u_ssn'] },
+    carrier: { name: '항공모함', kind: 'ship', hp: 45000, speed: 15, accel: 0.5, turn: 0.08, L: 330, W: 76, H: 45, weapons: ['v_ciws', 'v_sam'], armor: 0.7, rank: 13, units: ['u_carrier'] },
     heli: { name: '수송 헬기', kind: 'heli', hp: 1000, speed: 70, accel: 10, L: 15, W: 2.5, H: 4, weapons: ['v_mg'], armor: 0.1, rank: 8, units: ['u_heli'] },
     aheli: { name: '공격 헬기', kind: 'heli', hp: 1600, speed: 80, accel: 12, L: 17, W: 2, H: 3.8, weapons: ['v_gun', 'v_rocket', 'v_agm'], armor: 0.2, rank: 10, units: ['u_aheli'] },
     prop: { name: '프로펠러 전투기', kind: 'jet', hp: 700, speed: 170, stall: 50, thrust: 14, pitchRate: 1.6, rollRate: 2.8, yawRate: 0.5, L: 9.5, W: 11, H: 3, armor: 0, rank: 8, units: ['u_prop'], loadouts: { aa: ['v_gun'], ag: ['v_gun', 'v_rocket'], bomb: ['v_gun', 'v_bomb'] } },
@@ -316,11 +329,12 @@
   };
   G.MIL_VEHICLES = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].units);
   G.AIRCRAFT = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].kind === 'jet');
+  G.SHIPS = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].kind === 'ship');
   G.LOADOUT_NAMES = { aa: '공대공 (제공)', ag: '공대지 (지상 공격)', bomb: '폭장 (폭격)' };
   // 국가 기술에 따라 실제 장착 가능한 무장
   G.loadoutFor = function (vt, lo, n) {
     const d = G.VEHICLES[vt];
-    if (!d.loadouts) return d.weapons;
+    if (!d.loadouts) return d.weapons.filter((w) => !G.WEAPONS[w].tech || !n || n.techs[G.WEAPONS[w].tech]);
     const list = d.loadouts[lo] || d.loadouts[Object.keys(d.loadouts)[0]];
     return list.filter((w) => !G.WEAPONS[w].tech || !n || n.techs[G.WEAPONS[w].tech]);
   };

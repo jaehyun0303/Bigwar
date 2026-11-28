@@ -52,14 +52,14 @@
     $('hud-wanted').innerHTML = wl.length ? '수배: ' + wl.join(' ') : '';
     if (m.v) {
       const d = G.VEHICLES[m.vt];
-      $('hud-weapon').innerHTML = '<b>' + e(d.name) + '</b> ' + Math.round(m.vhp) + '/' + m.vmax + ' · ' + Math.round(m.spd * 3.6) + 'km/h' + (d.kind !== 'ground' ? ' · 고도 ' + Math.round(m.agl) + 'm' : '') + '<br><small>' + m.ws.map((w, i) => ['좌클릭', '우클릭', d.kind === 'jet' ? 'Space' : 'X'][i] + ' ' + G.WEAPONS[w].name + ' ' + (m.vrl[i] ? '재장전' : m.vmag[i])).join(' | ') + (m.fl ? ' · 편대 #' + m.fl : '') + '</small>';
+      $('hud-weapon').innerHTML = '<b>' + e(d.name) + '</b> ' + Math.round(m.vhp) + '/' + m.vmax + ' · ' + Math.round(m.spd * 3.6) + 'km/h' + (d.kind === 'ship' ? (d.sub ? ' · 심도 ' + Math.round(-Math.min(0, m.agl)) + 'm' : '') : d.kind !== 'ground' ? ' · 고도 ' + Math.round(m.agl) + 'm' : '') + '<br><small>' + m.ws.map((w, i) => ['좌클릭', '우클릭', d.kind === 'jet' ? 'Space' : 'X', 'R'][i] + ' ' + G.WEAPONS[w].name + ' ' + (m.vrl[i] ? '재장전' : m.vmag[i])).join(' | ') + (m.fl ? ' · 편대 #' + m.fl : '') + '</small>';
     } else {
       const W0 = G.WEAPONS[m.w];
       $('hud-weapon').innerHTML = '<b>' + e(W0.name) + '</b> ' + (m.rl ? '재장전 중...' : m.mag + '/' + W0.mag) + '<br><small>' + p.weapons.map((w, i) => (i === p.cur ? '[' : '') + (i + 1) + ':' + G.WEAPONS[w].name + (i === p.cur ? ']' : '')).join(' ') + '</small>';
     }
     let pr2 = '';
     if (!m.dead) {
-      if (m.v) pr2 = G.VEHICLES[m.vt].kind === 'jet' ? '[G] 비상 탈출 · [V] 조종석 시점' : '[E] 하차';
+      if (m.v) pr2 = G.VEHICLES[m.vt].kind === 'jet' ? '[G] 비상 탈출 · [V] 조종석 시점' : G.VEHICLES[m.vt].kind === 'ship' ? '[E] 하선 (해안 근처에서)' + (G.VEHICLES[m.vt].sub ? ' · [Z] 잠항 [Space] 부상' : '') : '[E] 하차';
       else {
         const np = G.Client.nearPoints();
         let nv = null, bd = 5;
@@ -462,7 +462,7 @@
   UI.tabs.settings = function () {
     const C = G.Client;
     return '<h2>설정</h2><div class="grid2"><div class="card"><h3>조작</h3><label>마우스 감도 <input type="range" min="0.0005" max="0.006" step="0.0005" value="' + C.sens + '" data-c="sens"></label><label class="chk"><input type="checkbox" data-c="invert"' + (C.invert ? ' checked' : '') + '> 마우스 상하 반전</label><p class="hint">서버 하루 = ' + S().daySec + '초 · 다음 날까지 ' + Math.round(S().dayLeft || 0) + '초</p></div>' +
-      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 장비 보유 국가 보병</b>: Space로 비행<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅(Tab 채널 전환) · 휠 카메라 거리</p></div></div>';
+      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>함선</b>: W/S 기관(전진·후진) · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장 1~4 · 잠수함 Z 잠항 / Space 부상 · 해안 근처에서 E 하선 · 병기창에서 출항, 암시장에서 보트 구매<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 장비 보유 국가 보병</b>: Space로 비행<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅(Tab 채널 전환) · 휠 카메라 거리</p></div></div>';
   };
 
   // ------------------------------------------------------------ 대화창
@@ -493,7 +493,8 @@
     h += '<div class="card"><h3>장비 출고 (국가 재고 차감) — 전투기는 활주로에 배치됩니다</h3>' + G.MIL_VEHICLES.map((k) => {
       const d = G.VEHICLES[k], st = d.units.reduce((s, u) => s + (n.stock[u] || 0), 0);
       const lo = d.loadouts ? ' <select id="lo_' + k + '">' + Object.keys(d.loadouts).map((x) => '<option value="' + x + '">' + G.LOADOUT_NAMES[x] + '</option>').join('') + '</select>' : '';
-      return '<div>' + e(d.name) + ' — 재고 ' + Math.floor(st) + ' · ' + G.RANKS[d.rank].name + '+' + lo + ' ' + btn('reqV', k, '출고', st < 1 || rk < d.rank) + '</div>';
+      const noPort = d.kind === 'ship' && !G.World.cities[cid].port;
+      return '<div>' + (d.kind === 'ship' ? '⚓ ' : '') + e(d.name) + ' — 재고 ' + Math.floor(st) + ' · ' + G.RANKS[d.rank].name + '+' + lo + (noPort ? ' <small>(항구 없음)</small>' : '') + ' ' + btn('reqV', k, d.kind === 'ship' ? '출항' : '출고', st < 1 || rk < d.rank || noPort) + '</div>';
     }).join('') + '</div>' + btn('heal', '', '탄약 보급 및 치료');
     const fl = S().orders.filter((o) => o.nid === n.id && o.status === 'active');
     if (fl.length) h += '<div class="card"><h3>작전 중인 편대 — 합류</h3>' + fl.map((o) => '#' + o.id + ' ' + G.VEHICLES[o.vt].name + ' ' + o.alive + '기 → ' + e(S().provinces[o.target].name) + ' ' + btn('joinFlight', o.id, '합류')).join('<br>') + '</div>';
@@ -504,7 +505,7 @@
     const p = me(), known = (w) => !G.WEAPONS[w].tech || Sim().alive().some((n) => n.techs[G.WEAPONS[w].tech]);
     let h = '<h2>암시장</h2><p>국적 불문. 보유 ' + G.money(p.money) + '</p><div class="card">';
     h += G.PERSONAL_WEAPONS.filter((w) => w !== 'pistol').map((w) => { const pr = Math.round(G.WEAPONS[w].price * 1.5); return '<div>' + e(G.WEAPONS[w].name) + ' — ' + G.money(pr) + ' ' + (p.weapons.includes(w) ? '✅' : !known(w) ? '🔒' : btn('buyW', w, '구매', p.money < pr)) + '</div>'; }).join('');
-    h += '<div>구급 상자 — $200 ' + btn('buyHeal', '', '구매', p.money < 200) + '</div><div>중고 승용차 — $800 ' + btn('buyCar', '', '구매', p.money < 800) + '</div></div>';
+    h += '<div>구급 상자 — $200 ' + btn('buyHeal', '', '구매', p.money < 200) + '</div><div>중고 승용차 — $800 ' + btn('buyCar', '', '구매', p.money < 800) + '</div>' + (G.World.cities[cid].port ? '<div>⚓ 민간 보트 (항구에서 출항) — $1,500 ' + btn('buyBoat', '', '구매', p.money < 1500) + '</div>' : '') + '</div>';
     UI.modal(h, 'shop');
   };
 
@@ -542,6 +543,7 @@
     buyW(v) { act('buyW', { v }); },
     buyHeal() { act('buyHeal'); },
     buyCar() { act('buyCar'); UI.closeAll(); },
+    buyBoat() { act('buyBoat'); UI.closeAll(); },
     airOrder() { const f = UI.cmdForm; act('airOrder', { vt: f.vt, count: f.count, formation: f.formation, mission: f.mission, lo: f.lo, target: f.target, lead: f.lead }); if (f.lead) UI.closeAll(); },
     flightCmd(v) { const [oid, w] = v.split(':'); act('flightCmd', { oid: +oid, v: w }); },
     joinFlight(v) { act('joinFlight', { oid: +v }); UI.closeAll(); },

@@ -241,6 +241,27 @@
         if (walk(j)) (borders[b * 1000 + a] = borders[b * 1000 + a] || []).push(j);
       }
     }
+    // 8) 항구: 도시에서 가장 가까운 탁 트인 바다(9x9 전부 물)
+    const openWater = (x, y) => { for (let dy = -7; dy <= 7; dy += 2) for (let dx = -7; dx <= 7; dx += 2) { const t = tiles[(y + dy) * W + x + dx]; if (t !== TT.WATER) return false; } return true; };
+    for (const c of cities) {
+      let best = null, bd = 1e9;
+      for (let dy = -90; dy <= 90; dy += 2) for (let dx = -90; dx <= 90; dx += 2) {
+        const x = c.x + dx, y = c.y + dy, d = dx * dx + dy * dy;
+        if (d >= bd || x < 9 || y < 9 || x >= W - 9 || y >= H - 9) continue;
+        if (openWater(x, y)) { bd = d; best = { x, y }; }
+      }
+      if (!best) continue;
+      // 해안선(부두) 찾기: 항구에서 도시 쪽으로 진행하며 첫 육지
+      let px = best.x, py = best.y, pier = null;
+      for (let k = 0; k < 200; k++) {
+        const d = Math.hypot(c.x - px, c.y - py) || 1;
+        const nx = Math.round(best.x + ((c.x - best.x) / Math.hypot(c.x - best.x, c.y - best.y)) * k), ny = Math.round(best.y + ((c.y - best.y) / Math.hypot(c.x - best.x, c.y - best.y)) * k);
+        if (tiles[ny * W + nx] !== TT.WATER && tiles[ny * W + nx] !== TT.BRIDGE) { pier = { x: nx, y: ny }; break; }
+        px = nx; py = ny; void d;
+      }
+      c.port = { x: (best.x + 0.5) * T, y: (best.y + 0.5) * T, yaw: Math.atan2(best.y - c.y, best.x - c.x) };
+      if (pier) c.pier = { x: (pier.x + 0.5) * T, y: (pier.y + 0.5) * T, wx: (px + 0.5) * T, wy: (py + 0.5) * T };
+    }
     Object.assign(World, { seed, tiles, bh, bht, el, vh, prov, cities, adj: adj.map((s) => [...s]), borders, coastal: water.map((w) => w > 3000), sea });
     World.ownerDirty = true;
   };
@@ -262,6 +283,16 @@
   World.buildingH = (x, y) => { const i = World.idx(x, y); return World.tiles[i] === TT.BUILD ? World.bht[i] + World.el[i] : -1e9; };
   World.solid = (x, y) => { const t = World.tileAt(x, y); return t === TT.BUILD || t === TT.WATER; };
   World.solidHover = (x, y) => World.tileAt(x, y) === TT.BUILD;
+  World.isWater = (x, y) => { const t = World.tileAt(x, y); return t === TT.WATER || t === TT.BRIDGE; };
+  World.randomWater = function (cx, cy, rmin, rmax) {
+    for (let k = 0; k < 40; k++) {
+      const a = Math.random() * Math.PI * 2, d = G.rand(rmin, rmax), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+      if (x < 200 || y < 200 || x > World.PW - 200 || y > World.PH - 200) continue;
+      if (World.isWater(x, y) && World.isWater(x + 60, y) && World.isWater(x - 60, y) && World.isWater(x, y + 60) && World.isWater(x, y - 60)) return { x, y };
+    }
+    return null;
+  };
+  World.nearWater = function (x, y, r) { for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.283; if (World.isWater(x + Math.cos(a) * r, y + Math.sin(a) * r)) return true; } return false; };
   World.collides = (x, y, r) => World.solid(x - r, y - r) || World.solid(x + r, y - r) || World.solid(x - r, y + r) || World.solid(x + r, y + r);
   World.slow = (t) => (t === TT.FOREST || t === TT.JUNGLE ? 0.5 : t === TT.SNOW ? 0.65 : t === TT.ROCK ? 0.6 : t === TT.DESERT || t === TT.SAND ? 0.8 : 1);
   World.blocked3 = function (x, y, z) {

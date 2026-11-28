@@ -280,6 +280,13 @@ function buildCities() {
     const tw = new THREE.Mesh(new THREE.BoxGeometry(6, 24, 6), towerMat); tw.position.set(cx, c.elev + 12, c.runway.y - 2.4 * T); tw.castShadow = true;
     const cab = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 10), glassMat); cab.position.set(cx, c.elev + 26, c.runway.y - 2.4 * T);
     world.cityGroup.add(m, tw, cab);
+    if (c.pier) {
+      const dx = c.pier.wx - c.pier.x, dy = c.pier.wy - c.pier.y, len = Math.hypot(dx, dy) + 80, a = Math.atan2(dy, dx);
+      const dock = new THREE.Mesh(new THREE.BoxGeometry(len, 2, 14), mat('#8a7f6e', { roughness: 0.95 }));
+      dock.position.set(c.pier.x + Math.cos(a) * len / 2, 1.2, c.pier.y + Math.sin(a) * len / 2); dock.rotation.y = -a; dock.castShadow = dock.receiveShadow = true;
+      const sign = textSprite('⚓ ' + c.name + ' 항', '#9fe0ff', 8); sign.position.set(c.port.x, 30, c.port.y);
+      world.cityGroup.add(dock, sign);
+    }
   }
   for (const c of Wd.cities) {
     const gz = c.elev;
@@ -356,7 +363,46 @@ function mkVehicle(vt, fac, colorIdx) {
   const camo = mat(vt === 'car' ? CARS[colorIdx % 8] : mil, { roughness: vt === 'car' ? 0.3 : 0.8, metalness: vt === 'car' ? 0.5 : 0.1 });
   const darkM = mat('#1d1d1d'), glass = mat('#1c2a36', { roughness: 0.1, metalness: 0.8 });
   const L = d.L, Wd = d.W, H = d.H;
-  if (d.kind === 'ground') {
+  if (d.kind === 'ship') {
+    const navy = mat(new THREE.Color('#9aa3ad').lerp(new THREE.Color(natColor(fac)), vt === 'boat' ? 0 : 0.12).getStyle(), { roughness: 0.6, metalness: 0.3 });
+    const white = mat('#e8e8e8', { roughness: 0.5 }), deckM = mat('#4a4f55', { roughness: 0.9 }), black = mat('#1b1d20', { roughness: 0.5 });
+    const hullH = vt === 'carrier' ? 14 : Math.max(1.4, H * 0.4);
+    const hullShape = (len, wid) => { const sh = new THREE.Shape(); sh.moveTo(len / 2, 0); sh.quadraticCurveTo(len * 0.32, wid / 2, len * 0.15, wid / 2); sh.lineTo(-len / 2, wid * 0.45); sh.lineTo(-len / 2, -wid * 0.45); sh.lineTo(len * 0.15, -wid / 2); sh.quadraticCurveTo(len * 0.32, -wid / 2, len / 2, 0); return sh; };
+    const mkHull = (len, wid, hh, m) => { const geo = new THREE.ExtrudeGeometry(hullShape(len, wid), { depth: hh, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); const x = new THREE.Mesh(geo, m); x.castShadow = x.receiveShadow = true; return x; };
+    if (vt === 'sub') {
+      const hull = new THREE.Mesh(new THREE.CapsuleGeometry(Wd / 2, L * 0.8, 6, 16), black); hull.rotation.z = Math.PI / 2; hull.position.y = 0; g.add(hull);
+      const sail = box(L * 0.12, H * 0.55, 1.6, black); sail.position.set(L * 0.15, Wd / 2 + H * 0.2, 0); g.add(sail);
+      const pl = box(4, 0.3, 9, black); pl.position.set(L * 0.15, Wd / 2 + H * 0.3, 0); g.add(pl);
+      const fin = box(3, 4, 0.4, black); fin.position.set(-L * 0.45, 2, 0); g.add(fin);
+    } else if (vt === 'carrier') {
+      const hull = mkHull(L, Wd * 0.55, hullH, navy); hull.position.y = -hullH * 0.45; g.add(hull);
+      const deckTex = tex(1024, 256, (c, w, h) => { c.fillStyle = '#3d4247'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e8e8e8'; c.lineWidth = 3; c.setLineDash([30, 20]); c.beginPath(); c.moveTo(40, h * 0.55); c.lineTo(w - 20, h * 0.55); c.stroke(); c.beginPath(); c.moveTo(60, h * 0.85); c.lineTo(w * 0.55, h * 0.25); c.stroke(); c.setLineDash([]); c.fillStyle = '#d9c94a'; c.fillRect(w - 120, h * 0.3, 100, 4); c.font = 'bold 90px sans-serif'; c.fillStyle = 'rgba(255,255,255,0.8)'; c.fillText(String(70 + (colorIdx % 20)), w * 0.12, h * 0.42); });
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(L, 2.5, Wd), [deckM, deckM, new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.9 }), deckM, deckM, deckM]); deck.position.y = hullH * 0.55 + 1.2; deck.castShadow = deck.receiveShadow = true; g.add(deck);
+      const isl = box(L * 0.1, 18, 9, navy); isl.position.set(-L * 0.05, hullH * 0.55 + 11, -Wd * 0.38); g.add(isl);
+      const mast = cyl(0.5, 0.5, 14, white); mast.position.set(-L * 0.05, hullH * 0.55 + 27, -Wd * 0.38); g.add(mast);
+      for (let k = 0; k < 6; k++) { const jet = box(15, 2.5, 10, mat('#7f8890')); jet.position.set(-L * 0.35 + k * 18, hullH * 0.55 + 3.6, Wd * 0.3); g.add(jet); }
+    } else {
+      const hull = mkHull(L, Wd, hullH, vt === 'boat' ? white : navy); hull.position.y = -hullH * 0.45; g.add(hull);
+      const top = hullH * 0.55;
+      if (vt === 'boat') { const cab = box(L * 0.35, 1.4, Wd * 0.7, mat('#26323e', { roughness: 0.2, metalness: 0.6 })); cab.position.set(-L * 0.05, top + 0.7, 0); g.add(cab); }
+      else {
+        const sup = box(L * 0.24, H * 0.32, Wd * 0.62, navy); sup.position.set(-L * 0.02, top + H * 0.16, 0); g.add(sup);
+        const br = box(L * 0.1, H * 0.16, Wd * 0.5, navy); br.position.set(L * 0.05, top + H * 0.4, 0); g.add(br);
+        const win = box(0.2, H * 0.05, Wd * 0.46, black); win.position.set(L * 0.1 + 0.1, top + H * 0.44, 0); g.add(win);
+        const mast = cyl(0.35, 0.6, H * 0.45, white); mast.position.set(-L * 0.02, top + H * 0.6, 0); g.add(mast);
+        const yard = box(0.4, 0.4, Wd * 0.5, white); yard.position.set(-L * 0.02, top + H * 0.72, 0); g.add(yard);
+        if (vt !== 'patrol') { const fun = box(L * 0.06, H * 0.22, Wd * 0.3, navy); fun.position.set(-L * 0.15, top + H * 0.18, 0); g.add(fun); const vls = box(L * 0.08, 0.3, Wd * 0.4, black); vls.position.set(L * 0.2, top + 0.2, 0); g.add(vls); const vls2 = vls.clone(); vls2.position.x = -L * 0.3; g.add(vls2); }
+        if (vt === 'aegis') for (const z of [1, -1]) { const spy = box(L * 0.05, H * 0.14, 0.4, mat('#2b3a55')); spy.position.set(L * 0.06, top + H * 0.3, z * Wd * 0.31); spy.rotation.y = z * 0.4; g.add(spy); }
+        const t = new THREE.Group(); t.position.set(L * 0.3, top, 0);
+        const tur = vt === 'patrol' ? box(2.5, 1.4, 2.2, navy) : box(6, 2.6, 5, navy); tur.position.y = vt === 'patrol' ? 0.7 : 1.3; t.add(tur);
+        const piv = new THREE.Group(); piv.position.set(vt === 'patrol' ? 1 : 2.5, vt === 'patrol' ? 0.8 : 1.5, 0);
+        const bl = vt === 'patrol' ? 3 : 8; const barrel = cyl(vt === 'patrol' ? 0.1 : 0.22, vt === 'patrol' ? 0.12 : 0.28, bl, mat('#3a3d40')); barrel.rotation.z = -Math.PI / 2; barrel.position.x = bl / 2; piv.add(barrel);
+        t.add(piv); g.add(t); u.turret = t; u.barrel = piv;
+        if (vt !== 'patrol') { const ciws = cyl(1.2, 1.2, 2.5, white, 10); ciws.position.set(-L * 0.33, top + 1.3, 0); g.add(ciws); }
+      }
+    }
+    u.ship = true;
+  } else if (d.kind === 'ground') {
     if (vt === 'car' || vt === 'jeep') {
       const b = box(L, H * 0.45, Wd, camo); b.position.y = H * 0.4; g.add(b);
       const cab = box(L * 0.5, H * 0.38, Wd * 0.92, vt === 'car' ? glass : camo); cab.position.set(-L * 0.05, H * 0.8, 0); g.add(cab);
@@ -416,6 +462,7 @@ function mkVehicle(vt, fac, colorIdx) {
   return g;
 }
 function mkProj(kind) {
+  if (kind === 7) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 6, 8), mat('#202428')); m.rotation.x = Math.PI / 2; const g = new THREE.Group(); g.add(m); return g; }
   if (kind === 5) return new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 30), new THREE.MeshBasicMaterial({ color: 0xff3355 }));
   if (kind === 6) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), new THREE.MeshBasicMaterial({ color: 0x77ddff })); const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x55bbff, blending: THREE.AdditiveBlending, depthWrite: false })); glow.scale.setScalar(6); m.add(glow); return m; }
   if (kind === 0 || kind === 2) {
@@ -546,6 +593,12 @@ function updateEntities(now) {
       if (u.turret) u.turret.rotation.y = -G.angNorm(lerpA(a[9], b[9], k) - lerpA(a[6], b[6], k));
       if (u.barrel) u.barrel.rotation.z = b[10];
       if (u.rotor) { u.rotor.rotation.y += 0.6; u.trotor.rotation.z += 0.8; }
+      if (u.ship) {
+        o.rotation.z += Math.sin(now * 0.5 + id) * 0.012 * Math.min(1, 40 / d.L);
+        const yaw = b[6], spd = b[14];
+        if (Math.abs(spd) > 2 && z > -5 && Math.random() < 0.5) { const sx = x - Math.cos(yaw) * d.L * 0.5, sy = y - Math.sin(yaw) * d.L * 0.5; puff(sx + G.rand(-2, 2), sy + G.rand(-2, 2), 0.3, { color: 0xffffff, op: 0.55, size: d.W * 0.5, life: 5, grow: 2.5, vz: 0 }); }
+        if (Math.abs(spd) > 6 && z > -5 && Math.random() < 0.3) puff(x + Math.cos(yaw) * d.L * 0.47, y + Math.sin(yaw) * d.L * 0.47, 0.8, { color: 0xffffff, op: 0.5, size: d.W * 0.4, life: 1.2, grow: 1.5, vz: 1 });
+      }
       if (u.prop) u.prop.rotation.x += 0.9;
       if (u.ab) { const s = G.clamp(b[14] / d.speed, 0.2, 1.2); u.ab.scale.set(1, s * 1.5, 1); u.ab.material.opacity = 0.4 + s * 0.4; }
       if (b[11] < 0.3 && Math.random() < 0.15) puff(x, y, z + 1, { color: 0x222222, op: 0.6, size: 3, life: 2.5, grow: 2, vz: 2 });
@@ -564,6 +617,7 @@ function updateEntities(now) {
       r.obj.position.set(x, z, y);
       _v.set(x + p[5], z + p[7], y + p[6]);
       r.obj.lookAt(_v);
+      if (p[1] === 7 && Math.random() < 0.6) puff(x, y, 0.2, { color: 0xffffff, op: 0.5, size: 1.5, life: 3, grow: 2, vz: 0 });
       if ((p[1] === 1 || p[1] === 3 || p[1] === 6) && Math.random() < 0.7) puff(x, y, z, { color: 0xcccccc, op: 0.5, size: 1.2, life: 1.5, grow: 2, vz: 0.2 });
     }
     for (const [id, r] of C.projs) if (!seenP.has(id)) { scene.remove(r.obj); C.projs.delete(id); }
@@ -677,6 +731,7 @@ function sendInput(dt) {
   G.Net.send({
     t: 'in', k: { w: !!k.KeyW, a: !!k.KeyA, s: !!k.KeyS, d: !!k.KeyD, shift: !!(k.ShiftLeft || k.ShiftRight), ctrl: !!(k.ControlLeft || k.ControlRight || k.KeyC), space: !!k.Space, z: !!k.KeyZ },
     f1: C.mouse.l && C.locked, f2: C.mouse.r && C.locked && !!C.me.v, f3: (C.mouse.m || k.KeyX || (inJet && !G.VEHICLES[C.me.vt].vtol && k.Space)) && C.locked,
+    f4: !!(C.me.v && k.KeyR && C.locked),
     aim: C.aim, cy: C.yaw, cp: C.pitch, st: [sp, sr, sy],
   });
 }
@@ -711,7 +766,8 @@ function updateCamera(dt) {
   const dir = new THREE.Vector3(Math.cos(cp) * Math.cos(cy), Math.sin(cp), Math.cos(cp) * Math.sin(cy));
   const right = new THREE.Vector3(-Math.sin(cy), 0, Math.cos(cy));
   let target, dist;
-  if (d) { target = toThree(p.x, p.y, p.z + d.H + 1.5); dist = Math.max(d.L * 1.4, 8) + C.camDist * 1.5; }
+  if (d && d.kind === 'ship') { target = toThree(p.x, p.y, Math.max(p.z, 0) + d.H * 0.7); dist = d.L * 0.9 + 20 + C.camDist * 3; }
+  else if (d) { target = toThree(p.x, p.y, p.z + d.H + 1.5); dist = Math.max(d.L * 1.4, 8) + C.camDist * 1.5; }
   else { target = toThree(p.x, p.y, p.z + 1.6); dist = C.camDist; }
   if (C.fp && !d) { camera.position.copy(target).addScaledVector(dir, 0.3); camera.lookAt(target.clone().addScaledVector(dir, 10)); }
   else {

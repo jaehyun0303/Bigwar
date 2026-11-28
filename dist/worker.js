@@ -186,7 +186,8 @@ __defs["shared/data.js"] = function (module, exports, require) {
   t('air_swarm', 'air', '드론 군집', ['air_drone', 'ele_ai'], { powAir: 0.25 }, [], 'AI 자율 군집 비행.');
 
   // --- 해군
-  t('nav_destroyer', 'nav', '구축함', ['ind_steel', 'ind_oil'], {}, ['u_destroyer'], '다목적 수상 전투함.');
+  t('nav_patrol', 'nav', '연안 경비정', ['ind_steel'], {}, ['u_patrol'], '고속 경비정. 함선 조종 해금.');
+  t('nav_destroyer', 'nav', '구축함', ['nav_patrol', 'ind_oil'], {}, ['u_destroyer'], '다목적 수상 전투함.');
   t('nav_sub', 'nav', '디젤 잠수함', ['nav_destroyer', 'ele_radio'], {}, ['u_sub'], '통상 파괴전.');
   t('nav_carrier', 'nav', '항공모함', ['nav_destroyer', 'air_prop', 'ind_mass'], {}, ['u_carrier'], '해상 비행장.');
   t('nav_aegis', 'nav', '이지스 구축함', ['nav_destroyer', 'ele_radar2', 'rkt_guided'], {}, ['u_aegis'], '함대 방공.');
@@ -309,6 +310,7 @@ __defs["shared/data.js"] = function (module, exports, require) {
   u('u_heli', '수송헬기대', 'air_heli', 'cas', 'powAir', 900, 45, 40, { air: 2, atk: 6, def: 4 });
   u('u_aheli', '공격헬기대', 'air_attackheli', 'cas', 'powAir', 2000, 90, 40, { air: 4, atk: 25, def: 3 });
   u('u_drone', '무인공격기대', 'air_drone', 'cas', 'powAir', 1200, 50, 10, { air: 3, atk: 16 });
+  u('u_patrol', '고속정 전대', 'nav_patrol', 'nav', 'powNav', 600, 40, 60, { nav: 6, aa: 1, def: 1 });
   u('u_destroyer', '구축함', 'nav_destroyer', 'nav', 'powNav', 2000, 120, 300, { nav: 20, aa: 3, def: 3 });
   u('u_sub', '디젤 잠수함', 'nav_sub', 'nav', 'powNav', 1800, 100, 60, { nav: 22 });
   u('u_carrier', '항공모함', 'nav_carrier', 'nav', 'powNav', 9000, 400, 2000, { nav: 50, air: 12, atk: 10 });
@@ -348,6 +350,11 @@ __defs["shared/data.js"] = function (module, exports, require) {
     v_rail: { name: '전자기 레일건', dmg: 950, splash: 3, rate: 0.35, spread: 0.0005, speed: 5000, range: 5000, mag: 40, reload: 0, proj: 'shell', anti: true },
     v_plasma: { name: '플라즈마 포', dmg: 700, splash: 12, rate: 1, spread: 0.01, speed: 300, range: 1500, mag: 20, reload: 0, proj: 'plasma', anti: true },
     v_laser_a: { name: '항공 레이저', dmg: 60, rate: 15, spread: 0.001, speed: 20000, range: 2000, mag: 1000, reload: 0, auto: true, airHit: true, proj: 'laser' },
+    v_navgun: { name: '127mm 함포', dmg: 520, splash: 10, rate: 0.6, spread: 0.002, speed: 820, range: 6000, mag: 300, reload: 0, proj: 'shell', anti: true },
+    v_ciws: { name: 'CIWS 근접방어', dmg: 26, rate: 45, spread: 0.004, speed: 1100, range: 2000, mag: 1500, reload: 0, auto: true, airHit: true },
+    v_ssm: { name: '함대함 미사일', dmg: 1400, splash: 15, rate: 0.5, spread: 0, speed: 300, range: 9000, mag: 8, reload: 0, proj: 'missile', homing: 'ground', anti: true, tech: 'rkt_guided' },
+    v_sam: { name: '함대공 미사일', dmg: 600, splash: 15, rate: 1, spread: 0, speed: 900, range: 9000, mag: 32, reload: 0, proj: 'missile', homing: 'air', airHit: true, tech: 'rkt_guided' },
+    v_torp: { name: '어뢰', dmg: 4500, splash: 12, rate: 0.3, spread: 0, speed: 28, range: 4000, mag: 12, reload: 0, proj: 'torpedo', homing: 'ship', anti: true },
     v_mg: { name: '기관총', dmg: 18, rate: 10, spread: 0.02, speed: 850, range: 900, mag: 200, reload: 4, auto: true, airHit: true },
     v_can_s: { name: '37mm 포', dmg: 130, splash: 4, rate: 1.2, spread: 0.004, speed: 1000, range: 1500, mag: 60, reload: 0, proj: 'shell', anti: true },
     v_can: { name: '75mm 전차포', dmg: 280, splash: 6, rate: 0.4, spread: 0.003, speed: 800, range: 2000, mag: 40, reload: 0, proj: 'shell', anti: true },
@@ -373,6 +380,12 @@ __defs["shared/data.js"] = function (module, exports, require) {
     mbt3: { name: '3세대 전차', kind: 'ground', hp: 4800, speed: 20, accel: 4, turn: 0.65, L: 10, W: 3.7, H: 2.4, weapons: ['v_can_xl', 'v_mg'], armor: 0.8, turret: true, tank: true, rank: 9, units: ['u_mbt3'] },
     railtank: { name: '레일건 전차', kind: 'ground', hp: 6000, speed: 22, accel: 4.5, turn: 0.7, L: 10.5, W: 3.8, H: 2.5, weapons: ['v_rail', 'v_mg'], armor: 0.82, turret: true, tank: true, rank: 9, units: ['u_railtank'] },
     hover: { name: '반중력 호버탱크', kind: 'ground', hover: true, hp: 5500, speed: 42, accel: 9, turn: 1.3, L: 9, W: 4.2, H: 2.2, weapons: ['v_rail', 'v_plasma'], armor: 0.8, turret: true, tank: true, rank: 10, units: ['u_hover'] },
+    boat: { name: '민간 보트', kind: 'ship', hp: 400, speed: 18, accel: 3, turn: 0.6, L: 7, W: 2.5, H: 2, weapons: [], armor: 0 },
+    patrol: { name: '고속 경비정', kind: 'ship', hp: 3000, speed: 24, accel: 3, turn: 0.35, L: 35, W: 7, H: 8, weapons: ['v_can_s', 'v_mg', 'v_ssm'], armor: 0.4, turret: true, rank: 4, units: ['u_patrol'] },
+    destroyer: { name: '구축함', kind: 'ship', hp: 15000, speed: 16, accel: 0.8, turn: 0.12, L: 150, W: 18, H: 28, weapons: ['v_navgun', 'v_ssm', 'v_ciws', 'v_torp'], armor: 0.65, turret: true, rank: 8, units: ['u_destroyer'] },
+    aegis: { name: '이지스 구축함', kind: 'ship', hp: 20000, speed: 16, accel: 0.8, turn: 0.12, L: 165, W: 21, H: 32, weapons: ['v_navgun', 'v_sam', 'v_ssm', 'v_ciws'], armor: 0.7, turret: true, rank: 11, units: ['u_aegis'] },
+    sub: { name: '잠수함', kind: 'ship', sub: true, hp: 8000, speed: 12, accel: 0.6, turn: 0.15, L: 75, W: 9, H: 10, weapons: ['v_torp', 'v_ssm'], armor: 0.5, rank: 9, units: ['u_sub', 'u_ssn'] },
+    carrier: { name: '항공모함', kind: 'ship', hp: 45000, speed: 15, accel: 0.5, turn: 0.08, L: 330, W: 76, H: 45, weapons: ['v_ciws', 'v_sam'], armor: 0.7, rank: 13, units: ['u_carrier'] },
     heli: { name: '수송 헬기', kind: 'heli', hp: 1000, speed: 70, accel: 10, L: 15, W: 2.5, H: 4, weapons: ['v_mg'], armor: 0.1, rank: 8, units: ['u_heli'] },
     aheli: { name: '공격 헬기', kind: 'heli', hp: 1600, speed: 80, accel: 12, L: 17, W: 2, H: 3.8, weapons: ['v_gun', 'v_rocket', 'v_agm'], armor: 0.2, rank: 10, units: ['u_aheli'] },
     prop: { name: '프로펠러 전투기', kind: 'jet', hp: 700, speed: 170, stall: 50, thrust: 14, pitchRate: 1.6, rollRate: 2.8, yawRate: 0.5, L: 9.5, W: 11, H: 3, armor: 0, rank: 8, units: ['u_prop'], loadouts: { aa: ['v_gun'], ag: ['v_gun', 'v_rocket'], bomb: ['v_gun', 'v_bomb'] } },
@@ -384,11 +397,12 @@ __defs["shared/data.js"] = function (module, exports, require) {
   };
   G.MIL_VEHICLES = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].units);
   G.AIRCRAFT = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].kind === 'jet');
+  G.SHIPS = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].kind === 'ship');
   G.LOADOUT_NAMES = { aa: '공대공 (제공)', ag: '공대지 (지상 공격)', bomb: '폭장 (폭격)' };
   // 국가 기술에 따라 실제 장착 가능한 무장
   G.loadoutFor = function (vt, lo, n) {
     const d = G.VEHICLES[vt];
-    if (!d.loadouts) return d.weapons;
+    if (!d.loadouts) return d.weapons.filter((w) => !G.WEAPONS[w].tech || !n || n.techs[G.WEAPONS[w].tech]);
     const list = d.loadouts[lo] || d.loadouts[Object.keys(d.loadouts)[0]];
     return list.filter((w) => !G.WEAPONS[w].tech || !n || n.techs[G.WEAPONS[w].tech]);
   };
@@ -727,6 +741,27 @@ __defs["shared/world.js"] = function (module, exports, require) {
         if (walk(j)) (borders[b * 1000 + a] = borders[b * 1000 + a] || []).push(j);
       }
     }
+    // 8) 항구: 도시에서 가장 가까운 탁 트인 바다(9x9 전부 물)
+    const openWater = (x, y) => { for (let dy = -7; dy <= 7; dy += 2) for (let dx = -7; dx <= 7; dx += 2) { const t = tiles[(y + dy) * W + x + dx]; if (t !== TT.WATER) return false; } return true; };
+    for (const c of cities) {
+      let best = null, bd = 1e9;
+      for (let dy = -90; dy <= 90; dy += 2) for (let dx = -90; dx <= 90; dx += 2) {
+        const x = c.x + dx, y = c.y + dy, d = dx * dx + dy * dy;
+        if (d >= bd || x < 9 || y < 9 || x >= W - 9 || y >= H - 9) continue;
+        if (openWater(x, y)) { bd = d; best = { x, y }; }
+      }
+      if (!best) continue;
+      // 해안선(부두) 찾기: 항구에서 도시 쪽으로 진행하며 첫 육지
+      let px = best.x, py = best.y, pier = null;
+      for (let k = 0; k < 200; k++) {
+        const d = Math.hypot(c.x - px, c.y - py) || 1;
+        const nx = Math.round(best.x + ((c.x - best.x) / Math.hypot(c.x - best.x, c.y - best.y)) * k), ny = Math.round(best.y + ((c.y - best.y) / Math.hypot(c.x - best.x, c.y - best.y)) * k);
+        if (tiles[ny * W + nx] !== TT.WATER && tiles[ny * W + nx] !== TT.BRIDGE) { pier = { x: nx, y: ny }; break; }
+        px = nx; py = ny; void d;
+      }
+      c.port = { x: (best.x + 0.5) * T, y: (best.y + 0.5) * T, yaw: Math.atan2(best.y - c.y, best.x - c.x) };
+      if (pier) c.pier = { x: (pier.x + 0.5) * T, y: (pier.y + 0.5) * T, wx: (px + 0.5) * T, wy: (py + 0.5) * T };
+    }
     Object.assign(World, { seed, tiles, bh, bht, el, vh, prov, cities, adj: adj.map((s) => [...s]), borders, coastal: water.map((w) => w > 3000), sea });
     World.ownerDirty = true;
   };
@@ -748,6 +783,16 @@ __defs["shared/world.js"] = function (module, exports, require) {
   World.buildingH = (x, y) => { const i = World.idx(x, y); return World.tiles[i] === TT.BUILD ? World.bht[i] + World.el[i] : -1e9; };
   World.solid = (x, y) => { const t = World.tileAt(x, y); return t === TT.BUILD || t === TT.WATER; };
   World.solidHover = (x, y) => World.tileAt(x, y) === TT.BUILD;
+  World.isWater = (x, y) => { const t = World.tileAt(x, y); return t === TT.WATER || t === TT.BRIDGE; };
+  World.randomWater = function (cx, cy, rmin, rmax) {
+    for (let k = 0; k < 40; k++) {
+      const a = Math.random() * Math.PI * 2, d = G.rand(rmin, rmax), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+      if (x < 200 || y < 200 || x > World.PW - 200 || y > World.PH - 200) continue;
+      if (World.isWater(x, y) && World.isWater(x + 60, y) && World.isWater(x - 60, y) && World.isWater(x, y + 60) && World.isWater(x, y - 60)) return { x, y };
+    }
+    return null;
+  };
+  World.nearWater = function (x, y, r) { for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.283; if (World.isWater(x + Math.cos(a) * r, y + Math.sin(a) * r)) return true; } return false; };
   World.collides = (x, y, r) => World.solid(x - r, y - r) || World.solid(x + r, y - r) || World.solid(x - r, y + r) || World.solid(x + r, y + r);
   World.slow = (t) => (t === TT.FOREST || t === TT.JUNGLE ? 0.5 : t === TT.SNOW ? 0.65 : t === TT.ROCK ? 0.6 : t === TT.DESERT || t === TT.SAND ? 0.8 : 1);
   World.blocked3 = function (x, y, z) {
@@ -1770,7 +1815,7 @@ RT.mkHuman = function (role, x, y, fac, weapon) {
 };
 RT.mkVehicle = function (vt, x, y, yaw, fac, lo, nation) {
   const d = G.VEHICLES[vt];
-  const weapons = d.kind === 'jet' ? G.loadoutFor(vt, lo || 'aa', nation) : d.weapons.slice();
+  const weapons = G.loadoutFor(vt, lo || 'aa', nation);
   const v = { id: RT.idc++, kind: 'v', vt, d, x, y, z: W().surface(x, y), yaw: yaw || 0, pitch: 0, roll: 0, spd: 0, vx: 0, vy: 0, vz: 0, hp: d.hp, maxHp: d.hp, fac: fac === undefined ? null : fac, driver: null, ai: null, turret: yaw || 0, gunPitch: 0, weapons, cd: weapons.map(() => 0), mag: weapons.map((w) => G.WEAPONS[w].mag), rl: weapons.map(() => 0), pside: false, crash: 0, stuckT: 0, revT: 0, tgtT: 0, runHit: {}, thr: 0, color: Math.floor(Math.random() * 8), in: {} };
   if (d.kind === 'jet') { v.q = new Q(); RT.setEuler(v); }
   RT.vehicles.push(v);
@@ -1812,7 +1857,13 @@ RT.hostile = function (a, b) {
   return Sim.atWar(a.fac, b.fac);
 };
 const isAir = (e) => e.kind === 'v' && e.d.kind !== 'ground' && e.z - W().surface(e.x, e.y) > 15;
-const center = (e) => (e.kind === 'h' ? { x: e.x, y: e.y, z: e.z + 0.9, r: 0.55 } : { x: e.x, y: e.y, z: e.z + (e.d.kind === 'ground' ? e.d.H / 2 : 0), r: e.d.kind === 'jet' ? e.d.L * 0.45 : e.d.kind === 'heli' ? e.d.L * 0.35 : Math.max(e.d.L, e.d.W) * 0.42 });
+// 함선은 길쭉하므로 기준점(ref)에 가장 가까운 선체 축 위의 점을 중심으로 사용
+const shipPt = (e, ref) => {
+  const d = e.d, cx = Math.cos(e.yaw), cy = Math.sin(e.yaw), half = d.L * 0.45;
+  const t = ref ? G.clamp((ref.x - e.x) * cx + (ref.y - e.y) * cy, -half, half) : 0;
+  return { x: e.x + cx * t, y: e.y + cy * t, z: e.z + d.H * 0.25, r: Math.max(2, d.W * 0.6) };
+};
+const center = (e, ref) => (e.kind === 'v' && e.d.kind === 'ship' ? shipPt(e, ref) : e.kind === 'h' ? { x: e.x, y: e.y, z: e.z + 0.9, r: 0.55 } : { x: e.x, y: e.y, z: e.z + (e.d.kind === 'ground' ? e.d.H / 2 : 0), r: e.d.kind === 'jet' ? e.d.L * 0.45 : e.d.kind === 'heli' ? e.d.L * 0.35 : Math.max(e.d.L, e.d.W) * 0.42 });
 
 // ------------------------------------------------------------ 사격
 RT.shoot = function (src, wkey, ox, oy, oz, dx, dy, dz, aimTarget) {
@@ -1824,7 +1875,7 @@ RT.shoot = function (src, wkey, ox, oy, oz, dx, dy, dz, aimTarget) {
     let ex = dx + (Math.random() - 0.5) * 2 * s, ey = dy + (Math.random() - 0.5) * 2 * s, ez = dz + (Math.random() - 0.5) * 2 * s;
     const el = Math.hypot(ex, ey, ez); ex /= el; ey /= el; ez /= el;
     const sp = kind === 'bomb' ? 0 : W0.speed;
-    const p = { kind, x: ox, y: oy, z: oz, vx: ex * sp + inherit.x, vy: ey * sp + inherit.y, vz: ez * sp + inherit.z, dmg: W0.dmg, splash: W0.splash || 0, anti: !!W0.anti, life: kind === 'bomb' ? 30 : (W0.range / Math.max(1, W0.speed)) * 1.15, owner: src, fac: src.fac, pside: src.pside, aa: !!W0.airHit, homing: W0.homing, grav: kind === 'missile' || kind === 'laser' ? 0 : kind === 'rocket' ? 0.25 : kind === 'plasma' ? 0.1 : 1, id: RT.idc++ };
+    const p = { kind, x: ox, y: oy, z: oz, vx: ex * sp + inherit.x, vy: ey * sp + inherit.y, vz: ez * sp + inherit.z, dmg: W0.dmg, splash: W0.splash || 0, anti: !!W0.anti, life: kind === 'bomb' ? 30 : (W0.range / Math.max(1, W0.speed)) * 1.15, owner: src, fac: src.fac, pside: src.pside, aa: !!W0.airHit, homing: W0.homing, grav: kind === 'missile' || kind === 'laser' || kind === 'torpedo' ? 0 : kind === 'rocket' ? 0.25 : kind === 'plasma' ? 0.1 : 1, id: RT.idc++ };
     if (W0.homing) p.target = aimTarget || RT.seek(p, W0.homing, 3000);
     RT.projs.push(p);
   }
@@ -1833,7 +1884,7 @@ RT.shoot = function (src, wkey, ox, oy, oz, dx, dy, dz, aimTarget) {
 RT.seek = function (p, mode, range) {
   let best = null, bd = range;
   const hd = Math.hypot(p.vx, p.vy, p.vz) || 1;
-  const pool = mode === 'air' ? RT.vehicles.filter((v) => !v.dead && isAir(v)) : RT.vehicles.filter((v) => !v.dead && !isAir(v) && (v.driver || v.ai)).concat(RT.humans.filter((h) => !h.dead && !h.veh));
+  const pool = mode === 'ship' ? RT.vehicles.filter((v) => !v.dead && v.d.kind === 'ship' && (v.driver || v.ai)) : mode === 'air' ? RT.vehicles.filter((v) => !v.dead && isAir(v)) : RT.vehicles.filter((v) => !v.dead && !isAir(v) && (v.driver || v.ai)).concat(RT.humans.filter((h) => !h.dead && !h.veh));
   for (const t of pool) {
     if (!RT.hostile(p.owner, t)) continue;
     if (t.d && t.d.stealth && Math.random() < 0.5) continue;
@@ -1866,7 +1917,12 @@ RT.vehFire = function (v, i, dx, dy, dz, tgt) {
   v.cd[i] = 1 / W0.rate; v.mag[i]--;
   const d = v.d;
   let ox, oy, oz;
-  if (d.kind === 'ground') { const len = d.L * 0.6; ox = v.x + Math.cos(v.turret) * len; oy = v.y + Math.sin(v.turret) * len; oz = v.z + d.H * 0.85; }
+  if (d.kind === 'ship') {
+    const W0s = G.WEAPONS[wk], fx = Math.cos(v.yaw), fy = Math.sin(v.yaw);
+    if (W0s.proj === 'torpedo') { ox = v.x + fx * d.L * 0.48; oy = v.y + fy * d.L * 0.48; oz = -2.5; dz = 0; }
+    else if (W0s.proj === 'missile') { ox = v.x - fx * d.L * 0.05; oy = v.y - fy * d.L * 0.05; oz = v.z + d.H * 0.6; dz = Math.max(dz, 0.5); }
+    else { ox = v.x + fx * d.L * 0.3 + Math.cos(v.turret) * 4; oy = v.y + fy * d.L * 0.3 + Math.sin(v.turret) * 4; oz = v.z + d.H * 0.35; }
+  } else if (d.kind === 'ground') { const len = d.L * 0.6; ox = v.x + Math.cos(v.turret) * len; oy = v.y + Math.sin(v.turret) * len; oz = v.z + d.H * 0.85; }
   else if (W0.proj === 'bomb') { ox = v.x; oy = v.y; oz = v.z - 2; }
   else { ox = v.x + dx * d.L * 0.55; oy = v.y + dy * d.L * 0.55; oz = v.z + dz * d.L * 0.55 - (d.kind === 'heli' ? 1 : 0); }
   RT.shoot(v, wk, ox, oy, oz, dx, dy, dz, tgt);
@@ -1891,11 +1947,12 @@ RT.explode = function (x, y, z, dmg, rad, att, anti) {
   RT.fxAdd({ k: 'x', x, y, z, r: rad });
   RT.noise.push({ x, y, t: RT.t });
   const hit = (e) => {
-    const c = center(e), d = Math.hypot(c.x - x, c.y - y, c.z - z);
+    const c = center(e, { x, y }), d = Math.hypot(c.x - x, c.y - y, c.z - z);
+    if (e.kind === 'v' && e.d.sub && e.z < -4 && z > -1) return;
     if (d < rad + c.r) RT.damage(e, dmg * (1 - Math.min(1, d / (rad + c.r)) * 0.7), anti, att);
   };
   for (const h of RT.humans) if (!h.dead && !h.veh && Math.abs(h.x - x) < rad + 2 && Math.abs(h.y - y) < rad + 2) hit(h);
-  for (const v of RT.vehicles) if (!v.dead && Math.abs(v.x - x) < rad + 30 && Math.abs(v.y - y) < rad + 30) hit(v);
+  for (const v of RT.vehicles) { const m = rad + 30 + (v.d.kind === 'ship' ? v.d.L / 2 : 0); if (!v.dead && Math.abs(v.x - x) < m && Math.abs(v.y - y) < m) hit(v); }
 };
 RT.onPlayerHit = function (p, t) {
   let f = t.fac;
@@ -2016,11 +2073,18 @@ RT.enterVehicle = function (h, v) {
   } else if (v.ai) return;
   if (v.d.units && v.fac !== null && v.fac !== p.nation && !RT.playerHostile(p, v.fac) && v.fac >= 0) { p.wanted[v.fac] = (p.wanted[v.fac] || 0) + 20; G.Net.notify(p.id, '군용 장비 탈취! 수배도 상승', 'bad'); }
   v.driver = h; h.veh = v; v.pside = true; v.fac = p.nation; v.ai = null; v.thr = v.d.kind === 'jet' ? Math.max(v.thr, v.spd / v.d.speed) : 0;
-  G.Net.notify(p.id, v.d.name + ' 탑승 — ' + (v.d.kind === 'jet' ? 'Shift/Ctrl 추력 · W/S 피치 · A/D 롤 · Q/E 요 · 좌클릭 기관포 · 우클릭/스페이스 무장' : v.d.kind === 'heli' ? 'WASD 이동 · Space/Ctrl 상승/하강 · 마우스 방향 · 좌/우클릭 무장' : 'W/S 가속 · A/D 조향 · 마우스 포탑 · 좌/우클릭 사격'), 'info');
+  G.Net.notify(p.id, v.d.name + ' 탑승 — ' + (v.d.kind === 'jet' ? 'Shift/Ctrl 추력 · W/S 피치 · A/D 롤 · Q/E 요 · 좌클릭 기관포 · 우클릭/스페이스 무장' : v.d.kind === 'heli' ? 'WASD 이동 · Space/Ctrl 상승/하강 · 마우스 방향 · 좌/우클릭 무장' : v.d.kind === 'ship' ? 'W/S 기관 · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장' + (v.d.sub ? ' · Z 잠항 / Space 부상' : '') : 'W/S 가속 · A/D 조향 · 마우스 포탑 · 좌/우클릭 사격'), 'info');
 };
 RT.exitVehicle = function (v, forced) {
   const h = v.driver;
   if (!h) return;
+  if (v.d.kind === 'ship') {
+    const pos = W().randomWalkable(v.x, v.y, v.d.W / 2 + 2, Math.max(90, v.d.L * 0.75)) || (forced ? W().randomWalkable(v.x, v.y, 50, 900) : null);
+    if (!pos) { if (!forced) G.Net.notify(h.pid, '바다 한가운데서는 하선할 수 없습니다. 해안에 붙이세요.', 'bad'); else { v.driver = null; h.veh = null; RT.damage(h, 999, true, v.lastAtt); } return; }
+    v.driver = null; h.veh = null; v.pside = false; v.in = {};
+    h.x = pos.x; h.y = pos.y; h.z = W().ground(pos.x, pos.y);
+    return;
+  }
   const air = v.z - W().surface(v.x, v.y) > 4;
   if (!forced && v.d.kind === 'jet' && (v.spd > v.d.stall * 0.6 || air)) { v.crash = 6; G.Net.notify(h.pid, '비상 탈출! 낙하산 강하', 'bad'); }
   if (!forced && v.d.kind === 'heli' && air) { v.crash = 5; }
@@ -2137,6 +2201,29 @@ RT.drivePlayer = function (p, v, inp, dt) {
     v.gunPitch = G.clamp(Math.atan2(aim[2] - (v.z + d.H * 0.85), hd), -0.15, d.tank ? 0.35 : 0.9);
     const dir = { x: Math.cos(v.turret) * Math.cos(v.gunPitch), y: Math.sin(v.turret) * Math.cos(v.gunPitch), z: Math.sin(v.gunPitch) };
     [inp.f1, inp.f2, inp.f3].forEach((on, i) => { if (on && v.weapons[i]) RT.vehFire(v, i, dir.x, dir.y, dir.z); });
+  } else if (d.kind === 'ship') {
+    v.in = { thr: (k.w ? 1 : 0) - (k.s ? 1 : 0), st: (k.d ? 1 : 0) - (k.a ? 1 : 0), up: (k.space ? 1 : 0) - (k.z ? 1 : 0) };
+    const gx = v.x + Math.cos(v.yaw) * d.L * 0.3, gy = v.y + Math.sin(v.yaw) * d.L * 0.3;
+    v.turret = turnTo(v.turret, Math.atan2(aim[1] - gy, aim[0] - gx), 0.8, dt);
+    const hd = Math.hypot(aim[0] - gx, aim[1] - gy);
+    v.gunPitch = G.clamp(Math.atan2(aim[2] - (v.z + d.H * 0.35), hd), -0.1, 0.8);
+    [inp.f1, inp.f2, inp.f3, inp.f4].forEach((on, i) => {
+      const wk = v.weapons[i];
+      if (!on || !wk) return;
+      const W0 = G.WEAPONS[wk];
+      if (W0.homing) {
+        if (v['_f' + i] && !W0.auto) return;
+        v['_f' + i] = true;
+        const tgt = RT.nearestHostile(v, aim[0], aim[1], aim[2], W0.homing, W0.homing === 'air' ? 1500 : 800);
+        if (!tgt && W0.homing === 'air') return G.Net.notify(p.id, '조준점 근처에 적 항공기가 없습니다', 'bad');
+        const tx = (tgt || { x: aim[0] }).x - v.x, ty = (tgt || { y: aim[1] }).y - v.y, l = Math.hypot(tx, ty) || 1;
+        RT.vehFire(v, i, tx / l, ty / l, 0.3, tgt);
+      } else {
+        const dir = { x: Math.cos(v.turret) * Math.cos(v.gunPitch), y: Math.sin(v.turret) * Math.cos(v.gunPitch), z: Math.sin(v.gunPitch) };
+        RT.vehFire(v, i, dir.x, dir.y, dir.z);
+      }
+    });
+    [inp.f1, inp.f2, inp.f3, inp.f4].forEach((on, i) => { if (!on) v['_f' + i] = false; });
   } else if (d.kind === 'heli') {
     v.in = { mf: (k.w ? 1 : 0) - (k.s ? 1 : 0), ms: (k.d ? 1 : 0) - (k.a ? 1 : 0), up: (k.space ? 1 : 0) - (k.ctrl ? 1 : 0) };
     v.yaw = turnTo(v.yaw, inp.cy || 0, 1.6, dt);
@@ -2168,6 +2255,7 @@ RT.updVehicle = function (v, dt) {
   if (v.hitT > 0) v.hitT -= dt;
   if (v.ai === 'traffic') return RT.aiTraffic(v, dt);
   if (v.ai === 'mil') RT.aiVehicle(v, dt);
+  if (v.ai === 'boat') { if (!v.goal || Math.hypot(v.goal.x - v.x, v.goal.y - v.y) < 60) v.goal = W().randomWater(v.x, v.y, 300, 1500) || { x: v.x + 100, y: v.y }; const a = Math.atan2(v.goal.y - v.y, v.goal.x - v.x); v.in = { thr: 0.6, st: G.clamp(G.angNorm(a - v.yaw) * 2, -1, 1) }; }
   if (v.ai === 'flight' && G.Cmd) G.Cmd.aiMember(v, dt);
   if (v.crash > 0) {
     v.crash -= dt;
@@ -2181,6 +2269,7 @@ RT.updVehicle = function (v, dt) {
   }
   const inp = v.driver || v.ai ? v.in || {} : {};
   if (d.kind === 'ground') RT.physGround(v, inp, dt);
+  else if (d.kind === 'ship') RT.physShip(v, inp, dt);
   else if (d.kind === 'heli') RT.physHeli(v, inp, dt);
   else if (v.ai === 'flight' || v.ai === 'mil') RT.physJetAI(v, dt);
   else RT.physJet(v, inp, dt);
@@ -2237,6 +2326,35 @@ RT.physGround = function (v, inp, dt) {
   }
 };
 
+RT.nearestHostile = function (src, x, y, z, mode, r) {
+  let best = null, bd = r;
+  for (const t of RT.vehicles) {
+    if (t.dead || !(t.driver || t.ai) || t === src) continue;
+    if (mode === 'air' ? !isAir(t) : isAir(t)) continue;
+    if (mode === 'ship' && t.d.kind !== 'ship') continue;
+    if (!RT.hostile(src, t)) continue;
+    const c = center(t, { x, y }), d = Math.hypot(c.x - x, c.y - y, mode === 'air' ? c.z - z : 0);
+    if (d < bd) { bd = d; best = t; }
+  }
+  return best;
+};
+// 함선: 수면 위 이동, 관성, 속도 비례 타효, 좌초
+RT.physShip = function (v, inp, dt) {
+  const d = v.d, thr = inp.thr || 0;
+  if (thr) v.spd += thr * d.accel * dt * (thr * v.spd < 0 ? 1.5 : 1);
+  else v.spd *= 1 - dt * 0.08;
+  v.spd = G.clamp(v.spd, -d.speed * 0.3, d.speed * (d.sub && v.z < -4 ? 0.8 : 1));
+  const rud = G.clamp(Math.abs(v.spd) / (d.speed * 0.25), 0.15, 1) * Math.sign(v.spd || 1);
+  v.yaw += (inp.st || 0) * d.turn * dt * rud;
+  v.roll = G.lerp(v.roll, -(inp.st || 0) * 0.06 * Math.min(1, Math.abs(v.spd) / d.speed), dt);
+  const fx = Math.cos(v.yaw), fy = Math.sin(v.yaw), nx = v.x + fx * v.spd * dt, ny = v.y + fy * v.spd * dt;
+  const bow = Math.sign(v.spd || 1) * d.L * 0.48;
+  if (W().isWater(nx + fx * bow, ny + fy * bow) && W().isWater(nx, ny)) { v.x = nx; v.y = ny; }
+  else { if (Math.abs(v.spd) > 5 && !(v.groundT > RT.t)) { v.groundT = RT.t + 1.5; RT.damage(v, Math.abs(v.spd) * 25, true, null); if (v.driver) G.Net.notify(v.driver.pid, '⚠ 좌초! 후진(S)으로 빠져나오세요', 'bad'); } v.spd *= -0.2; }
+  if (d.sub) { v.depth = G.clamp((v.depth || 0) + (inp.up || 0) * 3 * dt, -30, 0); v.z = v.depth; }
+  else v.z = Math.sin(RT.t * 0.7 + v.id) * 0.3;
+  v.vel = { x: fx * v.spd, y: fy * v.spd, z: 0 };
+};
 RT.physHeli = function (v, inp, dt) {
   const d = v.d, g = W().surface(v.x, v.y);
   const piloted = !!(v.driver || v.ai);
@@ -2375,6 +2493,7 @@ RT.findTarget = function (e, range, canAir) {
     if (Math.abs(v.x - e.x) > bd + 500 || Math.abs(v.y - e.y) > bd + 500) continue;
     const air = isAir(v);
     if (air && !canAir) continue;
+    if (v.d.sub && v.z < -4 && !(e.kind === 'v' && e.weapons && e.weapons.includes('v_torp') && Math.hypot(v.x - e.x, v.y - e.y) < 1500)) continue;
     if (v.d.stealth && Math.random() < 0.6) continue;
     const dd = Math.hypot(v.x - e.x, v.y - e.y, air ? (v.z - e.z) * 0.5 : 0);
     if (dd < bd && RT.hostile(e, v)) { bd = dd; best = v; }
@@ -2441,8 +2560,52 @@ RT.aiHuman = function (h, dt) {
   h.pitch = 0;
 };
 
+RT.aiShip = function (v, dt) {
+  const d = v.d;
+  v.tgtT -= dt;
+  if (v.tgtT <= 0) {
+    v.tgtT = 0.8;
+    v.tgt = RT.findTarget(v, 7000, true);
+    v.los = v.tgt ? W().los3(v.x, v.y, v.z + d.H * 0.6, v.tgt.x, v.tgt.y, center(v.tgt, v).z) : false;
+  }
+  let t = v.tgt;
+  if (t && (t.dead || (t.kind === 'h' && t.veh))) t = v.tgt = null;
+  const goal = t ? center(t, v) : v.objective || v.goal;
+  v.in = {};
+  if (goal) {
+    const dist = Math.hypot(goal.x - v.x, goal.y - v.y);
+    let a = Math.atan2(goal.y - v.y, goal.x - v.x);
+    if (t && dist < 2500) a += Math.PI / 2 * (v.side || 1); // 측면 기동 (함포 사격)
+    const look = Math.max(200, d.L * 2);
+    let pick = null;
+    for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2]) { const b = a + off; if (W().isWater(v.x + Math.cos(b) * look, v.y + Math.sin(b) * look) && W().isWater(v.x + Math.cos(b) * look * 0.5, v.y + Math.sin(b) * look * 0.5)) { pick = b; break; } }
+    if (pick === null) { v.in.thr = -0.5; v.in.st = 1; }
+    else { v.in.st = G.clamp(G.angNorm(pick - v.yaw) * 2, -1, 1); v.in.thr = t || dist > 300 ? 1 : 0; }
+    if (d.sub) v.in.up = t ? -1 : 1;
+  }
+  if (!t) return;
+  const c = center(t, v), dist = Math.hypot(c.x - v.x, c.y - v.y), air = isAir(t);
+  // 함포
+  const gx = v.x + Math.cos(v.yaw) * d.L * 0.3, gy = v.y + Math.sin(v.yaw) * d.L * 0.3, ta = Math.atan2(c.y - gy, c.x - gx);
+  v.turret = turnTo(v.turret, ta, 0.8, dt);
+  v.weapons.forEach((wk, i) => {
+    const W0 = G.WEAPONS[wk];
+    if (v.mag[i] <= 0 || dist > W0.range) return;
+    if (W0.homing === 'air' && !air) return;
+    if (W0.homing && W0.homing !== 'air' && air) return;
+    if (W0.homing === 'ship' && t.d && t.d.kind !== 'ship') return;
+    if (wk === 'v_ciws' && (!air || dist > 1800)) return;
+    if (W0.homing) { if ((v['_m' + i] || 0) > RT.t) return; v['_m' + i] = RT.t + (W0.homing === 'air' ? 3 : 8); const l = Math.hypot(c.x - v.x, c.y - v.y) || 1; RT.vehFire(v, i, (c.x - v.x) / l, (c.y - v.y) / l, 0.4, t); return; }
+    if (Math.abs(G.angNorm(v.turret - ta)) > 0.05 || !v.los) return;
+    const tt = dist / W0.speed;
+    v.gunPitch = G.clamp(Math.atan2(c.z - v.z - d.H * 0.35 + 0.5 * GRAV * tt * tt, dist), -0.1, 0.8);
+    const err = air ? 0.01 : 0.004;
+    RT.vehFire(v, i, Math.cos(v.turret + G.rand(-err, err)) * Math.cos(v.gunPitch), Math.sin(v.turret + G.rand(-err, err)) * Math.cos(v.gunPitch), Math.sin(v.gunPitch));
+  });
+};
 RT.aiVehicle = function (v, dt) {
   const d = v.d;
+  if (d.kind === 'ship') return RT.aiShip(v, dt);
   v.tgtT -= dt;
   if (v.tgtT <= 0) {
     v.tgtT = 0.5;
@@ -2510,16 +2673,33 @@ RT.updProjs = function (dt) {
     }
     if (p.kind === 'missile') { const s = Math.hypot(p.vx, p.vy, p.vz); if (s < 900) { const k = 1 + dt * 0.6; p.vx *= k; p.vy *= k; p.vz *= k; } }
     p.vz -= GRAV * p.grav * dt;
+    if (p.kind === 'torpedo') { p.vz = 0; p.z = -2.5; }
+    // 함정 CIWS / 함대공 요격
+    if (p.kind === 'missile' && p.t0 === undefined) p.t0 = RT.t;
+    if (p.kind === 'missile' && RT.t - p.t0 > 0.8) {
+      let shot = false;
+      for (const v of RT.vehicles) {
+        if (v.dead || v.d.kind !== 'ship' || !(v.driver || v.ai) || v === p.owner || Math.abs(v.x - p.x) > 2500 || Math.abs(v.y - p.y) > 2500) continue;
+        if (!RT.hostile(v, p.owner)) continue;
+        const dd = Math.hypot(v.x - p.x, v.y - p.y), ci = v.weapons.indexOf('v_ciws'), sa = v.weapons.indexOf('v_sam');
+        let ch = 0;
+        if (ci >= 0 && v.mag[ci] > 0 && dd < 1500) { ch += 0.8 * dt; v.mag[ci] = Math.max(0, v.mag[ci] - 1); }
+        if (sa >= 0 && v.mag[sa] > 0 && dd < 2500 && dd > 600) ch += 0.5 * dt;
+        if (Math.random() < ch * (v.vt === 'aegis' ? 1.6 : 1)) { shot = true; RT.fxAdd({ k: 'x', x: p.x, y: p.y, z: p.z, r: 5 }); break; }
+      }
+      if (shot) { p.dead = true; continue; }
+    }
     const x0 = p.x, y0 = p.y, z0 = p.z, x1 = p.x + p.vx * dt, y1 = p.y + p.vy * dt, z1 = p.z + p.vz * dt;
     // 지형/건물
     const seg = Math.hypot(x1 - x0, y1 - y0, z1 - z0), n = Math.max(1, Math.ceil(seg / 4));
     let wallT = 2;
-    for (let i = 1; i <= n; i++) { const k = i / n; if (W().blocked3(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k) || z0 + (z1 - z0) * k < 0) { wallT = k; break; } }
+    if (p.kind === 'torpedo') { for (let i = 1; i <= n; i++) { const k = i / n; if (!W().isWater(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k)) { wallT = k; break; } } }
+    else for (let i = 1; i <= n; i++) { const k = i / n; if (W().blocked3(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k) || z0 + (z1 - z0) * k < (p.underwater ? -40 : 0)) { wallT = k; break; } }
     // 엔티티
     let hit = null, hitT = wallT;
     const own = p.owner, ownDriver = own && own.driver;
     const test = (e) => {
-      const c = center(e);
+      const c = center(e, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
       const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, fx = x0 - c.x, fy = y0 - c.y, fz = z0 - c.z;
       const aa = dx * dx + dy * dy + dz * dz, bb = 2 * (fx * dx + fy * dy + fz * dz), cc = fx * fx + fy * fy + fz * fz - c.r * c.r;
       if (cc < 0) return 0;
@@ -2530,7 +2710,7 @@ RT.updProjs = function (dt) {
     };
     const minx = Math.min(x0, x1) - 30, maxx = Math.max(x0, x1) + 30, miny = Math.min(y0, y1) - 30, maxy = Math.max(y0, y1) + 30;
     const byPlayer = own && (own.pid || (ownDriver && ownDriver.pid));
-    for (const h of RT.humans) {
+    if (p.kind !== 'torpedo') for (const h of RT.humans) {
       if (h.dead || h.veh || h === own || h === ownDriver || h.x < minx || h.x > maxx || h.y < miny || h.y > maxy) continue;
       if (!p.pside && h.fac === p.fac && h.role !== 'civ' && !h.pid) continue;
       if (p.pside && h.pside && !byPlayer) continue;
@@ -2539,7 +2719,10 @@ RT.updProjs = function (dt) {
       if (t !== null && t < hitT) { hitT = t; hit = h; }
     }
     for (const v of RT.vehicles) {
-      if (v.dead || v === own || v.x < minx || v.x > maxx || v.y < miny || v.y > maxy) continue;
+      const sm = v.d.kind === 'ship' ? v.d.L / 2 : 0;
+      if (v.dead || v === own || v.x < minx - sm || v.x > maxx + sm || v.y < miny - sm || v.y > maxy + sm) continue;
+      if ((p.kind === 'torpedo') !== (v.d.kind === 'ship') && p.kind === 'torpedo') continue;
+      if (v.d.sub && v.z < -4 && p.kind !== 'torpedo') continue;
       if (isAir(v) && p.kind === 'shell') continue;
       if (v.d.kind === 'jet' && isAir(v) && !p.aa && p.kind !== 'rocket') continue;
       if (!p.pside && v.fac === p.fac && (v.driver || v.ai)) continue;
@@ -2584,6 +2767,10 @@ RT.spawnSoldier = function (n, x, y, o) {
   h.maxHp = h.hp = 100 * (1 + Sim.eff(n).hp);
   Object.assign(h, o || {});
   return h;
+};
+RT.pickShip = function (n) {
+  const c = ['patrol', 'destroyer', 'aegis', 'sub', 'carrier'].filter((k) => G.VEHICLES[k].units.some((u) => (n.stock[u] || 0) >= 1) && (k !== 'carrier' || Math.random() < 0.2));
+  return c.length ? G.pick(c) : null;
 };
 RT.pickMilVehicle = function (n, air) {
   const c = G.MIL_VEHICLES.filter((k) => { const d = G.VEHICLES[k]; return (air ? d.kind === 'heli' : d.kind === 'ground') && d.units.some((u) => (n.stock[u] || 0) >= 1); });
@@ -2656,6 +2843,22 @@ RT.spawnFor = function (p) {
       }
     }
   }
+  // 해군: 바다 근처 또는 함선 탑승 중
+  const atSea = (pe.veh && pe.veh.d.kind === 'ship') || W().nearWater(px, py, 400);
+  if (atSea) {
+    const pn = P.nation(p);
+    const foes = new Set();
+    if (pn) Sim.warsOf(pn.id).forEach((w) => foes.add(Sim.enemyOf(w, pn.id)));
+    if (owner >= 0) Sim.warsOf(owner).forEach((w) => foes.add(Sim.enemyOf(w, owner)));
+    for (const f of foes) {
+      const N = S.nations[f];
+      if (!N || N.dead || cnt(RT.vehicles, (v) => v.fac === f && v.d.kind === 'ship' && v.ai === 'mil', 6000) >= 2 || Math.random() > 0.08) continue;
+      const vt = RT.pickShip(N), pos = W().randomWater(px, py, 2500, 4500);
+      if (vt && pos) { const v = RT.spawnMilVehicle(N, vt, pos.x, pos.y, { objective: { x: px, y: py } }); v.side = Math.random() < 0.5 ? 1 : -1; v.depth = 0; }
+    }
+    RT.vehicles.forEach((v) => { if (v.ai === 'mil' && v.d.kind === 'ship' && RT.hostile(v, pe)) v.objective = { x: px, y: py }; });
+    if (cnt(RT.vehicles, (v) => v.ai === 'boat', 3000) < 3 && Math.random() < 0.2) { const pos = W().randomWater(px, py, 600, 2500); if (pos) { const b = RT.mkVehicle('boat', pos.x, pos.y, Math.random() * 6.28, null); b.ai = 'boat'; } }
+  }
   // 분대원
   const n = P.nation(p);
   const squadMax = n ? (n.leaderPid === p.id ? 6 : G.RANKS[p.rank].squad) : 0;
@@ -2678,7 +2881,7 @@ RT.spawner = function () {
   const online = Object.values(G.S.players).filter((p) => p.online && p._e);
   const near = (e, r) => online.some((p) => Math.abs(e.x - p._e.x) < r && Math.abs(e.y - p._e.y) < r);
   RT.humans = RT.humans.filter((h) => h.pid || (h.role === 'squad' && h.leader && !h.leader.dead && h.leader.pid && G.S.players[h.leader.pid]._e === h.leader) || near(h, 700));
-  RT.vehicles = RT.vehicles.filter((v) => v.driver || v.flight || (v.keep && near(v, 3000)) || near(v, v.ai === 'mil' && v.d.kind !== 'ground' ? 2500 : 900));
+  RT.vehicles = RT.vehicles.filter((v) => v.driver || v.flight || (v.keep && near(v, 3000)) || near(v, v.d.kind === 'ship' ? 7000 : v.ai === 'mil' && v.d.kind !== 'ground' ? 2500 : 900));
   for (const p of online) RT.spawnFor(p);
   if (RT.humans.length > 140 * Math.max(1, online.length)) RT.humans = RT.humans.filter((h) => h.pid || h.role === 'squad' || near(h, 350));
 };
@@ -3124,8 +3327,8 @@ function snapFor(p, lastTm) {
     e.push(['h', h.id, r1(h.x), r1(h.y), r1(h.z), r2(h.yaw), r2(h.pitch), r2(h.hp / h.maxHp), h.fac === null ? -1 : h.fac, role, G.PERSONAL_WEAPONS.indexOf(h.weapon), (h.moving ? 1 : 0) | (h.chute ? 2 : 0) | (h.dead ? 4 : 0) | (h.hitT > 0 ? 8 : 0), h.name || (h.color !== undefined ? h.color : 0)]);
   }
   for (const v of RT.vehicles) {
-    const air = v.d.kind !== 'ground';
-    const R = air ? 7000 : 1300;
+    const air = v.d.kind !== 'ground' && v.d.kind !== 'ship';
+    const R = air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
     if (Math.abs(v.x - cx) > R || Math.abs(v.y - cy) > R) continue;
     const q = v.q ? [r2(v.q.x * 100) / 100, r2(v.q.y * 100) / 100, r2(v.q.z * 100) / 100, r2(v.q.w * 100) / 100] : null;
     e.push(['v', v.id, v.vt, r1(v.x), r1(v.y), r1(v.z), r2(v.yaw), r2(v.pitch), r2(v.roll), r2(v.turret), r2(v.gunPitch), r2(v.hp / v.maxHp), v.fac === null ? -1 : v.fac, (v.driver ? 1 : 0) | (v.ai ? 2 : 0) | (v.flight ? 4 : 0) | (v.hitT > 0 ? 8 : 0), r1(v.spd), v.color, q, v.driver && v.driver.name ? v.driver.name : v.flight ? '#' + v.flight + '-' + v.slot : '']);
@@ -3133,7 +3336,7 @@ function snapFor(p, lastTm) {
   const pr = [];
   for (const q of RT.projs) {
     if (Math.abs(q.x - cx) > 1600 || Math.abs(q.y - cy) > 1600) continue;
-    pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz)]);
+    pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz)]);
   }
   const fx = RT.fx.filter((f) => f.tm > lastTm && Math.abs(f.x - cx) < 3000 && Math.abs(f.y - cy) < 3000).map((f) => [f.k, r1(f.x), r1(f.y), r1(f.z), f.r || f.vt || 0, f.yaw || f.id || 0]);
   const pk = RT.pickups.filter((k) => Math.abs(k.x - cx) < 300 && Math.abs(k.y - cy) < 300).map((k) => [k.id, r1(k.x), r1(k.y), r1(k.z)]);
@@ -3205,7 +3408,11 @@ const ACTS = {
     if (n.leaderPid !== p.id && p.rank < d.rank) return G.RANKS[d.rank].name + ' 이상만 사용할 수 있습니다.';
     n.stock[u] -= 1;
     let v;
-    if (d.kind === 'jet') {
+    if (d.kind === 'ship') {
+      if (!c.port) { n.stock[u] += 1; return '이 도시에는 항구가 없습니다.'; }
+      v = RT.mkVehicle(a.v, c.port.x, c.port.y, c.port.yaw, p.nation, a.lo, n);
+      v.depth = 0;
+    } else if (d.kind === 'jet') {
       const rw = c.runway;
       v = RT.mkVehicle(a.v, rw.x, rw.y, rw.dir > 0 ? 0 : Math.PI, p.nation, a.lo, n);
       v.z = G.World.surface(rw.x, rw.y) + 1.6; RT.setEuler(v);
@@ -3225,6 +3432,16 @@ const ACTS = {
     const pr = Math.round(W0.price * 1.5);
     if (p.money < pr) return '자금 부족';
     p.money -= pr; p.weapons.push(a.v); p.cur = p.weapons.length - 1;
+  },
+  buyBoat(p) {
+    const c = nearCity(p, 'shop', 40);
+    if (!c) return '암시장 근처가 아닙니다.';
+    if (!c.port) return '이 도시에는 항구가 없습니다.';
+    if (p.money < 1500) return '자금 부족';
+    p.money -= 1500;
+    const v = RT.mkVehicle('boat', c.port.x, c.port.y, c.port.yaw, null);
+    v.keep = true;
+    const h = p._e; h.x = v.x; h.y = v.y; RT.enterVehicle(h, v);
   },
   buyHeal(p) { if (!nearCity(p, 'shop', 40)) return '암시장 근처가 아닙니다.'; if (p.money < 200) return '자금 부족'; p.money -= 200; p._e.hp = p._e.maxHp; },
   buyCar(p) {
@@ -3276,12 +3493,14 @@ ACTS.dbg = function (p, a) {
   if (!host.debug) return '디버그 비활성';
   const h = p._e;
   if (a.x !== undefined && h) { if (h.veh) RT.exitVehicle(h.veh, true); h.x = +a.x; h.y = +a.y; h.z = G.World.ground(h.x, h.y); }
+  if (a.setNation !== undefined) { p.nation = +a.setNation; }
   if (a.rank !== undefined) { p.rank = +a.rank; p.merit = G.RANKS[p.rank].merit; }
   if (a.money) p.money += +a.money;
   const n = P.nation(p);
   if (n && a.stock) { for (const k in a.stock) n.stock[k] = (n.stock[k] || 0) + +a.stock[k]; }
   if (n && a.techs) { a.techs.forEach((t) => (n.techs[t] = true)); n._eff = null; }
   if (a.war !== undefined && n) Sim.declareWar(n, G.S.nations[+a.war], 'debug');
+  if (a.estock) { const t = G.S.nations[+a.estock.n]; for (const k in a.estock.s) t.stock[k] = (t.stock[k] || 0) + a.estock.s[k]; for (const k of a.estock.techs || []) t.techs[k] = true; t._eff = null; }
   if (a.leader && n) P.becomeLeader(n, p.id, 'debug');
 };
 

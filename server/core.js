@@ -107,8 +107,8 @@ function snapFor(p, lastTm) {
     e.push(['h', h.id, r1(h.x), r1(h.y), r1(h.z), r2(h.yaw), r2(h.pitch), r2(h.hp / h.maxHp), h.fac === null ? -1 : h.fac, role, G.PERSONAL_WEAPONS.indexOf(h.weapon), (h.moving ? 1 : 0) | (h.chute ? 2 : 0) | (h.dead ? 4 : 0) | (h.hitT > 0 ? 8 : 0), h.name || (h.color !== undefined ? h.color : 0)]);
   }
   for (const v of RT.vehicles) {
-    const air = v.d.kind !== 'ground';
-    const R = air ? 7000 : 1300;
+    const air = v.d.kind !== 'ground' && v.d.kind !== 'ship';
+    const R = air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
     if (Math.abs(v.x - cx) > R || Math.abs(v.y - cy) > R) continue;
     const q = v.q ? [r2(v.q.x * 100) / 100, r2(v.q.y * 100) / 100, r2(v.q.z * 100) / 100, r2(v.q.w * 100) / 100] : null;
     e.push(['v', v.id, v.vt, r1(v.x), r1(v.y), r1(v.z), r2(v.yaw), r2(v.pitch), r2(v.roll), r2(v.turret), r2(v.gunPitch), r2(v.hp / v.maxHp), v.fac === null ? -1 : v.fac, (v.driver ? 1 : 0) | (v.ai ? 2 : 0) | (v.flight ? 4 : 0) | (v.hitT > 0 ? 8 : 0), r1(v.spd), v.color, q, v.driver && v.driver.name ? v.driver.name : v.flight ? '#' + v.flight + '-' + v.slot : '']);
@@ -116,7 +116,7 @@ function snapFor(p, lastTm) {
   const pr = [];
   for (const q of RT.projs) {
     if (Math.abs(q.x - cx) > 1600 || Math.abs(q.y - cy) > 1600) continue;
-    pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz)]);
+    pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz)]);
   }
   const fx = RT.fx.filter((f) => f.tm > lastTm && Math.abs(f.x - cx) < 3000 && Math.abs(f.y - cy) < 3000).map((f) => [f.k, r1(f.x), r1(f.y), r1(f.z), f.r || f.vt || 0, f.yaw || f.id || 0]);
   const pk = RT.pickups.filter((k) => Math.abs(k.x - cx) < 300 && Math.abs(k.y - cy) < 300).map((k) => [k.id, r1(k.x), r1(k.y), r1(k.z)]);
@@ -188,7 +188,11 @@ const ACTS = {
     if (n.leaderPid !== p.id && p.rank < d.rank) return G.RANKS[d.rank].name + ' 이상만 사용할 수 있습니다.';
     n.stock[u] -= 1;
     let v;
-    if (d.kind === 'jet') {
+    if (d.kind === 'ship') {
+      if (!c.port) { n.stock[u] += 1; return '이 도시에는 항구가 없습니다.'; }
+      v = RT.mkVehicle(a.v, c.port.x, c.port.y, c.port.yaw, p.nation, a.lo, n);
+      v.depth = 0;
+    } else if (d.kind === 'jet') {
       const rw = c.runway;
       v = RT.mkVehicle(a.v, rw.x, rw.y, rw.dir > 0 ? 0 : Math.PI, p.nation, a.lo, n);
       v.z = G.World.surface(rw.x, rw.y) + 1.6; RT.setEuler(v);
@@ -208,6 +212,16 @@ const ACTS = {
     const pr = Math.round(W0.price * 1.5);
     if (p.money < pr) return '자금 부족';
     p.money -= pr; p.weapons.push(a.v); p.cur = p.weapons.length - 1;
+  },
+  buyBoat(p) {
+    const c = nearCity(p, 'shop', 40);
+    if (!c) return '암시장 근처가 아닙니다.';
+    if (!c.port) return '이 도시에는 항구가 없습니다.';
+    if (p.money < 1500) return '자금 부족';
+    p.money -= 1500;
+    const v = RT.mkVehicle('boat', c.port.x, c.port.y, c.port.yaw, null);
+    v.keep = true;
+    const h = p._e; h.x = v.x; h.y = v.y; RT.enterVehicle(h, v);
   },
   buyHeal(p) { if (!nearCity(p, 'shop', 40)) return '암시장 근처가 아닙니다.'; if (p.money < 200) return '자금 부족'; p.money -= 200; p._e.hp = p._e.maxHp; },
   buyCar(p) {
@@ -259,12 +273,14 @@ ACTS.dbg = function (p, a) {
   if (!host.debug) return '디버그 비활성';
   const h = p._e;
   if (a.x !== undefined && h) { if (h.veh) RT.exitVehicle(h.veh, true); h.x = +a.x; h.y = +a.y; h.z = G.World.ground(h.x, h.y); }
+  if (a.setNation !== undefined) { p.nation = +a.setNation; }
   if (a.rank !== undefined) { p.rank = +a.rank; p.merit = G.RANKS[p.rank].merit; }
   if (a.money) p.money += +a.money;
   const n = P.nation(p);
   if (n && a.stock) { for (const k in a.stock) n.stock[k] = (n.stock[k] || 0) + +a.stock[k]; }
   if (n && a.techs) { a.techs.forEach((t) => (n.techs[t] = true)); n._eff = null; }
   if (a.war !== undefined && n) Sim.declareWar(n, G.S.nations[+a.war], 'debug');
+  if (a.estock) { const t = G.S.nations[+a.estock.n]; for (const k in a.estock.s) t.stock[k] = (t.stock[k] || 0) + a.estock.s[k]; for (const k of a.estock.techs || []) t.techs[k] = true; t._eff = null; }
   if (a.leader && n) P.becomeLeader(n, p.id, 'debug');
 };
 
