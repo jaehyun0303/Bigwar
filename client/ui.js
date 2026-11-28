@@ -50,6 +50,7 @@
     $('hud-rank').innerHTML = (n ? '<span style="color:' + n.color + '">■</span> ' + e(n.name) + ' · ' : '') + '<b>' + e(p.rankName) + '</b>' + (n && n.leaderPid !== p.id && p.rank < G.RANKS.length - 1 ? ' <small>공훈 ' + Math.floor(p.merit) + '/' + G.RANKS[p.rank + 1].merit + '</small>' : '');
     const wl = Object.keys(m.wanted || {}).filter((k) => m.wanted[k] >= 1).map((k) => '<span class="' + (m.wanted[k] >= 10 ? 'warn' : '') + '">' + e(S().nations[k].name) + ' ' + '★'.repeat(Math.min(5, Math.ceil(m.wanted[k] / 20))) + '</span>');
     $('hud-wanted').innerHTML = wl.length ? '수배: ' + wl.join(' ') : '';
+    if (m.prot) $('hud-wanted').innerHTML = '<span style="color:#7fe3ff">🛡 부활 보호 ' + m.prot + '초</span> ' + $('hud-wanted').innerHTML;
     if (m.v) {
       const d = G.VEHICLES[m.vt];
       $('hud-weapon').innerHTML = '<b>' + e(d.name) + '</b> ' + Math.round(m.vhp) + '/' + m.vmax + ' · ' + Math.round(m.spd * 3.6) + 'km/h' + (d.kind === 'ship' ? (d.sub ? ' · 심도 ' + Math.round(-Math.min(0, m.agl)) + 'm' : '') : d.kind !== 'ground' ? ' · 고도 ' + Math.round(m.agl) + 'm' : '') + '<br><small>' + m.ws.map((w, i) => ['좌클릭', '우클릭', d.kind === 'jet' ? 'Space' : 'X', 'R'][i] + ' ' + G.WEAPONS[w].name + ' ' + (m.vrl[i] ? '재장전' : m.vmag[i])).join(' | ') + (m.fl ? ' · 편대 #' + m.fl : '') + '</small>';

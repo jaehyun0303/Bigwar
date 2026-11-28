@@ -107,6 +107,7 @@ RT.humanFire = function (h, tx, ty, tz) {
   if (h.rl > 0 || h.cd > 0) return false;
   if (h.mag <= 0) { h.rl = W0.reload; return false; }
   h.cd = 1 / W0.rate; h.mag--;
+  h.protect = 0;
   const m = RT.muzzle(h);
   RT.shoot(h, h.weapon, m.x, m.y, m.z, tx - m.x, ty - m.y, tz - m.z);
   if (h.mag <= 0) h.rl = W0.reload;
@@ -140,6 +141,7 @@ RT.damage = function (t, dmg, anti, att) {
   if (t.dead) return;
   if (t.kind === 'v' && !anti) dmg *= 1 - t.d.armor;
   if (t.kind === 'h' && t.veh) return;
+  if (t.protect > RT.t) return;
   t.hp -= dmg;
   t.hitT = 0.2;
   const ap = att ? RT.playerOf(att) : null;
@@ -233,17 +235,30 @@ RT.playerDied = function (h, att) {
 };
 RT.respawn = function (h) {
   const p = G.S.players[h.pid], S = G.S;
+  // 안전한 부활 지점: 자국 > 중립, 전선·적 병력·사망 지점에서 먼 곳
   let best = null, bd = 1e12;
   for (const c of W().cities) {
     const o = S.provinces[c.id].owner;
-    const ok = o === p.nation || (o >= 0 ? !RT.playerHostile(p, o) : true);
+    const ok = o === p.nation || (o >= 0 ? !RT.playerHostile(p, o) : false);
     if (!ok) continue;
-    const d = Math.hypot(c.hq.x - h.x, c.hq.y - h.y) + (o === p.nation ? 0 : 3000);
-    if (d < bd) { bd = d; best = c; }
+    const front = o >= 0 && W().adj[c.id].some((q) => { const qo = S.provinces[q].owner; return qo === -1 || (qo >= 0 && (Sim.atWar(o, qo) || RT.playerHostile(p, qo))); });
+    let foes = 0;
+    for (const e of RT.humans) if (!e.dead && !e.pid && Math.abs(e.x - c.hq.x) < 700 && Math.abs(e.y - c.hq.y) < 700 && RT.hostile(h, e)) foes++;
+    for (const e of RT.vehicles) if (!e.dead && e.ai === 'mil' && Math.abs(e.x - c.hq.x) < 1500 && Math.abs(e.y - c.hq.y) < 1500 && RT.hostile(h, e)) foes += 3;
+    const died = Math.hypot(c.hq.x - h.x, c.hq.y - h.y);
+    const score = died * 0.2 + (o === p.nation ? 0 : 8000) + (front ? 15000 : 0) + foes * 4000 + (died < 400 ? 20000 : 0);
+    if (score < bd) { bd = score; best = c; }
   }
-  best = best || W().cities[0];
+  if (!best) best = W().cities.reduce((a, c) => (S.provinces[c.id].owner === -1 || !a ? c : a), null) || W().cities[0];
   RT.humans = RT.humans.filter((x) => x !== h);
-  return RT.spawnPlayer(p, best.hq.x + 25, best.hq.y + 25, true);
+  const x = best.hq.x + 25, y = best.hq.y + 25;
+  const nh = RT.spawnPlayer(p, x, y, true);
+  // 부활 지점 주변의 적대 AI 정리
+  RT.humans.forEach((e) => { if (!e.pid && !e.dead && Math.hypot(e.x - x, e.y - y) < 300 && RT.hostile(nh, e)) e.dead = true; });
+  RT.vehicles.forEach((e) => { if (!e.driver && e.ai === 'mil' && e.d.kind !== 'jet' && Math.hypot(e.x - x, e.y - y) < 600 && RT.hostile(nh, e)) e.dead = true; });
+  nh.protect = RT.t + 10;
+  G.Net.notify(p.id, '🛡 ' + best.name + '에서 부활 — 10초간 보호됩니다 (사격하거나 탑승하면 해제)', 'info');
+  return nh;
 };
 RT.spawnPlayer = function (p, x, y, full) {
   const h = RT.mkHuman('player', x, y, p.nation, p.weapons[p.cur] || 'pistol');
@@ -276,6 +291,7 @@ RT.enterVehicle = function (h, v) {
     v.ai = null;
   } else if (v.ai) return;
   if (v.d.units && v.fac !== null && v.fac !== p.nation && !RT.playerHostile(p, v.fac) && v.fac >= 0) { p.wanted[v.fac] = (p.wanted[v.fac] || 0) + 20; G.Net.notify(p.id, '군용 장비 탈취! 수배도 상승', 'bad'); }
+  h.protect = 0;
   v.driver = h; h.veh = v; v.pside = true; v.fac = p.nation; v.ai = null; v.thr = v.d.kind === 'jet' ? Math.max(v.thr, v.spd / v.d.speed) : 0;
   G.Net.notify(p.id, v.d.name + ' 탑승 — ' + (v.d.kind === 'jet' ? 'Shift/Ctrl 추력 · W/S 피치 · A/D 롤 · Q/E 요 · 좌클릭 기관포 · 우클릭/스페이스 무장' : v.d.kind === 'heli' ? 'WASD 이동 · Space/Ctrl 상승/하강 · 마우스 방향 · 좌/우클릭 무장' : v.d.kind === 'ship' ? 'W/S 기관 · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장' + (v.d.sub ? ' · Z 잠항 / Space 부상' : '') : 'W/S 가속 · A/D 조향 · 마우스 포탑 · 좌/우클릭 사격'), 'info');
 };
@@ -688,6 +704,7 @@ RT.findTarget = function (e, range, canAir) {
   let best = null, bd = range;
   for (const h of RT.humans) {
     if (h.dead || h.veh || Math.abs(h.x - e.x) > bd || Math.abs(h.y - e.y) > bd) continue;
+    if (h.protect > RT.t) continue;
     const dd = Math.hypot(h.x - e.x, h.y - e.y);
     if (h.fac >= 0 && dd > 60 && G.S.nations[h.fac] && G.S.nations[h.fac].techs.fut_camo) continue;
     if (dd < bd && RT.hostile(e, h)) { bd = dd; best = h; }
