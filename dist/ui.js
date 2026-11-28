@@ -64,7 +64,7 @@
     if (!m.dead) {
       if (m.ms && m.st) pr2 = '';
       else if (m.ms && m.ab) { const r = G.Client.ents.get(m.ms); if (r && r.pos) { const a = r.data[6], dx = m.x - r.pos.x, dy = m.y - r.pos.y, lx = Math.cos(a) * dx + Math.sin(a) * dy, ly = -Math.sin(a) * dx + Math.cos(a) * dy; const I = G.Client.MSI; let best = null, bd = 16; for (const [k, q] of Object.entries(I.stations).concat(Object.entries(I.pads))) { const d = Math.hypot(q[0] - lx, q[1] - ly); if (d < bd) { bd = d; best = k; } } pr2 = best ? '[F] ' + I.names[best] : '🛸 모선 격납고 — 앞쪽 함교 콘솔(조종·무장) · 뒤쪽 발진/강하 패드'; } }
-      else if (m.v) pr2 = G.VEHICLES[m.vt].kind === 'jet' ? '[G] 비상 탈출 · [V] 조종석 시점' : G.VEHICLES[m.vt].kind === 'ship' ? '[E] 하선 (해안 근처에서)' + (G.VEHICLES[m.vt].sub ? ' · [Z] 잠항 [Space] 부상' : '') : '[E] 하차';
+      else if (m.v) pr2 = G.VEHICLES[m.vt].kind === 'jet' ? '[G] 비상 탈출 · [V] 조종석 시점' : G.VEHICLES[m.vt].kind === 'ship' ? (G.Client.shipOut ? '[V] 함교로 들어가기 · ' : '🚢 함교에서 조종 중 · [V] 외부 시점 · ') + Math.round(Math.abs(m.spd || 0) * 1.94) + 'kn · [E] 하선 (해안 근처에서)' + (G.VEHICLES[m.vt].sub ? ' · [Z] 잠항 [Space] 부상' : '') : '[E] 하차';
       else {
         const np = G.Client.nearPoints();
         let nv = null, bd = 5;
@@ -73,6 +73,8 @@
         if (np.hq) pr2 = '[F] ' + np.hq.name + ' 정부 청사';
         if (np.armory) pr2 = '[F] 군 병기창 · 활주로';
         if (np.shop) pr2 = '[F] 암시장';
+        if (np.station) pr2 = '[F] ' + UI.TRN[np.station.mode][0] + ' ' + UI.TRN[np.station.mode][1] + (np.station.mode === 'bus' ? ' 정류장' : '역') + ' — 목적지 선택';
+        if (np.hq && S().nations[S().provinces[np.hq.id].owner] && S().nations[S().provinces[np.hq.id].owner].capital === np.hq.id) pr2 = '[F] 🏛 ' + np.hq.name + ' 정부 본부 (수도)';
       }
     } else pr2 = '사망 — 곧 부활합니다';
     $('prompt').textContent = pr2;
@@ -303,6 +305,25 @@
     c.font = 'bold 11px sans-serif'; c.fillStyle = '#aee8ff'; c.fillText('🛰', sx * k + 8, sy * k - 6);
   };
   setInterval(() => { if (UI.modalKind === 'sat' && !$('modal').classList.contains('hidden')) UI.drawSatMap(); }, 300);
+  // ------------------------------------------------------------ 대중교통
+  UI.TRN = { bus: ['🚌', '버스'], metro: ['🚇', '지하철'], rail: ['🚆', '열차'] };
+  UI.openTransit = function (m) {
+    const [ic, nm] = UI.TRN[m.mode], c = G.World.cities[m.cid], p = me();
+    let h = '<h2>' + ic + ' ' + e(c.name) + ' ' + nm + (m.mode === 'bus' ? ' 정류장' : '역') + '</h2>';
+    if (!m.list.length) h += '<p class="hint">갈 수 있는 목적지가 없습니다. (적대국·전쟁 중인 국가는 운행 중단)</p>';
+    else h += '<div class="card">' + m.list.sort((a, b) => a.km - b.km).map((d) => { const o = S().nations[d.owner]; return '<div>' + (o ? '<span style="color:' + o.color + '">■</span> ' : '') + e(d.name) + ' — ' + d.km + 'km · ' + d.dur + '초 · $' + d.fare + ' ' + btn('transit', m.mode + ':' + d.id, '탑승', p.money < d.fare) + '</div>'; }).join('') + '</div>';
+    h += '<p class="hint">' + (m.mode === 'bus' ? '이웃 도시로 가는 시외버스.' : m.mode === 'metro' ? '자국 근거리 도시를 잇는 지하철.' : '철도 기술(고속철도→자기부상→진공 튜브)이 높을수록 빠르고, 고속철도부터는 평화 중인 모든 나라로 운행합니다.') + '</p>';
+    UI.modal(h, 'transit');
+  };
+  UI.ride = function (m) {
+    UI.closeAll();
+    const el = $('ride'), [ic, nm] = UI.TRN[m.mode];
+    const tn = m.mode === 'rail' ? ['열차', '고속열차', '자기부상열차', '진공 튜브 캡슐'][m.tier || 0] : nm;
+    el.className = 'ride-' + m.mode + (m.mode === 'rail' ? ' tier' + (m.tier || 0) : '');
+    el.innerHTML = '<div class="rwin"><div class="rscape"></div><div class="rframe"></div></div><div class="rinfo">' + ic + ' ' + tn + ' 탑승 중<br><b>' + e(m.from) + ' → ' + e(m.to) + '</b><div class="rbar"><div style="animation-duration:' + m.dur + 's"></div></div></div>';
+    el.style.display = 'flex';
+    clearTimeout(UI._rideT); UI._rideT = setTimeout(() => { el.style.display = 'none'; UI.toast(ic + ' ' + m.to + ' 도착', 'good'); }, m.dur * 1000 + 300);
+  };
   UI.closeAll = function () { UI.open = false; $('panel').classList.add('hidden'); $('modal').classList.add('hidden'); $('bigmap').classList.add('hidden'); };
   UI.anyOpen = () => UI.open || !$('modal').classList.contains('hidden') || !$('bigmap').classList.contains('hidden');
   UI.onState = function () {
@@ -637,6 +658,18 @@
       if (my && my.id === o.id) h += btn('heal', '', '의무실 치료') + btn('openPanel', 'command', '작전 지휘') + btn('openPanel', 'nation', '국가 패널');
       else if (!my) h += '<div class="card"><h3>🎖 입대</h3>' + btn('join', o.id, o.name + ' 군 입대 (이병)') + '</div>';
     }
+    if (o && o.capital === cid) {
+      const lead = my && my.id === o.id && o.leaderPid === p.id, cd = (k, d) => { const t = (o.govCd || {})[k]; return t !== undefined && t + d > S().day ? ' (' + (t + d - S().day) + '일 후)' : ''; };
+      h = h.replace('정부 청사', '정부 본부 (수도)');
+      h += '<div class="card"><h3>🏛 정부 본부 — ' + e(o.name) + '의 수도</h3><p>국고 ' + G.money(o.treasury) + ' · 영토 ' + Sim().provsOf(o.id).length + '개 도시 · 안정도 ' + Math.round(o.stability) + '% · ' + (o.soe ? '<b class="bad">🚨 국가 비상사태</b>' : '평시') + '</p><p class="hint">수도 효과: GDP +25%, 도시 발전 가속, 방어 보너스, 근위대 경비. 수도가 함락되면 안정도 -15와 함께 정부가 다른 도시로 피난합니다.</p>';
+      if (lead) {
+        const own = Sim().provsOf(o.id).filter((q) => q.id !== cid);
+        h += '<h3>원수 집무실</h3>' + btn('gov', 'speech', '🎤 대국민 연설 (안정도 +6)' + cd('speech', 10)) + btn('gov', 'parade', '🎖 열병식 ($8,000 · 안정도 +5)' + cd('parade', 30)) + btn('gov', 'soe', o.soe ? '✅ 비상사태 해제' : '🚨 국가 비상사태 선포', false, o.soe ? '' : 'danger');
+        h += '<p class="hint">비상사태: 병력 동원 +35%·안정도 +4·전투력 +10%, 대신 GDP -12%.</p>';
+        if (own.length) h += '<div>🏗 수도 이전: <select id="capsel">' + own.map((q) => '<option value="' + q.id + '">' + e(q.name) + '</option>').join('') + '</select> ' + btn('capMove', '', '이전 ($' + G.fmt(20000 + Sim().provsOf(o.id).length * 2000) + ')' + cd('capMove', 30)) + '</div>';
+      } else h += '<p class="hint">' + Sim().title(o) + ' 집무실은 국가 원수만 사용할 수 있습니다.</p>';
+      h += '</div>';
+    }
     if (UI.offers.length) h += '<div class="card"><h3>📋 ' + (my && o && my.id === o.id ? '군 임무' : '용병 계약') + '</h3>' + UI.offers.map((m, i) => '<div>' + e(m.title) + ' — ' + G.money(m.reward) + (m.merit && my && o && my.id === o.id ? ' · 공훈 ' + m.merit : '') + ' ' + btn('acceptM', i, '수락') + '</div>').join('') + '</div>';
     UI.modal(h, 'hq');
   };
@@ -709,6 +742,9 @@
     dropM(v) { act('dropM', { v: +v }); },
     trackM(v) { UI.trackIdx = +v; UI.renderPanel(true); },
     satOp(v) { act('sat', { op: v }); },
+    gov(v) { if (v === 'soe' && !(myNation() || {}).soe) UI.ask('국가 비상사태를 선포합니까?', () => act('gov', { op: v })); else act('gov', { op: v }); setTimeout(() => G.Net.act('hq'), 400); },
+    capMove() { const v = $('capsel').value; UI.ask(S().provinces[v].name + '(으)로 수도를 이전합니까?', () => { act('gov', { op: 'capMove', v: +v }); setTimeout(() => G.Net.act('hq'), 400); }); },
+    transit(v) { const [mode, to] = v.split(':'); act('transit', { mode, to: +to }); UI.closeAll(); },
     jumpMode() { UI.jumpMode = !UI.jumpMode; UI.drawBigmap(); },
     emergency() { act('emergency'); },
     msDeploy() { UI.ask('모선을 출격시킵니까? (국가 재고 1척 사용, 현재 위치 상공)', () => { act('msDeploy'); UI.closeAll(); }); },

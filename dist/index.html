@@ -230,6 +230,21 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 @media (max-width: 760px) { #ms-crew { top: 40px; font-size: 10px; } #ms-weap { bottom: 190px; font-size: 10px; right: 8px; } #ms-title { font-size: 10px; } }
 #ms-pip { position: absolute; border: 2px solid #3aa8ff; border-radius: 4px; box-sizing: content-box; }
 #ms-pip span { position: absolute; top: 3px; left: 6px; font-size: 11px; color: #9fe0ff; background: rgba(8,16,28,0.7); padding: 1px 6px; border-radius: 3px; }
+#ride { display: none; position: fixed; inset: 0; z-index: 60; background: #0a0d12; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+#ride .rwin { position: relative; width: min(760px, 92vw); height: min(300px, 40vh); border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 10px #2b3038, 0 0 0 12px #555; }
+#ride .rscape { position: absolute; inset: 0; background-size: 400px 100%; animation: rscroll 0.6s linear infinite; }
+#ride .rframe { position: absolute; inset: 0; background: linear-gradient(90deg, #2b3038 0 3%, transparent 3% 47%, #2b3038 47% 53%, transparent 53% 97%, #2b3038 97%); }
+#ride .rinfo { color: #e6eef8; text-align: center; font-size: 16px; line-height: 1.7; }
+#ride .rbar { width: 320px; height: 6px; background: #222; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+#ride .rbar div { height: 100%; width: 100%; background: #5fd0ff; transform-origin: left; animation: rprog linear forwards; }
+@keyframes rprog { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes rscroll { from { background-position: 0 0; } to { background-position: -400px 0; } }
+.ride-metro .rscape { background-image: linear-gradient(90deg, #111 0 40%, #ffe9a0 40% 44%, #111 44%), linear-gradient(#1a1a1a, #333); animation-duration: 0.25s !important; }
+.ride-bus .rscape { background-image: linear-gradient(180deg, #8fc8ff 0 55%, transparent 55%), linear-gradient(90deg, #6a8a5a 0 30%, #b8b0a0 30% 45%, #7a9a6a 45% 80%, #c8c0b0 80%); animation-duration: 1.2s !important; }
+.ride-rail .rscape { background-image: linear-gradient(180deg, #9fd0ff 0 50%, transparent 50%), linear-gradient(90deg, #5a7a4a 0 25%, #7a8a5a 25% 60%, #4a6a3a 60% 85%, #8a9a6a 85%); animation-duration: 0.8s !important; }
+.ride-rail.tier1 .rscape { animation-duration: 0.35s !important; }
+.ride-rail.tier2 .rscape { animation-duration: 0.18s !important; }
+.ride-rail.tier3 .rscape { background-image: linear-gradient(90deg, #0a1a2a 0 45%, #5fd0ff 45% 47%, #0a1a2a 47%); animation-duration: 0.08s !important; }
 
 html, body { height: 100%; background: #0d1117; }
 </style>
@@ -264,6 +279,7 @@ html, body { height: 100%; background: #0d1117; }
     <div id="chat"><div id="chatlog"></div><input id="chatin" maxlength="200" placeholder="Enter: 전체 / Tab: 국가 채널 전환" class="hidden"></div>
   </div>
   <div id="toasts"></div>
+  <div id="ride"></div>
 
   <div id="panel" class="hidden"><div id="panel-tabs"></div><div id="panel-body"></div></div>
   <div id="modal" class="hidden"><div id="modal-body"></div></div>

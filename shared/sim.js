@@ -30,6 +30,7 @@
     if (n._eff) return n._eff;
     const e = { ind: 0, gdp: 0, tax: 0, res: 0, stab: 0, man: 0, pow: 0, powInf: 0, powArm: 0, powArt: 0, powAir: 0, powNav: 0, aa: 0, revRes: 0, nukeDef: 0, nukePow: 0, hp: 0, fly: 0, camo: 0, garmor: 0, varmor: 0 };
     for (const id in n.techs) { const t = G.TECH[id]; if (t) for (const k in t.eff) e[k] += t.eff[k]; }
+    if (n.soe) { e.man += 0.35; e.stab += 4; e.gdp -= 0.12; e.pow += 0.1; e.revRes += 0.2; }
     n._eff = e;
     return e;
   };
@@ -140,7 +141,7 @@
     let gdp = 0, ic = 0, pop = 0;
     for (const p of provs) {
       const cf = 0.5 + 0.5 * p.control / 100;
-      gdp += p.pop * 2 * (0.6 + 0.4 * p.infra) * cf;
+      gdp += p.pop * 2 * (0.6 + 0.4 * p.infra) * cf * (p.id === n.capital ? 1.25 : 1);
       ic += p.pop * 0.025 * (0.5 + 0.5 * p.infra) * cf;
       pop += p.pop;
     }
@@ -389,7 +390,7 @@
     if (p.core === undefined) p.core = old;
     W().ownerDirty = true;
     const on = Sim.N(old), nn = Sim.N(newOwner);
-    if (on) { on.stabMod -= 6; if (on.capital === p.id) { const rest = Sim.provsOf(old); on.capital = rest.length ? rest[0].id : -1; on.stabMod -= 10; } }
+    if (on) { on.stabMod -= 6; if (on.capital === p.id) { const rest = Sim.provsOf(old).sort((a, b) => b.pop - a.pop); on.capital = rest.length ? rest[0].id : -1; on.stabMod -= 15; Sim.log('🏛 ' + on.name + '의 수도 ' + p.name + '이(가) 함락되었습니다!' + (rest.length ? ' 정부가 ' + rest[0].name + '(으)로 피난했습니다.' : ''), 'major', Sim.alive().map((x) => x.id)); } }
     const mine = [old, newOwner];
     if (reason === 'war') Sim.log('🏴 ' + p.name + ' 함락! ' + (on ? on.name : '무주지') + ' → ' + (nn ? nn.name : '무주지'), 'war', mine);
     else if (reason === 'annex') Sim.log('📌 ' + (nn ? nn.name : '') + '이(가) 무주지 ' + p.name + '을(를) 병합했습니다.', 'info', mine);

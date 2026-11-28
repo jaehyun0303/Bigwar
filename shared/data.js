@@ -14,6 +14,7 @@
     rkt: { name: '미사일', color: '#e07b39' },
     ele: { name: '전자·정보', color: '#41c4b0' },
     nuc: { name: '핵', color: '#e5e04a' },
+    trn: { name: '교통', color: '#7fd17f' },
     spc: { name: '우주 개발', color: '#8fb4ff' },
     fut: { name: '미래 과학', color: '#ff5fd2' },
   };
@@ -161,6 +162,12 @@
   t('nuc_hbomb', 'nuc', '수소폭탄', ['nuc_warhead'], { nukePow: 1 }, [], '열핵무기. 핵 피해 대폭 증가.');
 
   // --- 우주 개발 (모두 완료 + 외계 제국 몰락 → 미래 과학 해금)
+  t('trn_bus', 'trn', '시내버스', ['ind_mass'], { gdp: 0.03, stab: 1 }, [], '도시마다 버스 정류장과 시내버스. 정류장에서 F: 이웃 도시로 버스 이동.');
+  t('trn_rail', 'trn', '철도망', ['ind_steel', 'ind_oil'], { gdp: 0.03, ind: 0.03 }, [], '기차역 건설. 역에서 F: 자국·동맹 도시로 열차 이동.');
+  t('trn_subway', 'trn', '지하철', ['trn_bus', 'trn_rail', 'ind_auto'], { gdp: 0.05, stab: 2 }, [], '도시 지하철역. 역에서 F: 자국 근거리 도시로 빠르게 이동.');
+  t('trn_hsr', 'trn', '고속철도', ['trn_rail', 'ele_computer'], { gdp: 0.06, man: 0.05 }, [], '시속 300km 고속열차. 열차 이동 시간 단축, 평화 중인 모든 국가 도시로 이동 가능.');
+  t('trn_maglev', 'trn', '자기부상열차', ['trn_hsr', 'ind_semicon'], { gdp: 0.06 }, [], '바퀴 없이 떠서 달리는 열차. 이동 시간 대폭 단축.');
+  t('trn_hyperloop', 'trn', '진공 튜브 열차', ['trn_maglev', 'ele_quantum'], { gdp: 0.08, ind: 0.05 }, [], '진공 튜브 속 초음속 캡슐. 대륙 횡단이 순식간.');
   t('spc_station', 'spc', '궤도 정거장', ['rkt_space', 'ele_satellite'], { res: 0.05 }, [], '지구 궤도의 상설 거점.');
   t('spc_drive', 'spc', '핵추진 우주 엔진', ['spc_station', 'nuc_fission'], {}, [], '행성 간 항행이 가능한 추진기관.');
   t('spc_shipyard', 'spc', '궤도 조선소', ['spc_station', 'ind_auto'], { ind: 0.05 }, [], '무중력 조선소에서 대형 우주선 건조.');
@@ -372,6 +379,7 @@
 
   // ============================== 탑승 장비 (L=전장, W=전폭/익폭, H=높이, m) ==============================
   G.VEHICLES = {
+    bus: { name: '시내버스', kind: 'ground', hp: 1600, speed: 22, accel: 4, turn: 0.6, L: 12, W: 2.6, H: 3.2, weapons: [], armor: 0.1 },
     car: { name: '민간 승용차', kind: 'ground', hp: 300, speed: 45, accel: 9, turn: 1.1, L: 4.6, W: 1.9, H: 1.5, weapons: [], armor: 0 },
     jeep: { name: '군용 지프', kind: 'ground', hp: 450, speed: 35, accel: 7, turn: 1.1, L: 4.5, W: 2.0, H: 1.9, weapons: ['v_mg'], armor: 0.1, turret: true, rank: 2, units: ['u_motor'] },
     apc: { name: '장갑차', kind: 'ground', hp: 1300, speed: 25, accel: 4, turn: 0.8, L: 7, W: 3, H: 2.6, weapons: ['v_mg', 'v_can_s'], armor: 0.5, turret: true, rank: 4, units: ['u_apc', 'u_mech', 'u_ifv'] },

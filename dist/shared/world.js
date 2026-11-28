@@ -201,6 +201,7 @@
       c.hq = { x: (c.x - 3) * T, y: (c.y - 3) * T };
       c.armory = { x: (c.x + 4) * T, y: (c.y + 4) * T };
       c.shop = { x: (c.x - 3) * T, y: (c.y + 4) * T };
+      c.stations = { bus: { x: c.x * T + 4, y: (c.y - 1.5) * T }, metro: { x: (c.x - 1.5) * T, y: (c.y + 1.5) * T }, rail: { x: (c.x - 4.5) * T, y: (c.y + 1.5) * T } };
       c.px = (c.x + 0.5) * T; c.py = (c.y + 0.5) * T;
     }
     for (let i = 0; i < N; i++) { if (tiles[i] === TT.BRIDGE) el[i] = 6; else if (tiles[i] !== TT.WATER) el[i] = Math.max(0.6, el[i]); }

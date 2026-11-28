@@ -82,6 +82,7 @@ __defs["shared/data.js"] = function (module, exports, require) {
     rkt: { name: '미사일', color: '#e07b39' },
     ele: { name: '전자·정보', color: '#41c4b0' },
     nuc: { name: '핵', color: '#e5e04a' },
+    trn: { name: '교통', color: '#7fd17f' },
     spc: { name: '우주 개발', color: '#8fb4ff' },
     fut: { name: '미래 과학', color: '#ff5fd2' },
   };
@@ -229,6 +230,12 @@ __defs["shared/data.js"] = function (module, exports, require) {
   t('nuc_hbomb', 'nuc', '수소폭탄', ['nuc_warhead'], { nukePow: 1 }, [], '열핵무기. 핵 피해 대폭 증가.');
 
   // --- 우주 개발 (모두 완료 + 외계 제국 몰락 → 미래 과학 해금)
+  t('trn_bus', 'trn', '시내버스', ['ind_mass'], { gdp: 0.03, stab: 1 }, [], '도시마다 버스 정류장과 시내버스. 정류장에서 F: 이웃 도시로 버스 이동.');
+  t('trn_rail', 'trn', '철도망', ['ind_steel', 'ind_oil'], { gdp: 0.03, ind: 0.03 }, [], '기차역 건설. 역에서 F: 자국·동맹 도시로 열차 이동.');
+  t('trn_subway', 'trn', '지하철', ['trn_bus', 'trn_rail', 'ind_auto'], { gdp: 0.05, stab: 2 }, [], '도시 지하철역. 역에서 F: 자국 근거리 도시로 빠르게 이동.');
+  t('trn_hsr', 'trn', '고속철도', ['trn_rail', 'ele_computer'], { gdp: 0.06, man: 0.05 }, [], '시속 300km 고속열차. 열차 이동 시간 단축, 평화 중인 모든 국가 도시로 이동 가능.');
+  t('trn_maglev', 'trn', '자기부상열차', ['trn_hsr', 'ind_semicon'], { gdp: 0.06 }, [], '바퀴 없이 떠서 달리는 열차. 이동 시간 대폭 단축.');
+  t('trn_hyperloop', 'trn', '진공 튜브 열차', ['trn_maglev', 'ele_quantum'], { gdp: 0.08, ind: 0.05 }, [], '진공 튜브 속 초음속 캡슐. 대륙 횡단이 순식간.');
   t('spc_station', 'spc', '궤도 정거장', ['rkt_space', 'ele_satellite'], { res: 0.05 }, [], '지구 궤도의 상설 거점.');
   t('spc_drive', 'spc', '핵추진 우주 엔진', ['spc_station', 'nuc_fission'], {}, [], '행성 간 항행이 가능한 추진기관.');
   t('spc_shipyard', 'spc', '궤도 조선소', ['spc_station', 'ind_auto'], { ind: 0.05 }, [], '무중력 조선소에서 대형 우주선 건조.');
@@ -440,6 +447,7 @@ __defs["shared/data.js"] = function (module, exports, require) {
 
   // ============================== 탑승 장비 (L=전장, W=전폭/익폭, H=높이, m) ==============================
   G.VEHICLES = {
+    bus: { name: '시내버스', kind: 'ground', hp: 1600, speed: 22, accel: 4, turn: 0.6, L: 12, W: 2.6, H: 3.2, weapons: [], armor: 0.1 },
     car: { name: '민간 승용차', kind: 'ground', hp: 300, speed: 45, accel: 9, turn: 1.1, L: 4.6, W: 1.9, H: 1.5, weapons: [], armor: 0 },
     jeep: { name: '군용 지프', kind: 'ground', hp: 450, speed: 35, accel: 7, turn: 1.1, L: 4.5, W: 2.0, H: 1.9, weapons: ['v_mg'], armor: 0.1, turret: true, rank: 2, units: ['u_motor'] },
     apc: { name: '장갑차', kind: 'ground', hp: 1300, speed: 25, accel: 4, turn: 0.8, L: 7, W: 3, H: 2.6, weapons: ['v_mg', 'v_can_s'], armor: 0.5, turret: true, rank: 4, units: ['u_apc', 'u_mech', 'u_ifv'] },
@@ -794,6 +802,7 @@ __defs["shared/world.js"] = function (module, exports, require) {
       c.hq = { x: (c.x - 3) * T, y: (c.y - 3) * T };
       c.armory = { x: (c.x + 4) * T, y: (c.y + 4) * T };
       c.shop = { x: (c.x - 3) * T, y: (c.y + 4) * T };
+      c.stations = { bus: { x: c.x * T + 4, y: (c.y - 1.5) * T }, metro: { x: (c.x - 1.5) * T, y: (c.y + 1.5) * T }, rail: { x: (c.x - 4.5) * T, y: (c.y + 1.5) * T } };
       c.px = (c.x + 0.5) * T; c.py = (c.y + 0.5) * T;
     }
     for (let i = 0; i < N; i++) { if (tiles[i] === TT.BRIDGE) el[i] = 6; else if (tiles[i] !== TT.WATER) el[i] = Math.max(0.6, el[i]); }
@@ -1003,6 +1012,7 @@ __defs["shared/sim.js"] = function (module, exports, require) {
     if (n._eff) return n._eff;
     const e = { ind: 0, gdp: 0, tax: 0, res: 0, stab: 0, man: 0, pow: 0, powInf: 0, powArm: 0, powArt: 0, powAir: 0, powNav: 0, aa: 0, revRes: 0, nukeDef: 0, nukePow: 0, hp: 0, fly: 0, camo: 0, garmor: 0, varmor: 0 };
     for (const id in n.techs) { const t = G.TECH[id]; if (t) for (const k in t.eff) e[k] += t.eff[k]; }
+    if (n.soe) { e.man += 0.35; e.stab += 4; e.gdp -= 0.12; e.pow += 0.1; e.revRes += 0.2; }
     n._eff = e;
     return e;
   };
@@ -1113,7 +1123,7 @@ __defs["shared/sim.js"] = function (module, exports, require) {
     let gdp = 0, ic = 0, pop = 0;
     for (const p of provs) {
       const cf = 0.5 + 0.5 * p.control / 100;
-      gdp += p.pop * 2 * (0.6 + 0.4 * p.infra) * cf;
+      gdp += p.pop * 2 * (0.6 + 0.4 * p.infra) * cf * (p.id === n.capital ? 1.25 : 1);
       ic += p.pop * 0.025 * (0.5 + 0.5 * p.infra) * cf;
       pop += p.pop;
     }
@@ -1362,7 +1372,7 @@ __defs["shared/sim.js"] = function (module, exports, require) {
     if (p.core === undefined) p.core = old;
     W().ownerDirty = true;
     const on = Sim.N(old), nn = Sim.N(newOwner);
-    if (on) { on.stabMod -= 6; if (on.capital === p.id) { const rest = Sim.provsOf(old); on.capital = rest.length ? rest[0].id : -1; on.stabMod -= 10; } }
+    if (on) { on.stabMod -= 6; if (on.capital === p.id) { const rest = Sim.provsOf(old).sort((a, b) => b.pop - a.pop); on.capital = rest.length ? rest[0].id : -1; on.stabMod -= 15; Sim.log('🏛 ' + on.name + '의 수도 ' + p.name + '이(가) 함락되었습니다!' + (rest.length ? ' 정부가 ' + rest[0].name + '(으)로 피난했습니다.' : ''), 'major', Sim.alive().map((x) => x.id)); } }
     const mine = [old, newOwner];
     if (reason === 'war') Sim.log('🏴 ' + p.name + ' 함락! ' + (on ? on.name : '무주지') + ' → ' + (nn ? nn.name : '무주지'), 'war', mine);
     else if (reason === 'annex') Sim.log('📌 ' + (nn ? nn.name : '') + '이(가) 무주지 ' + p.name + '을(를) 병합했습니다.', 'info', mine);
@@ -2557,6 +2567,7 @@ RT.controlPlayer = function (p, h, dt) {
   const k = inp.k || {};
   p.x = h.x; p.y = h.y; p.hp = h.hp; h.fac = p.nation;
   RT.hyperTick(p);
+  if (RT.transitTick(p)) { h.moving = 0; return; }
   if (h.veh) return RT.drivePlayer(p, h.veh, inp, dt);
   if (h.station && h.aboard) { h.yaw = inp.cy || 0; if (inp.f1 && inp.aim) RT.motherFire(h.aboard, h.station, inp.aim); return; }
   if (h.chute) return;
@@ -3378,7 +3389,7 @@ RT.spawnFor = function (p) {
   }
   if (cnt(RT.vehicles, (v) => v.ai === 'traffic', 450) < (inCity ? 10 + dev * 2 : 5)) {
     const r = W().randomRoad(px, py, 150, 420);
-    if (r && !RT.vehicles.some((o) => Math.hypot(o.x - r.x, o.y - r.y) < 20)) { const v = RT.mkVehicle('car', r.x, r.y, 0, null); v.ai = 'traffic'; v.dir = G.randi(0, 3); v.lastTile = -1; }
+    if (r && !RT.vehicles.some((o) => Math.hypot(o.x - r.x, o.y - r.y) < 20)) { const v = RT.mkVehicle(on && on.techs.trn_bus && inCity && Math.random() < 0.3 ? 'bus' : 'car', r.x, r.y, 0, null); v.ai = 'traffic'; v.dir = G.randi(0, 3); v.lastTile = -1; }
   }
   if (on) {
     const want = Math.min(10, Math.ceil(RT.infStock(on) / 3));
@@ -3487,9 +3498,10 @@ RT.spawner = function () {
   const online = Object.values(G.S.players).filter((p) => p.online && p._e);
   const near = (e, r) => online.some((p) => Math.abs(e.x - p._e.x) < r && Math.abs(e.y - p._e.y) < r);
   RT.humans = RT.humans.filter((h) => h.pid || (h.role === 'squad' && h.leader && !h.leader.dead && h.leader.pid && G.S.players[h.leader.pid]._e === h.leader) || near(h, 700));
-  RT.vehicles = RT.vehicles.filter((v) => v.driver || v.flight || v.fortress || v.sat !== undefined || v.mother !== undefined || v.emerg || (v.keep && near(v, 3000)) || near(v, v.d.kind === 'ship' ? 7000 : v.ai === 'mil' && v.d.kind !== 'ground' ? 2500 : 900));
+  RT.vehicles = RT.vehicles.filter((v) => v.driver || v.flight || v.fortress || v.parade || v.sat !== undefined || v.mother !== undefined || v.emerg || (v.keep && near(v, 3000)) || near(v, v.d.kind === 'ship' ? 7000 : v.ai === 'mil' && v.d.kind !== 'ground' ? 2500 : 900));
   for (const p of online) RT.spawnFor(p);
   RT.fortressTick(online);
+  RT.capitalTick(online);
   RT.giantTick();
   if (RT.humans.length > 140 * Math.max(1, online.length)) RT.humans = RT.humans.filter((h) => h.pid || h.role === 'squad' || near(h, 350));
 };
@@ -3917,6 +3929,130 @@ RT.motherNuke = function (x, y, z, att) {
   const pr = G.S.provinces[W().provAt(x, y)], an = att && att.fac >= 0 ? G.S.nations[att.fac] : null;
   if (pr) { pr.pop = Math.max(10, pr.pop * 0.6); pr.infra = Math.max(0.5, pr.infra - 0.6); if (pr.owner >= 0 && (!an || pr.owner !== an.id)) pr.control -= 40; }
   Sim.log('☢ ' + (an ? an.name + '의 모선이 ' : '') + (pr ? pr.name : '') + '에 핵탄두를 투하했습니다!', 'major', Sim.alive().map((q) => q.id));
+};
+
+// ------------------------------------------------------------ 대중교통 (버스 · 지하철 · 철도)
+RT.TRANSIT = {
+  bus: { tech: 'trn_bus', name: '버스', icon: '🚌', base: 20, perKm: 4 },
+  metro: { tech: 'trn_subway', name: '지하철', icon: '🚇', base: 40, perKm: 5, range: 15000 },
+  rail: { tech: 'trn_rail', name: '열차', icon: '🚆', base: 80, perKm: 6 },
+};
+RT.railTier = (n) => (n.techs.trn_hyperloop ? 3 : n.techs.trn_maglev ? 2 : n.techs.trn_hsr ? 1 : 0);
+RT.transitDests = function (p, mode, from) {
+  const S = G.S, own = S.provinces[from.id].owner, on = Sim.N(own), M = RT.TRANSIT[mode];
+  if (!on || !on.techs[M.tech]) return [];
+  const ok = (c) => { const o = S.provinces[c.id].owner; return c.id !== from.id && !RT.playerHostile(p, o) && !(o >= 0 && own >= 0 && o !== own && Sim.atWar(o, own)); };
+  let list = [];
+  if (mode === 'bus') list = W().adj[from.id].map((i) => W().cities[i]).filter(ok);
+  else if (mode === 'metro') list = W().cities.filter((c) => S.provinces[c.id].owner === own && ok(c) && Math.hypot(c.px - from.px, c.py - from.py) < M.range);
+  else {
+    const tier = RT.railTier(on);
+    list = W().cities.filter((c) => { const o = S.provinces[c.id].owner, n2 = Sim.N(o); if (!ok(c) || !n2 || !n2.techs.trn_rail) return false; return o === own || Sim.allied(o, own) || tier >= 1; });
+  }
+  return list.map((c) => {
+    const km = Math.hypot(c.px - from.px, c.py - from.py) / 1000;
+    const tier = mode === 'rail' ? RT.railTier(on) : 0;
+    const dur = mode === 'bus' ? 3 + km * 0.4 : mode === 'metro' ? 2 + km * 0.15 : [5 + km * 0.25, 3 + km * 0.08, 2 + km * 0.04, 1.2 + km * 0.015][tier];
+    return { id: c.id, name: c.name, km: Math.round(km * 10) / 10, fare: Math.round(M.base + km * M.perKm * (mode === 'rail' ? 1 + tier * 0.3 : 1)), dur: Math.round(dur * 10) / 10, owner: S.provinces[c.id].owner };
+  });
+};
+RT.transit = function (p, a) {
+  const h = p._e, M = RT.TRANSIT[a.mode];
+  if (!h || h.dead || !M) return;
+  if (h.veh) return '도보 상태에서만 이용할 수 있습니다.';
+  if (p._transit) return '이미 이동 중입니다.';
+  const from = W().cities.find((c) => Math.hypot(h.x - c.stations[a.mode].x, h.y - c.stations[a.mode].y) < 30);
+  if (!from) return M.name + ' 정류장/역 근처가 아닙니다.';
+  const d = RT.transitDests(p, a.mode, from).find((x) => x.id === +a.to);
+  if (!d) return '갈 수 없는 목적지입니다.';
+  if (p.money < d.fare) return '요금이 부족합니다 ($' + d.fare + ')';
+  p.money -= d.fare;
+  const on = Sim.N(G.S.provinces[from.id].owner); if (on) on.treasury += d.fare;
+  const to = W().cities[d.id].stations[a.mode];
+  p._transit = { t: RT.t + d.dur, x: to.x, y: to.y };
+  h.protect = Math.max(h.protect || 0, RT.t + d.dur + 2);
+  G.Net.send(p.id, { t: 'ride', mode: a.mode, from: from.name, to: d.name, dur: d.dur, tier: on ? RT.railTier(on) : 0 });
+  return null;
+};
+RT.transitTick = function (p) {
+  const J = p._transit, h = p._e;
+  if (!J) return false;
+  if (RT.t < J.t) return true;
+  p._transit = null;
+  if (h && !h.dead) { h.x = J.x + G.rand(-3, 3); h.y = J.y + G.rand(-3, 3); h.z = W().ground(h.x, h.y); h.air = false; h.vz = 0; }
+  return false;
+};
+// ------------------------------------------------------------ 수도 · 정부 본부
+RT.parade = function (n, c) {
+  const T = W().T, sx = (c.x - 6) * T, sy = c.hq.y + 30, ex = (c.x + 8) * T;
+  const wpn = RT.pickWeapon(n);
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 5; k++) {
+    const h = RT.mkHuman('soldier', sx - r * 4, sy - 8 + k * 4, n.id, wpn);
+    h.parade = RT.t + 70; h.objective = { x: ex - r * 4, y: sy - 8 + k * 4 }; h.speed = 1.4; h.maxHp = h.hp = 200;
+  }
+  const vt = RT.pickMilVehicle(n, false) || G.MIL_VEHICLES.find((k) => G.VEHICLES[k].kind === 'ground' && G.VEHICLES[k].units.some((u) => Sim.unitAvail(n, u)));
+  if (vt) for (let k = 0; k < 3; k++) { const v = RT.mkVehicle(vt, sx - 30 - k * 18, sy, 0, n.id, 'ag', n); v.ai = 'mil'; v.parade = RT.t + 70; v.objective = { x: ex - k * 18, y: sy }; v.keep = true; }
+  RT.fxAdd({ k: 'pr', x: c.hq.x, y: c.hq.y, z: c.elev, r: 0 });
+};
+RT.capitalTick = function (online) {
+  RT.humans.forEach((h) => { if (h.parade && RT.t > h.parade) h.dead = true; });
+  RT.vehicles.forEach((v) => { if (v.parade && RT.t > v.parade) v.dead = true; });
+  for (const p of online) {
+    const pe = p._e; if (!pe || pe.z > 3000) continue;
+    const c = W().cities[W().provAt(pe.x, pe.y)], pr = G.S.provinces[c.id], n = Sim.N(pr.owner);
+    if (!n || n.capital !== c.id || Math.hypot(pe.x - c.hq.x, pe.y - c.hq.y) > 600) continue;
+    // 근위대: 정부 본부 정문 경비
+    const posts = [[-30, 34], [-18, 34], [18, 34], [30, 34], [-40, -10], [40, -10]];
+    const guards = RT.humans.filter((h) => h.guardOf === c.id && !h.dead);
+    if (guards.length < posts.length && !RT.playerHostile(p, n.id)) {
+      const k = posts.findIndex((_, i) => !guards.some((g) => g.post === i));
+      if (k >= 0) { const [ox, oy] = posts[k]; const g = RT.spawnSoldier(n, c.hq.x + ox, c.hq.y + oy - 8, { guardOf: c.id, post: k, home: { x: c.hq.x + ox, y: c.hq.y + oy - 8 } }); g.maxHp = g.hp = g.hp * 2.5; g.speed = 0; g.yaw = Math.PI / 2; }
+    }
+  }
+};
+RT.govAct = function (p, a) {
+  const n = P.nation(p), S = G.S;
+  if (!n || n.leaderPid !== p.id) return '국가 원수만 가능합니다.';
+  const cap = W().cities[n.capital], h = p._e;
+  const atHQ = cap && h && Math.hypot(h.x - cap.hq.x, h.y - cap.hq.y) < 60;
+  if (!atHQ) return '수도의 정부 본부에서만 가능합니다.';
+  n.govCd = n.govCd || {};
+  const cd = (k, days) => { if ((n.govCd[k] || -1e9) + days > S.day) return '재사용 대기 (' + ((n.govCd[k] + days) - S.day) + '일)'; n.govCd[k] = S.day; return null; };
+  switch (a.op) {
+    case 'capMove': {
+      const pr = S.provinces[+a.v];
+      if (!pr || pr.owner !== n.id || pr.id === n.capital) return '자국의 다른 도시만 수도로 정할 수 있습니다.';
+      const cost = 20000 + Sim.provsOf(n.id).length * 2000;
+      if (n.treasury < cost) return '국고 부족 ($' + G.fmt(cost) + ' 필요)';
+      const e = cd('capMove', 30); if (e) return e;
+      n.treasury -= cost; const old = W().cities[n.capital];
+      n.capital = pr.id; n.stabMod -= 6;
+      Sim.log('🏛 ' + n.name + '이(가) 수도를 ' + (old ? old.name : '?') + '에서 ' + pr.name + '(으)로 이전했습니다.', 'major', Sim.alive().map((x) => x.id));
+      return null;
+    }
+    case 'soe': {
+      n.soe = !n.soe; n._eff = null;
+      Sim.log(n.soe ? '🚨 ' + n.name + ' 정부가 국가 비상사태를 선포했습니다! (동원 강화·경제 위축)' : '✅ ' + n.name + ' 정부가 국가 비상사태를 해제했습니다.', 'major', Sim.alive().map((x) => x.id));
+      return null;
+    }
+    case 'speech': {
+      const e = cd('speech', 10); if (e) return e;
+      n.stabMod += 6; p.popularity = (p.popularity || 0) + 5;
+      Sim.log('🎤 ' + p.name + '이(가) 정부 본부에서 대국민 연설을 했습니다. (안정도 상승)', 'info', [n.id]);
+      RT.fxAdd({ k: 'pr', x: cap.hq.x, y: cap.hq.y, z: cap.elev, r: 1 });
+      return null;
+    }
+    case 'parade': {
+      const cost = 8000; if (n.treasury < cost) return '국고 부족 ($8,000 필요)';
+      const e = cd('parade', 30); if (e) return e;
+      n.treasury -= cost; n.stabMod += 5;
+      Sim.alive().forEach((x) => { if (x !== n && Sim.atWar(x.id, n.id)) x.stabMod -= 1; });
+      RT.parade(n, cap);
+      Sim.log('🎖 ' + n.name + '이(가) 수도 ' + cap.name + '에서 대규모 열병식을 거행했습니다!', 'major', Sim.alive().map((x) => x.id));
+      return null;
+    }
+  }
+  return null;
 };
 
 RT.anyPlayerNear = (x, y, r) => Object.values(G.S.players).some((p) => p._e && Math.hypot(p._e.x - x, p._e.y - y) < r);
@@ -4575,6 +4711,9 @@ const ACTS = {
   expedition(p) { const n = leaderN(p); if (!n) return '국가 원수만 가능합니다.'; if (!n.techs.spc_xeno) return '우주 개발 → 외계 문명 접촉 기술이 필요합니다.'; if (Sim.alien().fallen) return '외계 제국은 이미 몰락했습니다.'; n.expedition = !n.expedition; Sim.log(n.expedition ? '🚀 ' + n.name + '이(가) ' + Sim.alien().name + '에 대한 우주 원정을 개시했습니다!' : '🛰 ' + n.name + '이(가) 우주 원정을 중단했습니다.', 'major', Sim.alive().map((x) => x.id)); },
   strike(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; return Sim.missileStrike(n, pr, a.u); },
   sat(p, a) { return RT.satAct(p, a); },
+  transit(p, a) { return RT.transit(p, a); },
+  transitList(p, a) { const h = p._e; if (!h) return; const from = G.World.cities.find((c) => Math.hypot(h.x - c.stations[a.mode].x, h.y - c.stations[a.mode].y) < 30); if (!from) return '정류장/역 근처가 아닙니다.'; G.Net.send(p.id, { t: 'transit', mode: a.mode, cid: from.id, list: RT.transitDests(p, a.mode, from) }); },
+  gov(p, a) { return RT.govAct(p, a); },
   hjump(p, a) { return RT.hyperJump(p, +a.x, +a.y); },
   emergency(p) { return RT.emergency(p); },
   msUse(p) { return RT.msUse(p); },
