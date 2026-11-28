@@ -264,7 +264,45 @@
     }
     Object.assign(World, { seed, tiles, bh, bht, el, vh, prov, cities, adj: adj.map((s) => [...s]), borders, coastal: water.map((w) => w > 3000), sea });
     World.ownerDirty = true;
+    World.bht0 = bht.slice(); World.devApplied = {}; World._dev = null;
   };
+  // 도시 발전 단계 (0~5): 건물 높이 배율 + 교외 확장
+  World.DEV_MUL = [0.45, 0.7, 1, 1.35, 1.75, 2.2];
+  World.devIndex = function () {
+    if (World._dev) return World._dev;
+    const { tiles, prov, cities } = World, D = { build: cities.map(() => []), exp: cities.map(() => []), orig: {} };
+    for (const c of cities) {
+      const rr = c.rr + 7, cand = [];
+      for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) {
+        const x = c.x + dx, y = c.y + dy; if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
+        const i = y * W + x, d = Math.hypot(dx, dy);
+        if (prov[i] !== c.id || d > rr) continue;
+        if (tiles[i] === TT.BUILD) { D.build[c.id].push(i); continue; }
+        if (d < c.rr || (dx > 0 && Math.abs(dy) < 5)) continue;
+        const t = tiles[i];
+        if (t !== TT.GRASS && t !== TT.DESERT && t !== TT.TUNDRA && t !== TT.FOREST) continue;
+        const nb = [i - 1, i + 1, i - W, i + W].some((j) => tiles[j] === TT.ROAD || tiles[j] === TT.BUILD);
+        if (nb) cand.push(i);
+      }
+      cand.sort((a, b) => G.hash(a, c.id, 77) - G.hash(b, c.id, 77));
+      D.exp[c.id] = cand.slice(0, 70);
+    }
+    return (World._dev = D);
+  };
+  World.applyDev = function (pid, lvl) {
+    lvl = G.clamp(lvl | 0, 0, 5);
+    if (World.devApplied[pid] === lvl) return false;
+    World.devApplied[pid] = lvl;
+    const D = World.devIndex(), m = World.DEV_MUL[lvl], { tiles, bht, bht0 } = World;
+    for (const i of D.build[pid]) if (tiles[i] === TT.BUILD) bht[i] = Math.min(250, Math.max(4, Math.round(bht0[i] * m)));
+    const nExp = lvl * 14;
+    D.exp[pid].forEach((i, k) => {
+      if (k < nExp) { if (tiles[i] !== TT.BUILD && tiles[i] !== TT.RUBBLE) { D.orig[i] = tiles[i]; tiles[i] = TT.BUILD; bht0[i] = 6 + (G.hash(i, 5, 9) % 10); bht[i] = Math.round(bht0[i] * Math.max(1, m * 0.8)); } else if (tiles[i] === TT.BUILD && D.orig[i] !== undefined) bht[i] = Math.round(bht0[i] * Math.max(1, m * 0.8)); }
+      else if (D.orig[i] !== undefined && tiles[i] === TT.BUILD) { tiles[i] = D.orig[i]; bht[i] = 0; delete D.orig[i]; }
+    });
+    return true;
+  };
+  World.devTiles = (pid) => { const D = World.devIndex(); return D.build[pid].concat(D.exp[pid]); };
 
   World.tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? TT.WATER : World.tiles[ty * W + tx]);
   World.tileAt = (x, y) => World.tile(Math.floor(x / T), Math.floor(y / T));

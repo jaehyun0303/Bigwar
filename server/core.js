@@ -41,6 +41,7 @@ function boot() {
   G.S.players = G.S.players || {};
   G.S.destroyed = G.S.destroyed || [];
   for (const i of G.S.destroyed) { G.World.tiles[i] = G.World.TT.RUBBLE; G.World.bht[i] = 0; }
+  Sim.updateDev();
   G.S.orders = G.S.orders || [];
   G.S.chat = G.S.chat || [];
   for (const n of G.S.nations) { n.posts = n.posts || {}; n.frontPri = n.frontPri || {}; n.frontPosture = n.frontPosture || {}; if (n.policy.autoAir === undefined) n.policy.autoAir = true; }
@@ -111,15 +112,15 @@ function snapFor(p, lastTm) {
   }
   for (const v of RT.vehicles) {
     const air = v.d.kind !== 'ground' && v.d.kind !== 'ship';
-    const R = v.fortress ? 9000 : air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
+    const R = v.fortress || v.sat !== undefined || v.d.giant ? 9000 : air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
     if (Math.abs(v.x - cx) > R || Math.abs(v.y - cy) > R) continue;
     const q = v.q ? [r2(v.q.x * 100) / 100, r2(v.q.y * 100) / 100, r2(v.q.z * 100) / 100, r2(v.q.w * 100) / 100] : null;
-    e.push(['v', v.id, v.vt, r1(v.x), r1(v.y), r1(v.z), r2(v.yaw), r2(v.pitch), r2(v.roll), r2(v.turret), r2(v.gunPitch), r2(v.hp / v.maxHp), v.fac === null ? -1 : v.fac, (v.driver ? 1 : 0) | (v.ai ? 2 : 0) | (v.flight ? 4 : 0) | (v.hitT > 0 ? 8 : 0), r1(v.spd), v.color, q, v.driver && v.driver.name ? v.driver.name : v.flight ? '#' + v.flight + '-' + v.slot : '']);
+    e.push(['v', v.id, v.vt, r1(v.x), r1(v.y), r1(v.z), r2(v.yaw), r2(v.pitch), r2(v.roll), r2(v.turret), r2(v.gunPitch), r2(v.hp / v.maxHp), v.fac === null ? -1 : v.fac, (v.driver ? 1 : 0) | (v.ai ? 2 : 0) | (v.flight ? 4 : 0) | (v.hitT > 0 ? 8 : 0) | (v.shieldOn ? 16 : 0), r1(v.spd), v.color, q, v.driver && v.driver.name ? v.driver.name : v.flight ? '#' + v.flight + '-' + v.slot : '']);
   }
   const pr = [];
   for (const q of RT.projs) {
     if (Math.abs(q.x - cx) > 1600 || Math.abs(q.y - cy) > 1600) continue;
-    pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav', 'jugg'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
+    pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav', 'jugg', 'sbeam'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
   }
   const fx = RT.fx.filter((f) => f.tm > lastTm && Math.abs(f.x - cx) < 3000 && Math.abs(f.y - cy) < 3000).map((f) => [f.k, r1(f.x), r1(f.y), r1(f.z), f.r || f.vt || 0, f.yaw || f.id || 0]);
   const pk = RT.pickups.filter((k) => Math.abs(k.x - cx) < 300 && Math.abs(k.y - cy) < 300).map((k) => [k.id, r1(k.x), r1(k.y), r1(k.z)]);
@@ -193,7 +194,7 @@ const ACTS = {
     let v;
     if (d.kind === 'ship' && d.grav) {
       v = RT.mkVehicle(a.v, c.armory.x, c.armory.y, 0, p.nation, a.lo, n);
-      v.z = G.World.surface(v.x, v.y) + 40;
+      v.z = G.World.surface(v.x, v.y) + (d.giant ? 250 : 40);
     } else if (d.kind === 'ship') {
       if (!c.port) { n.stock[u] += 1; return '이 도시에는 항구가 없습니다.'; }
       v = RT.mkVehicle(a.v, c.port.x, c.port.y, c.port.yaw, p.nation, a.lo, n);
@@ -282,6 +283,7 @@ const ACTS = {
   allyCall(p, a) { const n = leaderN(p), al = n && Sim.allianceOf(n.id), e = G.S.nations[+a.v]; if (!al || !e) return '오류'; let k = 0; for (const m of al.members) { const x = Sim.N(m); if (m !== n.id && !Sim.atWar(m, e.id) && !x.leaderPid) { Sim.declareWar(x, e, '(' + al.name + ' 참전 요청)', true); k++; } } return k ? null : '참전할 수 있는 동맹국이 없습니다.'; },
   expedition(p) { const n = leaderN(p); if (!n) return '국가 원수만 가능합니다.'; if (!n.techs.spc_xeno) return '우주 개발 → 외계 문명 접촉 기술이 필요합니다.'; if (Sim.alien().fallen) return '외계 제국은 이미 몰락했습니다.'; n.expedition = !n.expedition; Sim.log(n.expedition ? '🚀 ' + n.name + '이(가) ' + Sim.alien().name + '에 대한 우주 원정을 개시했습니다!' : '🛰 ' + n.name + '이(가) 우주 원정을 중단했습니다.', 'major', Sim.alive().map((x) => x.id)); },
   strike(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; return Sim.missileStrike(n, pr, a.u); },
+  sat(p, a) { return RT.satAct(p, a); },
   orbit(p, a) {
     const n = P.nation(p), c = nearCity(p, 'armory', 60, true), h = p._e;
     if (!n || !c) return '자국 병기창에서만 궤도 발사할 수 있습니다.';
@@ -327,7 +329,7 @@ ACTS.admin = function (p, a) {
       if (!n) return '소속 국가가 없습니다.';
       const list = v === 'all' ? G.TECHS : v === 'nofut' ? G.TECHS.filter((t) => t.br !== 'fut') : G.TECH[v] ? [G.TECH[v]] : [];
       const addReq = (t) => { if (n.techs[t.id]) return; t.req.forEach((r) => addReq(G.TECH[r])); n.techs[t.id] = true; };
-      list.forEach(addReq); n._eff = null; Sim.autoProd(n);
+      list.forEach(addReq); n._eff = null; Sim.autoProd(n); Sim.updateDev();
       return say('기술 해금: ' + (v === 'all' ? '전체' : v === 'nofut' ? '현대까지' : G.TECH[v] ? G.TECH[v].name : '?'));
     }
     case 'stock': if (!n || !G.UNITS[a.u]) return '국가/부대 오류'; n.stock[a.u] = (n.stock[a.u] || 0) + (+v || 1); return say(G.UNITS[a.u].name + ' +' + (+v || 1));
@@ -336,11 +338,13 @@ ACTS.admin = function (p, a) {
       if (!d || !h) return '장비 오류';
       if (h.veh) RT.exitVehicle(h.veh, true);
       let x = h.x + Math.cos(h.yaw) * 12, y = h.y + Math.sin(h.yaw) * 12;
-      if (d.kind === 'ship') { const w = G.World.isWater(h.x, h.y) ? { x: h.x, y: h.y } : G.World.randomWater(h.x, h.y, 50, 4000); if (!w) return '근처에 바다가 없습니다.'; x = w.x; y = w.y; }
+      if (d.kind === 'ship' && d.grav) { x = h.x; y = h.y; }
+      else if (d.kind === 'ship') { const w = G.World.isWater(h.x, h.y) ? { x: h.x, y: h.y } : G.World.randomWater(h.x, h.y, 50, 4000); if (!w) return '근처에 바다가 없습니다.'; x = w.x; y = w.y; }
       const veh = RT.mkVehicle(v, x, y, h.yaw, p.nation, a.lo || 'aa', n);
       veh.keep = true;
       if (d.kind === 'jet') { veh.z = G.World.surface(x, y) + 500; veh.spd = d.speed * 0.6; veh.thr = 0.7; RT.setEuler(veh); }
       if (d.kind === 'heli') veh.z = G.World.surface(x, y) + 2;
+      if (d.grav) veh.z = G.World.surface(x, y) + (d.giant ? 250 : 40);
       h.x = veh.x; h.y = veh.y;
       RT.enterVehicle(h, veh);
       return say(d.name + ' 소환');

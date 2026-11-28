@@ -265,6 +265,37 @@
     $('panel').classList.remove('hidden');
     UI.renderPanel();
   };
+  // ------------------------------------------------------------ 반중력 위성 태블릿
+  UI.canSat = () => { const n = myNation(), p = me(); return !!(n && p && n.techs.fut_gravsat && (n.leaderPid === p.id || (n.sat && n.sat.ops.includes(p.id)))); };
+  UI.openSat = function () {
+    const n = myNation(), p = me();
+    if (!n || !n.techs.fut_gravsat) return UI.toast('반중력 위성이 없습니다. (테크: 미래 과학 → 반중력 위성)', 'bad');
+    if (!UI.canSat()) return UI.toast('위성 조종 권한이 없습니다. 국가 원수에게 요청하세요.', 'bad');
+    const st = n.sat || { energy: 0, x: 0, y: 0, shield: true, auto: true, ops: [] }, lead = n.leaderPid === p.id;
+    let h = '<h2>🛰 반중력 위성 태블릿 — ' + e(n.name) + '</h2><div class="sattab"><div><canvas id="satmap" width="360" height="360"></canvas><p class="hint">지도를 클릭하면 위성이 그 지점 상공으로 초고속 이동합니다.</p></div><div>';
+    h += '<div class="card"><h3>상태</h3>에너지 ' + Math.round(st.energy) + ' / 1000' + bar(st.energy, 1000, '#3aa8ff') + '<p>방어막 ' + (st.shield ? '🛡 전개 (위성 아래 반경 240m의 적 공격 흡수)' : '해제') + ' · 자동 방어 ' + (st.auto ? '켜짐' : '꺼짐') + '</p></div>';
+    h += '<div class="card"><h3>기동</h3>' + btn('satOp', 'call', '📍 내 위치로 호출') + btn('satOp', 'shield', st.shield ? '🛡 방어막 해제' : '🛡 방어막 전개') + btn('satOp', 'auto', st.auto ? '자동 방어 끄기' : '자동 방어 켜기') + '</div>';
+    h += '<div class="card"><h3>🌀 텔레포트 장치</h3>' + btn('satOp', 'tele', '위성 아래로 순간이동 (에너지 60)') + '<p class="hint">분대원도 함께 이동. 차량(지상·헬기)에 탄 채로도 가능.</p></div>';
+    h += '<div class="card"><h3>📦 물자 이동 장치</h3>' + btn('satOp', 'supply', '보급 빔 — 위성 아래 아군 치료·재보급 (150)') + '<div>' + G.MIL_VEHICLES.filter((k) => { const d = G.VEHICLES[k]; return d.kind === 'ground' || d.kind === 'heli'; }).filter((k) => G.VEHICLES[k].units.some((u) => (n.stock[u] || 0) >= 1)).map((k) => btn('satDrop', k, '⬇ ' + e(G.VEHICLES[k].name))).join('') + '</div><p class="hint">국가 재고의 장비를 위성 아래로 전송 (에너지 200).</p></div>';
+    h += '<div class="card"><h3>⚡ 공격 장치 — 푸른 에너지 캐논</h3><p><b>H</b> (모바일: 위성포 버튼) — 조준점에 포격. 멀면 위성이 자동으로 날아가 쏩니다. 발당 에너지 40.</p></div>';
+    if (lead) h += '<div class="card"><h3>🔑 태블릿 권한</h3>' + (S().players.filter((q) => q.nation === n.id && q.id !== p.id).map((q) => '<div>' + e(q.name) + ' (' + G.RANKS[q.rank].name + ')' + (q.on ? ' 🟢' : '') + ' ' + (st.ops.includes(q.id) ? btn('satRevoke', q.id, '권한 회수', false, 'danger') : btn('satGrant', q.id, '권한 부여')) + '</div>').join('') || '<p class="hint">권한을 줄 자국 플레이어가 없습니다.</p>') + '</div>';
+    h += '</div></div>';
+    UI.modal(h, 'sat');
+    UI.drawSatMap();
+    const cv = $('satmap');
+    cv.onclick = (ev) => { const r = cv.getBoundingClientRect(), Wd = G.World; act('sat', { op: 'move', x: ((ev.clientX - r.left) / r.width) * Wd.PW, y: ((ev.clientY - r.top) / r.height) * Wd.PH }); UI.toast('🛰 위성 이동', 'info'); };
+  };
+  UI.drawSatMap = function () {
+    const cv = $('satmap'); if (!cv) return;
+    const c = cv.getContext('2d'), Wd = G.World, n = myNation(), m = G.Client.me, sz = cv.width, k = sz / Wd.PW;
+    c.imageSmoothingEnabled = false; c.drawImage(UI.ownerMap(), 0, 0, sz, sz);
+    if (m) { c.fillStyle = '#ffd700'; c.beginPath(); c.arc(m.x * k, m.y * k, 4, 0, 7); c.fill(); }
+    let sx = n && n.sat ? n.sat.x : 0, sy = n && n.sat ? n.sat.y : 0;
+    for (const r of G.Client.ents.values()) if (r.vt === 'gravsat' && r.fac === (n && n.id) && r.pos) { sx = r.pos.x; sy = r.pos.y; }
+    c.strokeStyle = '#3aa8ff'; c.lineWidth = 2; c.beginPath(); c.arc(sx * k, sy * k, 7, 0, 7); c.stroke(); c.fillStyle = '#aee8ff'; c.fillRect(sx * k - 2, sy * k - 2, 4, 4);
+    c.font = 'bold 11px sans-serif'; c.fillStyle = '#aee8ff'; c.fillText('🛰', sx * k + 8, sy * k - 6);
+  };
+  setInterval(() => { if (UI.modalKind === 'sat' && !$('modal').classList.contains('hidden')) UI.drawSatMap(); }, 300);
   UI.closeAll = function () { UI.open = false; $('panel').classList.add('hidden'); $('modal').classList.add('hidden'); $('bigmap').classList.add('hidden'); };
   UI.anyOpen = () => UI.open || !$('modal').classList.contains('hidden') || !$('bigmap').classList.contains('hidden');
   UI.onState = function () {
@@ -272,6 +303,7 @@
     if (!$('bigmap').classList.contains('hidden')) UI.drawBigmap();
     if (UI.modalKind === 'armory' && !$('modal').classList.contains('hidden')) UI.openArmory(UI.ctxCity);
     if (UI.modalKind === 'shop' && !$('modal').classList.contains('hidden')) UI.openShop(UI.ctxCity);
+    if (UI.modalKind === 'sat' && !$('modal').classList.contains('hidden') && !UI.satHover) UI.openSat();
   };
   UI.renderPanel = function (keep) {
     const n = UI.viewN(), body = $('panel-body'), sc = keep ? body.scrollTop : 0;
@@ -573,7 +605,7 @@
     h += '<div class="card"><h3>기술 · 재고</h3>' + btn('adm', 'tech:nofut', '현대 기술 전부') + btn('adm', 'tech:all', '미래 기술까지 전부') + '<br><select id="adm-tech" data-op="tech">' + opt(G.TECHS.map((t) => [t.id, '[' + G.BRANCHES[t.br].name + '] ' + t.name])) + '</select> ' + btn('admSel', 'adm-tech', '해금 (선행 포함)');
     h += '<br><select id="adm-unit">' + opt(G.UNIT_ORDER.map((u) => [u, G.UNITS[u].name])) + '</select> <input id="adm-cnt" type="number" value="10" min="1" style="width:70px"> ' + btn('admStock', '', '재고 지급') + '</div>';
     h += '<div class="card"><h3>국가 · 외교</h3><select id="adm-nat">' + nats + '</select><br>' + btn('admNat', 'join', '이 국가 소속') + btn('admNat', 'war', '선전포고') + btn('admNat', 'peace', '강화') + '<br>' + btn('adm', 'leader:', '내 국가의 지도자 되기');
-    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + btn('adm', 'ufo:', '외계 전투정') + '<h3>우주</h3>' + btn('adm', 'fort:', '👽 궤도 요새 갑판으로 이동') + btn('adm', 'alien:', '외계 제국 몰락 (미래 과학 해금)') + '</div>';
+    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + btn('adm', 'ufo:', '외계 전투정') + '<h3>우주</h3>' + btn('adm', 'tech:fut_gravsat', '🛰 반중력 위성 해금') + btn('adm', 'spawn:skycarrier', '천공 모함 소환') + btn('adm', 'spawn:titan', '타이탄 전함 소환') + btn('adm', 'fort:', '👽 궤도 요새 갑판으로 이동') + btn('adm', 'alien:', '외계 제국 몰락 (미래 과학 해금)') + '</div>';
     h += '<div class="card"><h3>시간</h3>' + btn('adm', 'days:1', '+1일') + btn('adm', 'days:10', '+10일') + btn('adm', 'days:100', '+100일') + '<br><label>하루 길이(초) <input id="adm-ds" type="number" value="' + S().daySec + '" style="width:80px"></label> ' + btn('admDs', '', '적용') + '</div></div>';
     return h;
   };
@@ -581,7 +613,7 @@
   UI.tabs.settings = function () {
     const C = G.Client;
     return '<h2>설정</h2><div class="grid2"><div class="card"><h3>조작</h3><label>마우스 감도 <input type="range" min="0.0005" max="0.006" step="0.0005" value="' + C.sens + '" data-c="sens"></label><label class="chk"><input type="checkbox" data-c="invert"' + (C.invert ? ' checked' : '') + '> 마우스 상하 반전</label><label class="chk"><input type="checkbox" data-c="assist"' + (C.assist ? ' checked' : '') + '> 비행 보조 (전투기가 보는 방향으로 자동 선회, 모바일 권장)</label><p class="hint">서버 하루 = ' + S().daySec + '초 · 다음 날까지 ' + Math.round(S().dayLeft || 0) + '초</p></div>' +
-      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>함선</b>: W/S 기관(전진·후진) · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장 1~4 · 잠수함 Z 잠항 / Space 부상 · 해안 근처에서 E 하선 · 병기창에서 출항, 암시장에서 보트 구매<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 강화갑옷</b>: Space 점프(공중에서 3번 더) · Space 유지 활공 · X 대시 도약 · Z 공간 도약(조준점으로 순간이동) · 무제한<br><b>보병</b>: 우클릭 정조준(줌·탄퍼짐 감소)<br><b>호버탱크·반중력 전투기</b>: B 도약 부스트<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · N 추적 임무 변경 · M 지도 · Enter 채팅(Tab 채널 전환) · ` 관리자(테스트) · 휠 카메라 거리</p></div></div>';
+      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>함선</b>: W/S 기관(전진·후진) · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장 1~4 · 잠수함 Z 잠항 / Space 부상 · 해안 근처에서 E 하선 · 병기창에서 출항, 암시장에서 보트 구매<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 강화갑옷</b>: Space 점프(공중에서 3번 더) · Space 유지 활공 · X 대시 도약 · Z 공간 도약(조준점으로 순간이동) · 무제한<br><b>보병</b>: 우클릭 정조준(줌·탄퍼짐 감소)<br><b>호버탱크·반중력 전투기</b>: B 도약 부스트<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Y 위성 태블릿 · H 위성 포격 · Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · N 추적 임무 변경 · M 지도 · Enter 채팅(Tab 채널 전환) · ` 관리자(테스트) · 휠 카메라 거리</p></div></div>';
   };
 
   // ------------------------------------------------------------ 대화창
@@ -666,6 +698,10 @@
     revolution() { act('revolution', { name: $('revname').value, gov: $('revgov').value }); },
     dropM(v) { act('dropM', { v: +v }); },
     trackM(v) { UI.trackIdx = +v; UI.renderPanel(true); },
+    satOp(v) { act('sat', { op: v }); },
+    satDrop(v) { act('sat', { op: 'drop', v }); },
+    satGrant(v) { act('sat', { op: 'grant', pid: v }); },
+    satRevoke(v) { act('sat', { op: 'revoke', pid: v }); },
     adm(v) { const [op, val] = v.split(':'); act('admin', { op, v: val }); },
     admSel(v) { const el = $(v); const op = el.dataset.op; act('admin', { op, v: el.value, u: el.value }); },
     admStock() { act('admin', { op: 'stock', u: $('adm-unit').value, v: +$('adm-cnt').value }); },

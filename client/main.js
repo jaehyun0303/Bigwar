@@ -95,6 +95,7 @@ function buildWorld(seed) {
   setTimeout(() => {
     G.World.gen(seed);
     if (G.S && G.S.destroyed) for (const i of G.S.destroyed) { G.World.tiles[i] = G.World.TT.RUBBLE; G.World.bht[i] = 0; }
+    if (G.S && G.S.provinces) for (const p of G.S.provinces) G.World.applyDev(p.id, p.dev || 0);
     const Wd = W(), T = Wd.T;
     // ---- 원거리 지형: 전 세계 저해상도 메시 + 개요 텍스처
     const ov = tex(Wd.W, Wd.H, (g) => {
@@ -168,6 +169,7 @@ function chunkTexture(cx, cy) {
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   });
 }
+const a0 = (list) => Math.max(4, list[0][3] * 0.35);
 function buildChunk(cx, cy, detail) {
   const Wd = W(), CH = world.CH, T = Wd.T, TT = Wd.TT;
   const grp = new THREE.Group();
@@ -183,16 +185,36 @@ function buildChunk(cx, cy, detail) {
   if (blds.length) {
     const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
     const im = new THREE.InstancedMesh(geo, buildingMat, blds.length);
-    const tints = [0xd8d4cc, 0xe0d0b8, 0xb8c6d4, 0xcab0a0, 0xaeb6ba, 0xe6ddcc, 0x9aa8b6, 0xc9c1b0];
+    // 시대별 건축 양식: 근대(벽돌·석조) → 현대(콘크리트) → 첨단(유리·강철) → 미래(백색 합금 + 발광)
+    const TINTS = [[0xa8644a, 0xc19a72, 0x9a5a42, 0xcdb894, 0x8f6a4e, 0xb88a66, 0xd2c2a0, 0x946048], [0xd8d4cc, 0xe0d0b8, 0xb8c6d4, 0xcab0a0, 0xaeb6ba, 0xe6ddcc, 0x9aa8b6, 0xc9c1b0], [0x8fa8c0, 0x7f98b0, 0xa8b8c8, 0x6f8aa6, 0xb8c8d8, 0x90a0b0, 0x5f7c9a, 0xc0ccd8], [0xeef3f8, 0xdbe7f1, 0xf6f8fb, 0xcfe2ef, 0xe4ecf4, 0xd6e4ee, 0xf0f6fa, 0xc6dcec]];
+    const eraOf = (i) => { const pr = G.S && G.S.provinces && G.S.provinces[Wd.prov[i]], n = pr && pr.owner >= 0 ? G.S.nations[pr.owner] : null; return n ? G.era(n) : 0; };
+    const acc = [];
     blds.forEach((i, k) => {
       const x = (i % Wd.W) * T + T / 2, y = Math.floor(i / Wd.W) * T + T / 2, inset = 1.5 + (Wd.bh[i] % 4) * 0.6, h = Math.max(2, Math.round(Wd.bht[i] / 3.5)) * 3.5;
+      const era = eraOf(i), tints = TINTS[era];
       mt.makeScale(T - inset * 2, h, T - inset * 2).setPosition(x, Wd.el[i] - 0.5, y);
       im.setMatrixAt(k, mt);
       im.setColorAt(k, col.setHex(tints[Wd.bh[i] % tints.length]));
+      if (era >= 2 && h > 45) acc.push([x, y, Wd.el[i] + h, T - inset * 2, era, h]);
     });
     im.castShadow = im.receiveShadow = true;
     im.computeBoundingSphere();
     grp.add(im);
+    if (acc.length) {
+      // 첨단: 옥상 항공 장애등 · 미래: 발광 띠 + 첨탑
+      const bandM = new THREE.MeshBasicMaterial({ color: 0x5fe0ff }), redM = new THREE.MeshBasicMaterial({ color: 0xff3030 });
+      const fut = acc.filter((a) => a[4] === 3), adv = acc.filter((a) => a[4] === 2);
+      if (adv.length) { const lm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), redM, adv.length); adv.forEach((a, k) => { mt.makeTranslation(a[0], a[2] + 4, a[1]); lm.setMatrixAt(k, mt); }); lm.computeBoundingSphere(); grp.add(lm); const an = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.4, 8, 5), mat('#555'), adv.length); adv.forEach((a, k) => { mt.makeTranslation(a[0], a[2] + 0.5, a[1]); an.setMatrixAt(k, mt); }); an.computeBoundingSphere(); grp.add(an); }
+      if (fut.length) {
+        const bands = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bandM, fut.length * 2);
+        fut.forEach((a, k) => { for (let j = 0; j < 2; j++) { const w = a[3] + 0.6; mt.makeScale(w, 0.8, w).setPosition(a[0], a[2] - a[5] * (0.25 + j * 0.4), a[1]); bands.setMatrixAt(k * 2 + j, mt); } });
+        bands.computeBoundingSphere(); grp.add(bands);
+        const sp = new THREE.InstancedMesh(new THREE.ConeGeometry(2, 18, 6), mat('#e8f0f8', { metalness: 0.6, roughness: 0.3 }), fut.length);
+        fut.forEach((a, k) => { mt.makeTranslation(a[0], a[2] + 8.5, a[1]); sp.setMatrixAt(k, mt); }); sp.computeBoundingSphere(); grp.add(sp);
+        const rings = new THREE.InstancedMesh(new THREE.TorusGeometry(a0(fut), 0.5, 6, 24), bandM, fut.length);
+        fut.forEach((a, k) => { mt.makeRotationX(Math.PI / 2).setPosition(a[0], a[2] + 14, a[1]); rings.setMatrixAt(k, mt); }); rings.computeBoundingSphere(); grp.add(rings);
+      }
+    }
   }
   // 잔해
   const rub = [];
@@ -350,15 +372,34 @@ const CIV = ['#d8c3a5', '#8e8d8a', '#e98074', '#e85a4f', '#7395ae', '#557a95', '
 const CARS = ['#a31d1d', '#1f4e8c', '#d4b106', '#e6e6e6', '#22272e', '#0f7a6a', '#6a2f8a', '#c45a10'];
 const WLEN = [0.35, 0.9, 1.1, 0.6, 0.85, 1.0, 1.3, 1.0, 0.9, 1.4, 1.1];
 
+const humanEra = (role, fac) => (role === 1 || role === 3 || fac === -7 || !(fac >= 0) || !G.S || !G.S.nations[fac] ? -1 : G.era(G.S.nations[fac]));
 function mkHuman(role, fac, colorIdx) {
-  const g = new THREE.Group();
-  const uni = role === 1 ? CIV[colorIdx % 8] : role === 3 ? '#2b2b2b' : new THREE.Color(natColor(fac)).lerp(new THREE.Color('#4a5a3a'), 0.55).getStyle();
-  const m = mat(uni);
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.55, 4, 8), m); torso.position.y = 1.15; torso.castShadow = true;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), mat('#d9b38c')); head.position.y = 1.67; head.castShadow = true;
+  const g = new THREE.Group(), era = humanEra(role, fac), alien = fac === -7;
+  const nc = new THREE.Color(natColor(fac));
+  const uni = alien ? '#3a2f4a' : role === 1 ? CIV[colorIdx % 8] : role === 3 ? '#2b2b2b'
+    : era <= 0 ? nc.clone().lerp(new THREE.Color('#5a5a3a'), 0.6).getStyle()
+    : era === 1 ? nc.clone().lerp(new THREE.Color('#4a5a3a'), 0.55).getStyle()
+    : era === 2 ? nc.clone().lerp(new THREE.Color('#2c3036'), 0.7).getStyle()
+    : nc.clone().lerp(new THREE.Color('#dfe6ee'), 0.65).getStyle();
+  const m = mat(uni, era === 3 ? { metalness: 0.5, roughness: 0.3 } : era === 2 ? { roughness: 0.5, metalness: 0.2 } : undefined);
+  const bulk = era === 3 ? 1.22 : era === 2 ? 1.08 : 1;
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24 * bulk, 0.55, 4, 8), m); torso.position.y = 1.15; torso.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), mat(alien ? '#7fd8a0' : '#d9b38c')); head.position.y = 1.67; head.castShadow = true;
   g.add(torso, head);
-  if (role !== 1) { const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(role === 3 ? '#111' : '#3a4630')); helmet.position.y = 1.7; g.add(helmet); }
-  const legM = mat(role === 1 ? '#2d3540' : '#3b4230');
+  const glowC = era === 3 ? 0x55e6ff : 0x55ff99;
+  if (alien || era === 3) {
+    const hm = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 8), m); hm.position.y = 1.68; g.add(hm);
+    const visor = box(0.06, 0.07, 0.26, new THREE.MeshBasicMaterial({ color: glowC })); visor.position.set(0.16, 1.69, 0); g.add(visor);
+    const core = box(0.05, 0.12, 0.12, new THREE.MeshBasicMaterial({ color: glowC })); core.position.set(0.27, 1.25, 0); g.add(core);
+    for (const z of [-0.3, 0.3]) { const sh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), m); sh.position.set(0, 1.42, z); sh.scale.set(1, 0.7, 1); g.add(sh); }
+    if (!alien && G.S.nations[fac] && G.S.nations[fac].techs.fut_gravpack) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 6, 20), new THREE.MeshBasicMaterial({ color: 0x66ccff })); ring.position.set(-0.3, 1.25, 0); ring.rotation.y = Math.PI / 2; g.add(ring); }
+  } else if (role !== 1) {
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(role === 3 ? '#111' : era === 2 ? '#22262b' : era === 0 ? '#4a4a32' : '#3a4630')); helmet.position.y = 1.7; g.add(helmet);
+    if (era >= 1) { const vest = box(0.36, 0.42, 0.5, mat(era === 2 ? '#1b1e22' : '#3d4532')); vest.position.y = 1.22; g.add(vest); }
+    if (era === 2) { const vz = box(0.05, 0.06, 0.24, mat('#0b0d10', { metalness: 0.8, roughness: 0.1 })); vz.position.set(0.14, 1.69, 0); g.add(vz); for (const z of [-0.3, 0.3]) { const pad = box(0.2, 0.1, 0.16, mat('#1b1e22')); pad.position.set(0, 1.42, z); g.add(pad); } }
+    if (era === 0) { const strap = box(0.42, 0.06, 0.06, mat('#5a4630')); strap.position.set(0, 1.2, 0); strap.rotation.x = 0.7; g.add(strap); }
+  }
+  const legM = mat(role === 1 ? '#2d3540' : alien ? '#2a2236' : era === 3 ? uni : era === 2 ? '#24282d' : era === 0 ? '#4a4632' : '#3b4230', era === 3 ? { metalness: 0.5, roughness: 0.3 } : undefined);
   const l1 = box(0.16, 0.8, 0.16, legM), l2 = box(0.16, 0.8, 0.16, legM);
   l1.geometry.translate(0, -0.4, 0); l1.position.set(0, 0.82, -0.12); l2.position.set(0, 0.82, 0.12);
   l2.geometry = l1.geometry;
@@ -374,12 +415,60 @@ function mkHuman(role, fac, colorIdx) {
   return g;
 }
 
+// 거대 함선 디테일 (천공 모함 · 타이탄)
+function giantDetail(g, vt, L, Wd, H, metal, glow) {
+  const dark = mat(vt === 'titan' ? '#77818f' : '#4a525e', { metalness: 0.5, roughness: 0.4, emissive: '#1a2230' }), lightM = new THREE.MeshBasicMaterial({ color: 0xbfe8ff });
+  const mt = new THREE.Matrix4();
+  if (vt === 'skycarrier') {
+    const deckTex = tex(1024, 256, (c, w, h) => { c.fillStyle = '#2f353d'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e8e8e8'; c.lineWidth = 4; c.setLineDash([40, 26]); for (const yy of [0.3, 0.7]) { c.beginPath(); c.moveTo(30, h * yy); c.lineTo(w - 30, h * yy); c.stroke(); } c.setLineDash([]); c.fillStyle = '#d9c94a'; c.fillRect(w - 160, h * 0.48, 140, 6); c.font = 'bold 120px sans-serif'; c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillText('01', w * 0.1, h * 0.62); });
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(L * 0.95, 4, Wd * 0.9), [dark, dark, new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.9 }), dark, dark, dark]); deck.position.y = H * 0.36; g.add(deck);
+    const isl = box(L * 0.1, H * 0.6, Wd * 0.12, metal); isl.position.set(-L * 0.05, H * 0.66, -Wd * 0.36); g.add(isl);
+    const mast = cyl(1.5, 2, H * 0.5, metal); mast.position.set(-L * 0.05, H * 1.2, -Wd * 0.36); g.add(mast);
+    for (const [x, z] of [[L * 0.3, Wd * 0.42], [L * 0.3, -Wd * 0.42], [-L * 0.3, Wd * 0.42], [-L * 0.3, -Wd * 0.42]]) {
+      const pod = cyl(Wd * 0.2, Wd * 0.22, H * 0.25, dark, 24); pod.position.set(x, -H * 0.05, z * 1.15); g.add(pod);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(Wd * 0.21, 2.2, 8, 40), glow); ring.rotation.x = Math.PI / 2; ring.position.set(x, -H * 0.2, z * 1.15); g.add(ring);
+      const disk = new THREE.Mesh(new THREE.CircleGeometry(Wd * 0.19, 32), new THREE.MeshBasicMaterial({ color: 0x55ccff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })); disk.rotation.x = Math.PI / 2; disk.position.set(x, -H * 0.21, z * 1.15); g.add(disk);
+    }
+    for (let k = 0; k < 6; k++) { const j = box(16, 2.5, 11, mat('#7f8890')); j.position.set(-L * 0.38 + k * 22, H * 0.36 + 3, Wd * 0.3); g.add(j); }
+  } else {
+    // 타이탄: 쐐기형 선체 + 척추 + 엔진 열 + 창문 불빛
+    const sh = new THREE.Shape(); sh.moveTo(L * 0.5, 0); sh.lineTo(-L * 0.45, Wd * 0.5); sh.lineTo(-L * 0.5, Wd * 0.3); sh.lineTo(-L * 0.5, -Wd * 0.3); sh.lineTo(-L * 0.45, -Wd * 0.5); sh.lineTo(L * 0.5, 0);
+    const wedge = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: H * 0.25, bevelEnabled: true, bevelSize: 6, bevelThickness: 6, bevelSegments: 1 }), dark); wedge.geometry.rotateX(-Math.PI / 2); wedge.position.y = H * 0.12; g.add(wedge);
+    const spine = box(L * 0.7, H * 0.25, Wd * 0.18, metal); spine.position.set(-L * 0.08, H * 0.48, 0); g.add(spine);
+    const tower = box(L * 0.08, H * 0.5, Wd * 0.12, metal); tower.position.set(-L * 0.28, H * 0.78, 0); g.add(tower);
+    const bridge = box(L * 0.1, H * 0.06, Wd * 0.2, new THREE.MeshBasicMaterial({ color: 0x88ccff })); bridge.position.set(-L * 0.26, H * 1.02, 0); g.add(bridge);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) { const e = new THREE.Mesh(new THREE.CylinderGeometry(H * 0.07, H * 0.09, 14, 16), glow); e.rotation.z = Math.PI / 2; e.position.set(-L * 0.5 - 4, H * 0.1 + r * H * 0.15, (c - 2) * Wd * 0.13); g.add(e); }
+    const bow = new THREE.Mesh(new THREE.SphereGeometry(H * 0.12, 16, 10), new THREE.MeshBasicMaterial({ color: 0x66ccff })); bow.position.set(L * 0.42, H * 0.25, 0); g.add(bow);
+    const n = 600, wl = new THREE.InstancedMesh(new THREE.BoxGeometry(3, 1.4, 0.4), lightM, n);
+    for (let k = 0; k < n; k++) { const x = -L * 0.45 + ((G.hash(k, 1, 3) % 1000) / 1000) * L * 0.85, side = k % 2 ? 1 : -1, half = Wd * 0.5 * (1 - (x + L * 0.45) / (L * 0.95)) + 2; mt.makeRotationY(side > 0 ? 0 : Math.PI).setPosition(x, H * 0.15 + ((G.hash(k, 2, 3) % 100) / 100) * H * 0.2, side * half); wl.setMatrixAt(k, mt); }
+    g.add(wl);
+    for (let k = 0; k < 8; k++) { const bt = box(14, 6, 10, metal); bt.position.set(L * 0.2 - k * L * 0.07, H * 0.42, (k % 2 ? 1 : -1) * Wd * 0.16); g.add(bt); }
+  }
+}
 function mkVehicle(vt, fac, colorIdx) {
   const d = G.VEHICLES[vt], g = new THREE.Group(), u = {};
   const mil = new THREE.Color(natColor(fac)).lerp(new THREE.Color('#5b6246'), 0.6).getStyle();
   const camo = mat(vt === 'car' ? CARS[colorIdx % 8] : mil, { roughness: vt === 'car' ? 0.3 : 0.8, metalness: vt === 'car' ? 0.5 : 0.1 });
   const darkM = mat('#1d1d1d'), glass = mat('#1c2a36', { roughness: 0.1, metalness: 0.8 });
   const L = d.L, Wd = d.W, H = d.H;
+  if (d.kind === 'sat') {
+    const hull = mat('#e8eef6', { metalness: 0.6, roughness: 0.25 }), blue = new THREE.MeshBasicMaterial({ color: 0x3aa8ff, fog: false }), cyan = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, fog: false });
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(7, 0), hull); core.scale.y = 1.4; g.add(core);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(3.5, 16, 10), cyan); orb.position.y = -8; g.add(orb);
+    const spin = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(20, 1.4, 8, 48), blue); ring.rotation.x = Math.PI / 2; spin.add(ring);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(14, 0.8, 6, 40), cyan); ring2.rotation.x = Math.PI / 2; ring2.position.y = -3; spin.add(ring2);
+    for (let k = 0; k < 4; k++) { const a = (k / 4) * 6.283; const arm = box(14, 0.8, 1.2, hull); arm.position.set(Math.cos(a) * 13, 0, Math.sin(a) * 13); arm.rotation.y = -a; spin.add(arm); const pan = box(7, 0.3, 10, mat('#1a3a6a', { metalness: 0.8, roughness: 0.2 })); pan.position.set(Math.cos(a) * 24, 0, Math.sin(a) * 24); pan.rotation.y = -a; spin.add(pan); }
+    g.add(spin);
+    const body = new THREE.Group(); [core, orb, spin].forEach((o) => body.add(o)); body.scale.setScalar(2.2); g.add(body);
+    const beamGeo = new THREE.CylinderGeometry(3, 26, 1, 24, 1, true); beamGeo.translate(0, -0.5, 0);
+    const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0x3aa8ff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); g.add(beam);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(240, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x55aaff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    g.add(dome);
+    const l = new THREE.PointLight(0x55aaff, 30, 400, 2); l.position.y = -10; g.add(l);
+    g.userData = { sat: true, spin, beam, dome };
+    return g;
+  }
   if (d.kind === 'static') {
     const am = mat('#3a2f4a', { metalness: 0.7, roughness: 0.3 }), gl = new THREE.MeshBasicMaterial({ color: 0x55ff99 });
     if (vt === 'acore') {
@@ -421,6 +510,7 @@ function mkVehicle(vt, fac, colorIdx) {
       if (jc) { const tip = new THREE.Mesh(new THREE.SphereGeometry(3.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff2020 })); tip.position.x = bl; piv.add(tip); }
       t.add(piv); g.add(t); u.turret = t; u.barrel = piv;
       u.ship = true; u.grav = true;
+      if (d.giant) giantDetail(g, vt, L, Wd, H, metal, glow);
     } else if (vt === 'sub') {
       const hull = new THREE.Mesh(new THREE.CapsuleGeometry(Wd / 2, L * 0.8, 6, 16), black); hull.rotation.z = Math.PI / 2; hull.position.y = 0; g.add(hull);
       const sail = box(L * 0.12, H * 0.55, 1.6, black); sail.position.set(L * 0.15, Wd / 2 + H * 0.2, 0); g.add(sail);
@@ -532,6 +622,13 @@ function mkVehicle(vt, fac, colorIdx) {
   return g;
 }
 function mkProj(kind) {
+  if (kind === 11) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 26, 10), new THREE.MeshBasicMaterial({ color: 0xaee8ff })); m.rotation.x = Math.PI / 2;
+    const g = new THREE.Group(); g.add(m);
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x2a8cff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); gl.scale.setScalar(16); g.add(gl);
+    const l = new THREE.PointLight(0x3a9cff, 60, 200, 2); g.add(l);
+    return g;
+  }
   if (kind === 10) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(4, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
     const g1 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xff3020, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g1.scale.setScalar(40); m.add(g1);
@@ -607,6 +704,14 @@ function onFx(f) {
     const me = C.me;
     if (me && Math.hypot(me.x - x, me.y - y) < 3000) { G.UI.toast(f[5] === 1 ? '⚠ 저거넛 캐논이 날아옵니다! ' + r + '초 — 대피하세요!' : '⚠ 미사일 접근! ' + r + '초 후 탄착', 'bad'); Audio.siren(); }
   }
+  else if (k === 'ab') { for (let i = 0; i < 8; i++) puff(x + G.rand(-r, r) * 0.3, y + G.rand(-r, r) * 0.3, z + G.rand(-r, r) * 0.3, { color: i % 2 ? 0xaee8ff : 0x3a8cff, add: true, op: 0.9, size: r * 0.6 + 2, life: 0.4, grow: 2, vz: 0 }); flash(x, y, z, 40, 60); Audio.zap(d, 300, 80); }
+  else if (k === 'tb') {
+    const hgt = Math.max(40, r || 650), bm = new THREE.Mesh(new THREE.CylinderGeometry(4, 6, hgt, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x66c8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    bm.position.set(x, z + hgt / 2, y); scene.add(bm);
+    for (let i = 0; i < 16; i++) puff(x + G.rand(-4, 4), y + G.rand(-4, 4), z + G.rand(0, 4), { color: 0x9fe0ff, add: true, op: 1, size: 3, life: 0.8, grow: 2, vz: G.rand(2, 12) });
+    let o = 0.85; const iv = setInterval(() => { o -= 0.05; bm.material.opacity = o; bm.scale.x = bm.scale.z = 1 + (0.85 - o) * 2; if (o <= 0) { clearInterval(iv); scene.remove(bm); bm.geometry.dispose(); } }, 40);
+    flash(x, y, z + 5, 80, 80); Audio.zap(d, 600, 200);
+  }
   else if (k === 'tr') puff(x, y, z, { color: 0x55ccff, add: true, op: 0.8, size: 1.4, life: 0.35, grow: 1.5, vz: 0 });
   else if (k === 'wp') { for (let i = 0; i < 14; i++) puff(x + G.rand(-3, 3), y + G.rand(-3, 3), z + G.rand(-1, 2), { color: i % 2 ? 0xffffff : 0x55aaff, add: true, op: 1, size: 2 + Math.random() * 3, life: 0.6, grow: 3, vz: G.rand(-1, 3) }); flash(x, y, z, 60, 40); Audio.zap(d, 900, 120); }
   else if (k === 'gv') { for (let i = 0; i < 12; i++) puff(x + G.rand(-r, r) * 0.5, y + G.rand(-r, r) * 0.5, z + G.rand(0, r * 0.5), { color: 0xa040ff, add: true, op: 0.9, size: r * 0.5, life: 0.7, grow: 2.5, vz: 6 }); flash(x, y, z, 30, 50); Audio.zap(d, 200, 60); }
@@ -668,10 +773,11 @@ function updateEntities(now) {
     seen.add(id);
     const a = s0.map.get(id) || b;
     let r = C.ents.get(id);
-    if (!r || r.sig !== b[0] + (b[0] === 'v' ? b[2] : b[9])) {
+    const sig = b[0] === 'v' ? 'v' + b[2] : 'h' + b[9] + ':' + humanEra(b[9], b[8]);
+    if (!r || r.sig !== sig) {
       if (r) scene.remove(r.obj);
       const obj = b[0] === 'h' ? mkHuman(b[9], b[8], typeof b[12] === 'number' ? b[12] : 0) : mkVehicle(b[2], b[12], b[15]);
-      r = { obj, sig: b[0] + (b[0] === 'v' ? b[2] : b[9]), type: b[0], fac: b[0] === 'h' ? b[8] : b[12] };
+      r = { obj, sig, type: b[0], fac: b[0] === 'h' ? b[8] : b[12] };
       scene.add(obj);
       C.ents.set(id, r);
     }
@@ -708,6 +814,12 @@ function updateEntities(now) {
       if (u.turret) u.turret.rotation.y = -G.angNorm(lerpA(a[9], b[9], k) - lerpA(a[6], b[6], k));
       if (u.barrel) u.barrel.rotation.z = u.launcher ? 0.6 : b[10];
       if (u.ring) u.ring.rotation.z += 0.02;
+      if (u.sat) {
+        u.spin.rotation.y += 0.03;
+        const gz = Math.max(W().surface(x, y), W().buildingH(x, y)), hgt = Math.max(1, z - gz);
+        u.beam.scale.y = hgt; u.dome.position.y = -hgt; u.dome.visible = !!(b[13] & 16);
+        u.dome.material.opacity = 0.05 + Math.sin(now * 3) * 0.02;
+      }
       if (u.rotor) { u.rotor.rotation.y += 0.6; u.trotor.rotation.z += 0.8; }
       if (u.ship) {
         o.rotation.z += Math.sin(now * 0.5 + id) * 0.012 * Math.min(1, 40 / d.L);
@@ -780,6 +892,8 @@ addEventListener('keydown', (e) => {
   const panelKey = { Tab: 'nation', KeyT: 'tech', KeyC: 'career', KeyJ: 'missions', KeyK: 'command' }[e.code];
   if (panelKey && !(e.code === 'KeyC' && C.me && C.me.vt)) { e.preventDefault(); if (UI.open && UI.tab === panelKey) UI.closeAll(); else { document.exitPointerLock(); UI.openPanel(panelKey); } return; }
   if (e.code === 'Backquote' && G.S.player && G.S.player.admin) { e.preventDefault(); if (UI.open && UI.tab === 'admin') UI.closeAll(); else { document.exitPointerLock(); UI.openPanel('admin'); } return; }
+  if (e.code === 'KeyY') { e.preventDefault(); if (!$('modal').classList.contains('hidden') && UI.modalKind === 'sat') UI.closeAll(); else { document.exitPointerLock(); UI.openSat(); } return; }
+  if (e.code === 'KeyH') { satFire(); return; }
   if (e.code === 'KeyN' && G.S.player && G.S.player.missions.length > 1) { UI.trackIdx = (UI.trackIdx + 1) % G.S.player.missions.length; return; }
   if (e.code === 'KeyM') { const bm = $('bigmap'); if (bm.classList.contains('hidden')) { document.exitPointerLock(); UI.openBigmap(); } else bm.classList.add('hidden'); return; }
   if (UI.anyOpen()) return;
@@ -818,12 +932,18 @@ function useKey() {
 
 // 조준점: 카메라 중심 광선 → 지형/건물/엔티티
 const camDir = new THREE.Vector3();
+function satFire() {
+  if (!G.UI.canSat()) return G.UI.toast('반중력 위성 조종 권한이 없습니다.', 'bad');
+  if (performance.now() - (C.satT || 0) < 400) return;
+  C.satT = performance.now(); C.satAim = true; const a = aimPoint(); C.satAim = false;
+  G.Net.act('sat', { op: 'fire', x: a[0], y: a[1], z: a[2] });
+}
 function aimPoint() {
   camera.getWorldDirection(camDir);
   const o = camera.position;
   const ox = o.x, oy = o.z, oz = o.y, dx = camDir.x, dy = camDir.z, dz = camDir.y;
   const mv = C.me && C.me.v && C.ents.get(C.me.v);
-  let best = mv && (mv.vt === 'tel' || mv.vt === 'mlrs') ? 20000 : C.me && C.me.w === 'jcannon' ? 5000 : 1500;
+  let best = C.satAim ? 5000 : mv && (mv.vt === 'tel' || mv.vt === 'mlrs') ? 20000 : C.me && C.me.w === 'jcannon' ? 5000 : 1500;
   for (const [id, r] of C.ents) {
     if (!r.pos || id === (C.me && C.me.e) || id === (C.me && C.me.v)) continue;
     const cz = r.type === 'h' ? r.pos.z + 0.9 : r.pos.z + 1, rad = r.type === 'h' ? 0.5 : Math.max(G.VEHICLES[r.vt].L, 4) * 0.4;
@@ -1017,6 +1137,20 @@ function hitMarker(kill) {
   Audio.zap(0, kill ? 500 : 2200, kill ? 120 : 1800, 0.06);
   if (kill) G.UI.float('처치');
 }
+// 도시 발전 단계/시대 변화 → 해당 도시 청크 재생성
+function devSync(m) {
+  const Wd = W(), CH = world.CH, NC = Wd.W / CH;
+  C.eraSig = C.eraSig || {};
+  for (const p of m.provinces) {
+    const n = p.owner >= 0 ? m.nations[p.owner] : null, es = (n ? G.era(n) : 0) + ':' + p.owner;
+    const changed = Wd.applyDev(p.id, p.dev || 0);
+    if (changed || (C.eraSig[p.id] !== undefined && C.eraSig[p.id] !== es)) {
+      const keys = new Set(); for (const i of Wd.devTiles(p.id)) keys.add(Math.floor((i % Wd.W) / CH) + Math.floor(Math.floor(i / Wd.W) / CH) * NC);
+      keys.forEach((k) => world.dirty.add(k));
+    }
+    C.eraSig[p.id] = es;
+  }
+}
 // 파괴된 건물 → 해당 청크 재생성
 function applyDestroyed(i) {
   const Wd = W();
@@ -1201,6 +1335,7 @@ function onRaw(data) {
   switch (m.t) {
     case 'welcome': C.pid = m.pid; if (!C.built) buildWorld(m.seed); if (m.missed) setTimeout(() => G.UI.toast('🕰 자리를 비운 동안 ' + m.missed + '일이 흘렀습니다. 기록(Tab→기록)에서 확인하세요.', 'major'), 4000); break;
     case 'state': { if (m.destroyed && C.built) for (const i of m.destroyed) applyDestroyed(i);
+      if (C.built) devSync(m);
       const sig = m.provinces.map((p) => p.owner).join(','); G.S = m; G.S.player = m.me; if (sig !== C.ownSig) { C.ownSig = sig; G.World.ownerDirty = true; } G.UI.onState(); break; }
     case 's': onSnap(m); break;
     case 'toast': G.UI.toast(m.msg, m.type); break;
@@ -1280,7 +1415,7 @@ if (C.touch) (function () {
   root.innerHTML = `
     <div id="tc-menu">
       <button data-k="nation">국가</button><button data-k="command">지휘</button><button data-k="tech">테크</button>
-      <button data-k="career">내정보</button><button data-k="missions">임무</button><button data-k="map">지도</button><button data-k="chat">채팅</button><button data-k="admin" id="tc-admin" style="display:none">관리자</button>
+      <button data-k="career">내정보</button><button data-k="missions">임무</button><button data-k="map">지도</button><button data-k="sat" id="tc-sat" style="display:none">🛰위성</button><button data-k="chat">채팅</button><button data-k="admin" id="tc-admin" style="display:none">관리자</button>
     </div>
     <div id="tc-stick"><div id="tc-knob"></div></div>
     <div id="tc-look"></div>
@@ -1303,6 +1438,7 @@ if (C.touch) (function () {
       <button class="tb" data-tap="next" id="tb-next">무기</button>
       <button class="tb" data-toggle="ShiftLeft" id="tb-run">달리기</button>
       <button class="tb" data-tap="view" id="tb-view">시점</button>
+      <button class="tb" data-tap="satfire" id="tb-sat" style="display:none">위성포</button>
     </div>`;
   document.body.appendChild(root);
   C.locked = true;
@@ -1355,10 +1491,12 @@ if (C.touch) (function () {
     else if (t === 'next') { const p = G.S.player; G.Net.act('weapon', { v: (p.cur + 1) % p.weapons.length }); }
     else if (t === 'view') C.fp = !C.fp;
     else if (t === 'ads') { C.ads = !C.ads; b.classList.toggle('on', C.ads); }
+    else if (t === 'satfire') satFire();
   }));
   root.querySelectorAll('#tc-menu button').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.k, UI = G.UI;
-    if (k === 'map') { const bm = $('bigmap'); if (bm.classList.contains('hidden')) UI.openBigmap(); else bm.classList.add('hidden'); }
+    if (k === 'sat') { if (UI.modalKind === 'sat' && !$('modal').classList.contains('hidden')) UI.closeAll(); else UI.openSat(); }
+    else if (k === 'map') { const bm = $('bigmap'); if (bm.classList.contains('hidden')) UI.openBigmap(); else bm.classList.add('hidden'); }
     else if (k === 'chat') { const ci = $('chatin'); ci.classList.remove('hidden'); ci.focus(); }
     else if (UI.open && UI.tab === k) UI.closeAll(); else UI.openPanel(k);
   }));
@@ -1367,6 +1505,7 @@ if (C.touch) (function () {
     const me = C.me;
     root.style.display = C.built && me ? 'block' : 'none';
     if (!me) return;
+    { const cs = G.UI.canSat(); $('tc-sat').style.display = cs ? '' : 'none'; $('tb-sat').style.display = cs ? '' : 'none'; }
     const d = me.vt ? G.VEHICLES[me.vt] : null, kind = d ? d.kind : 'foot';
     const show = (id, v) => { $(id).style.display = v ? '' : 'none'; };
     const nw = d ? (me.ws || []).length : 0;

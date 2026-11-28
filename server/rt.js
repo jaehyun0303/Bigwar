@@ -469,6 +469,7 @@ RT.update = function (dt) {
       } else h.z = Math.max(g, W().tileAt(h.x, h.y) === W().TT.WATER ? 0 : g);
     }
   }
+  RT.satTick(dt);
   for (const v of RT.vehicles) if (!v.dead) RT.updVehicle(v, dt);
   for (const h of RT.humans) if (h.veh) { h.x = h.veh.x; h.y = h.veh.y; h.z = h.veh.z; }
   RT.updProjs(dt);
@@ -636,6 +637,7 @@ RT.updVehicle = function (v, dt) {
   for (let i = 0; i < v.cd.length; i++) { if (v.cd[i] > 0) v.cd[i] -= dt; if (v.rl[i] > 0) { v.rl[i] -= dt; if (v.rl[i] <= 0) v.mag[i] = G.WEAPONS[v.weapons[i]].mag; } }
   if (v.hitT > 0) v.hitT -= dt;
   if (v.ai === 'traffic') return RT.aiTraffic(v, dt);
+  if (d.kind === 'sat') return;
   if (d.kind === 'static') {
     if (!v.weapons.length) return;
     v.tgtT -= dt;
@@ -742,8 +744,8 @@ RT.physShip = function (v, inp, dt) {
   if (d.grav) {
     // 반중력 함선: 바다·육지 위를 떠서 항행 (고층 건물은 넘어감)
     const bx = nx + fx * bow, by = ny + fy * bow;
-    const want = Math.max(W().surface(bx, by), W().surface(nx, ny), W().buildingH(bx, by), W().buildingH(nx, ny)) + 30 + (inp.up || 0) * 0;
-    v.alt = G.clamp((v.alt || 0) + (inp.up || 0) * 25 * dt, 0, 600);
+    const want = Math.max(W().surface(bx, by), W().surface(nx, ny), W().buildingH(bx, by), W().buildingH(nx, ny)) + (d.giant ? 120 : 30);
+    v.alt = G.clamp((v.alt || 0) + (inp.up || 0) * (d.giant ? 120 : 25) * dt, 0, d.space ? 15500 : d.giant ? 2500 : 600);
     if (nx > 100 && ny > 100 && nx < W().PW - 100 && ny < W().PH - 100) { v.x = nx; v.y = ny; } else v.spd *= -0.2;
     v.z = G.lerp(v.z, want + v.alt, Math.min(1, dt * 1.5));
     v.vel = { x: fx * v.spd, y: fy * v.spd, z: 0 };
@@ -892,7 +894,7 @@ RT.findTarget = function (e, range, canAir) {
     if (dd < bd && RT.hostile(e, h)) { bd = dd; best = h; }
   }
   for (const v of RT.vehicles) {
-    if (v.dead || !(v.driver || v.ai) || v.ai === 'traffic') continue;
+    if (v.dead || !(v.driver || v.ai) || v.ai === 'traffic' || v.sat !== undefined) continue;
     if (Math.abs(v.x - e.x) > bd + 500 || Math.abs(v.y - e.y) > bd + 500 || Math.abs(v.z - e.z) > 4000) continue;
     const air = isAir(v);
     if (air && !canAir) continue;
@@ -1074,6 +1076,7 @@ RT.updProjs = function (dt) {
   for (const p of RT.projs) {
     if (p.dead) continue;
     p.life -= dt;
+    if (RT.satAbsorb(p)) continue;
     if (p.climbT > 0) { p.climbT -= dt; if (p.cruise) p.vz = G.clamp((p.cruise - p.z) * 0.5, -40, 40); }
     else if (p.tpoint) {
       const s = Math.hypot(p.vx, p.vy, p.vz), tx = p.tpoint.x - p.x, ty = p.tpoint.y - p.y, tz = p.tpoint.z - p.z, tl = Math.hypot(tx, ty, tz) || 1;
@@ -1296,7 +1299,8 @@ RT.spawnFor = function (p) {
   const T = W().T;
   const awayFromPlayers = (o, m) => o && Object.values(S.players).every((q) => !q._e || Math.hypot(o.x - q._e.x, o.y - q._e.y) > m);
   const inCity = Math.hypot(px - city.px, py - city.py) < (city.rr + 6) * T;
-  if (inCity && cnt(RT.humans, (h) => h.role === 'civ', 300) < 26) {
+  const dev = prov.dev || 0;
+  if (inCity && cnt(RT.humans, (h) => h.role === 'civ', 300) < 22 + dev * 6) {
     const pos = W().randomWalkable(px, py, 90, 280, (x, y) => W().inCity(x, y, 1));
     if (pos && awayFromPlayers(pos, 60)) { const c = RT.mkHuman('civ', pos.x, pos.y, owner); c.color = G.randi(0, 7); }
   }
@@ -1304,12 +1308,12 @@ RT.spawnFor = function (p) {
     const r = W().randomRoad(px, py, 120, 380);
     if (r && !RT.vehicles.some((o) => Math.hypot(o.x - r.x, o.y - r.y) < 12)) RT.mkVehicle('car', r.x + (Math.random() < 0.5 ? -6 : 6), r.y + (Math.random() < 0.5 ? -6 : 6), Math.random() < 0.5 ? 0 : Math.PI / 2, null);
   }
-  if (cnt(RT.vehicles, (v) => v.ai === 'traffic', 450) < (inCity ? 10 : 4)) {
+  if (cnt(RT.vehicles, (v) => v.ai === 'traffic', 450) < (inCity ? 10 + dev * 2 : 5)) {
     const r = W().randomRoad(px, py, 150, 420);
     if (r && !RT.vehicles.some((o) => Math.hypot(o.x - r.x, o.y - r.y) < 20)) { const v = RT.mkVehicle('car', r.x, r.y, 0, null); v.ai = 'traffic'; v.dir = G.randi(0, 3); v.lastTile = -1; }
   }
   if (on) {
-    const want = Math.min(6, Math.ceil(RT.infStock(on) / 3));
+    const want = Math.min(10, Math.ceil(RT.infStock(on) / 3));
     if (cnt(RT.humans, (h) => h.role === 'soldier' && h.fac === owner && !h.front, 500) < want) {
       const pos = W().randomWalkable(city.px, city.py, 20, city.rr * T + 100);
       if (pos && awayFromPlayers(pos, 150)) RT.spawnSoldier(on, pos.x, pos.y, { home: { x: city.px, y: city.py } });
@@ -1318,6 +1322,15 @@ RT.spawnFor = function (p) {
     const pos = W().randomWalkable(city.px, city.py, 20, city.rr * T + 80);
     if (pos && awayFromPlayers(pos, 150)) { const b = RT.mkHuman('bandit', pos.x, pos.y, -9, G.pick(['pistol', 'smg', 'shotgun', 'rifle'])); b.home = { x: city.px, y: city.py }; }
   }
+  // 평시 순찰: 도로 위 군용 차량 · 상공 헬기
+  if (on && cnt(RT.vehicles, (v) => v.fac === owner && v.ai === 'mil', 1200) < 2 && Math.random() < 0.04) {
+    const vt = RT.pickMilVehicle(on, false), r = W().randomRoad(px, py, 250, 700);
+    if (vt && r && awayFromPlayers(r, 150)) { const g = W().randomRoad(px, py, 300, 900) || r; RT.spawnMilVehicle(on, vt, r.x, r.y, { objective: { x: g.x, y: g.y }, patrol: true }); }
+  }
+  if (on && cnt(RT.vehicles, (v) => v.fac === owner && v.ai === 'mil' && v.d.kind === 'heli', 2500) < 1 && Math.random() < 0.01) {
+    const vt = RT.pickMilVehicle(on, true);
+    if (vt) { const a = Math.random() * 6.28; RT.spawnMilVehicle(on, vt, px + Math.cos(a) * 1500, py + Math.sin(a) * 1500, { objective: { x: px - Math.cos(a) * 1500, y: py - Math.sin(a) * 1500 }, patrol: true }); }
+  }
   // 전선
   for (const q of W().adj[pid]) {
     const qo = S.provinces[q].owner;
@@ -1325,20 +1338,37 @@ RT.spawnFor = function (p) {
     const A = S.nations[qo], D = S.nations[owner];
     const objective = { x: city.px, y: city.py };
     const atk = A.frontPosture[q] === 'hold' ? 0.4 : 1, defk = D.frontPosture[pid] === 'attack' ? 1.3 : 1;
-    if (RT.infStock(A) >= 1 && cnt(RT.humans, (h) => h.fac === A.id && h.front, 700) < 10 * atk) {
+    if (RT.infStock(A) >= 1 && cnt(RT.humans, (h) => h.fac === A.id && h.front, 800) < 18 * atk) {
       const bp = W().borderPoint(q, pid, px, py, 160, 500);
       if (bp && awayFromPlayers(bp, 120)) RT.spawnSoldier(A, bp.x, bp.y, { front: true, objective, speed: 3.8 });
     }
-    if (RT.infStock(D) >= 1 && cnt(RT.humans, (h) => h.fac === D.id && h.front, 700) < 10 * defk) {
+    if (RT.infStock(D) >= 1 && cnt(RT.humans, (h) => h.fac === D.id && h.front, 800) < 16 * defk) {
       const bp = W().borderPoint(pid, q, px, py, 140, 500);
       if (bp && awayFromPlayers(bp, 100)) RT.spawnSoldier(D, bp.x, bp.y, { front: true, objective: bp, speed: 3.6 });
     }
+    // 공중전: 전투기 출격
+    for (const N of [A, D]) {
+      if (cnt(RT.vehicles, (v) => v.fac === N.id && v.ai === 'mil' && v.d.kind === 'jet', 3500) < 2 && Math.random() < 0.025) {
+        const types = G.AIRCRAFT.filter((k) => !G.VEHICLES[k].space && G.VEHICLES[k].units.some((u) => (N.stock[u] || 0) >= 1));
+        if (types.length) { const vt = G.pick(types), a = Math.random() * 6.28, j = RT.mkVehicle(vt, px + Math.cos(a) * 3000, py + Math.sin(a) * 3000, a + Math.PI, N.id, 'aa', N); j.ai = 'mil'; j.z = W().surface(j.x, j.y) + 450 + Math.random() * 400; j.spd = G.VEHICLES[vt].speed * 0.6; j.objective = { x: px, y: py }; j.unit = G.VEHICLES[vt].units[0]; RT.setEuler(j); }
+      }
+    }
+    // 포병 탄막: 접경선 근처에 포탄이 쏟아짐
+    if (Math.random() < 0.22) {
+      const N = Math.random() < 0.5 ? A : D, other = N === A ? D : A, from = N === A ? q : pid, into = N === A ? pid : q;
+      const bp = W().borderPoint(into, from, px, py, 120, 600);
+      if (bp && awayFromPlayers(bp, 70) && (N.stock.u_art || N.stock.u_spg || N.stock.u_mlrs || RT.infStock(N) > 5)) {
+        const tz = W().surface(bp.x, bp.y), a = Math.random() * 6.28;
+        RT.projs.push({ kind: 'shell', x: bp.x + Math.cos(a) * 250, y: bp.y + Math.sin(a) * 250, z: tz + 450, vx: -Math.cos(a) * 160, vy: -Math.sin(a) * 160, vz: -120, dmg: 380, splash: 13, anti: true, life: 12, owner: null, fac: N.id, pside: false, grav: 1, id: RT.idc++ });
+        void other;
+      }
+    }
     for (const [N, from, into, obj] of [[A, q, pid, objective], [D, pid, q, null]]) {
-      if (cnt(RT.vehicles, (v) => v.fac === N.id && v.ai === 'mil' && v.d.kind === 'ground', 900) < 2 && Math.random() < 0.2) {
+      if (cnt(RT.vehicles, (v) => v.fac === N.id && v.ai === 'mil' && v.d.kind === 'ground', 1000) < 4 && Math.random() < 0.3) {
         const vt = RT.pickMilVehicle(N, false), bp = W().borderPoint(from, into, px, py, 300, 700);
         if (vt && bp && awayFromPlayers(bp, 200)) RT.spawnMilVehicle(N, vt, bp.x, bp.y, { objective: obj || bp });
       }
-      if (cnt(RT.vehicles, (v) => v.fac === N.id && v.ai === 'mil' && v.d.kind === 'heli', 1500) < 1 && Math.random() < 0.04) {
+      if (cnt(RT.vehicles, (v) => v.fac === N.id && v.ai === 'mil' && v.d.kind === 'heli', 1800) < 2 && Math.random() < 0.06) {
         const vt = RT.pickMilVehicle(N, true);
         if (vt) { const a = Math.random() * 6.28; RT.spawnMilVehicle(N, vt, px + Math.cos(a) * 1200, py + Math.sin(a) * 1200, { objective: obj || { x: px, y: py } }); }
       }
@@ -1389,10 +1419,178 @@ RT.spawner = function () {
   const online = Object.values(G.S.players).filter((p) => p.online && p._e);
   const near = (e, r) => online.some((p) => Math.abs(e.x - p._e.x) < r && Math.abs(e.y - p._e.y) < r);
   RT.humans = RT.humans.filter((h) => h.pid || (h.role === 'squad' && h.leader && !h.leader.dead && h.leader.pid && G.S.players[h.leader.pid]._e === h.leader) || near(h, 700));
-  RT.vehicles = RT.vehicles.filter((v) => v.driver || v.flight || v.fortress || (v.keep && near(v, 3000)) || near(v, v.d.kind === 'ship' ? 7000 : v.ai === 'mil' && v.d.kind !== 'ground' ? 2500 : 900));
+  RT.vehicles = RT.vehicles.filter((v) => v.driver || v.flight || v.fortress || v.sat !== undefined || (v.keep && near(v, 3000)) || near(v, v.d.kind === 'ship' ? 7000 : v.ai === 'mil' && v.d.kind !== 'ground' ? 2500 : 900));
   for (const p of online) RT.spawnFor(p);
   RT.fortressTick(online);
+  RT.giantTick();
   if (RT.humans.length > 140 * Math.max(1, online.length)) RT.humans = RT.humans.filter((h) => h.pid || h.role === 'squad' || near(h, 350));
+};
+
+// ------------------------------------------------------------ 반중력 위성 (국가 전략 자산)
+RT.SAT = { alt: 650, speed: 2600, dome: 240, maxE: 1000 };
+RT.satOf = (nid) => RT.vehicles.find((v) => v.sat === nid && !v.dead);
+RT.satState = function (n) {
+  if (!n.sat) { const c = G.World.cities[n.capital] || G.World.cities[0]; n.sat = { x: c.px, y: c.py, tx: c.px, ty: c.py, energy: RT.SAT.maxE, shield: true, auto: true, ops: [] }; }
+  return n.sat;
+};
+RT.satCan = (p, n) => !!(n && n.techs.fut_gravsat && (n.leaderPid === p.id || (n.sat && n.sat.ops.includes(p.id))));
+RT.satTick = function (dt) {
+  for (const n of G.S.nations) {
+    if (n.dead || !n.techs.fut_gravsat) { const v0 = n && RT.satOf(n.id); if (v0) v0.dead = true; continue; }
+    const S0 = RT.satState(n);
+    let v = RT.satOf(n.id);
+    if (!v) { v = RT.mkVehicle('gravsat', S0.x, S0.y, 0, n.id, 'aa', n); v.sat = n.id; v.ai = 'sat'; v.keep = true; v.z = RT.satGround(S0.x, S0.y) + RT.SAT.alt; }
+    // 자동 모드: 수도 또는 위협받는 접경 도시 상공
+    if (S0.auto && !(v.cmdT > RT.t)) {
+      const ws = Sim.warsOf(n.id);
+      let goal = G.World.cities[n.capital];
+      if (ws.length) { const fr = Sim.provsOf(n.id).find((p) => G.World.adj[p.id].some((q) => Sim.atWar(n.id, G.S.provinces[q].owner))); if (fr) goal = G.World.cities[fr.id]; }
+      if (goal && !(v.autoGoalT > RT.t)) { S0.tx = goal.px; S0.ty = goal.py; v.autoGoalT = RT.t + 20; }
+    }
+    // 고기동: 목표로 초고속 이동
+    const dx = S0.tx - v.x, dy = S0.ty - v.y, dist = Math.hypot(dx, dy);
+    if (dist > 2) { const sp = Math.min(dist, Math.min(RT.SAT.speed, 60 + dist * 1.5) * dt); v.x += (dx / dist) * sp; v.y += (dy / dist) * sp; v.yaw = Math.atan2(dy, dx); v.spd = sp / dt; } else v.spd = 0;
+    v.z = G.lerp(v.z, RT.satGround(v.x, v.y) + RT.SAT.alt, Math.min(1, dt * 2));
+    v.turret += dt * 0.6;
+    v.vel = { x: 0, y: 0, z: 0 };
+    S0.x = v.x; S0.y = v.y;
+    S0.energy = Math.min(RT.SAT.maxE, S0.energy + dt * 12);
+    v.shieldOn = S0.shield && S0.energy > 50;
+    v.hp = v.maxHp;
+    // 포격 명령
+    if (v.fireCmd && dist < 2600 && Math.hypot(v.fireCmd.x - v.x, v.fireCmd.y - v.y) < 2600) {
+      if (!(v.satCd > RT.t) && S0.energy >= 40) { RT.satShoot(v, v.fireCmd.x, v.fireCmd.y, v.fireCmd.z, v.fireCmd.by); S0.energy -= 40; v.fireCmd.n--; v.satCd = RT.t + 0.45; }
+      if (v.fireCmd.n <= 0) v.fireCmd = null;
+    } else if (v.fireCmd && !(v.cmdT > RT.t)) v.fireCmd = null;
+    // 자동 방어 사격 (플레이어 근처에서만)
+    if (S0.auto && !v.fireCmd && RT.anyPlayerNear(v.x, v.y, 4000)) {
+      v.tgtT = (v.tgtT || 0) - dt;
+      if (v.tgtT <= 0) { v.tgtT = 2.2; const g = { x: v.x, y: v.y, z: RT.satGround(v.x, v.y), fac: n.id, kind: 'v', d: v.d }; const t = RT.findTarget(Object.assign(g, { z: g.z + 5 }), 1400, true); if (t && S0.energy >= 80) { const c = center(t); RT.satShoot(v, c.x, c.y, c.z, null); S0.energy -= 40; } }
+    }
+  }
+};
+RT.satGround = (x, y) => Math.max(W().surface(x, y), W().buildingH(x, y));
+RT.satShoot = function (v, x, y, z, by) {
+  const ox = v.x, oy = v.y, oz = v.z - 12, dx = x - ox, dy = y - oy, dz = z - oz, l = Math.hypot(dx, dy, dz) || 1;
+  const W0 = G.WEAPONS.v_satcannon;
+  RT.projs.push({ kind: 'sbeam', x: ox, y: oy, z: oz, vx: (dx / l) * W0.speed, vy: (dy / l) * W0.speed, vz: (dz / l) * W0.speed, dmg: W0.dmg, splash: W0.splash, anti: true, airHit: true, life: l / W0.speed + 1, owner: by || v, fac: v.fac, pside: !!by, grav: 0, id: RT.idc++ });
+  RT.fxAdd({ k: 'm', x: ox, y: oy, z: oz });
+};
+// 방어막: 위성 아래 돔 안으로 들어온 적 투사체를 흡수 (흡수한 에너지 일부는 위성 에너지로)
+RT.satAbsorb = function (p) {
+  if (p.kind === 'sbeam') return false;
+  for (const v of RT.vehicles) {
+    if (v.sat === undefined || v.dead || !v.shieldOn) continue;
+    if (Math.abs(p.x - v.x) > RT.SAT.dome || Math.abs(p.y - v.y) > RT.SAT.dome || p.z > v.z) continue;
+    const gz = RT.satGround(v.x, v.y), dd = Math.hypot(p.x - v.x, p.y - v.y, (p.z - gz) * 1.2);
+    if (dd > RT.SAT.dome) continue;
+    let hostile;
+    if (p.strategic) { const pr = G.S.provinces[W().provAt(p.tpoint ? p.tpoint.x : p.x, p.tpoint ? p.tpoint.y : p.y)]; hostile = pr && pr.owner === v.sat; }
+    else if (p.owner) hostile = p.owner.fac !== v.fac && RT.hostile(p.owner, v);
+    else hostile = p.fac !== undefined && p.fac !== v.fac && p.fac !== -1;
+    if (!hostile) continue;
+    const S0 = G.S.nations[v.sat].sat, cost = Math.min(400, 5 + (p.dmg || 50) / 20);
+    if (S0.energy < cost) continue;
+    S0.energy -= cost * 0.5;
+    p.dead = true;
+    RT.fxAdd({ k: 'ab', x: p.x, y: p.y, z: p.z, r: Math.min(30, 3 + (p.splash || 2)) });
+    return true;
+  }
+  return false;
+};
+RT.satAct = function (p, a) {
+  const n = P.nation(p), h = p._e;
+  if (!n || !n.techs.fut_gravsat) return '반중력 위성 기술이 없습니다. (미래 과학 → 반중력 위성)';
+  const S0 = RT.satState(n), v = RT.satOf(n.id);
+  const lead = n.leaderPid === p.id;
+  if (a.op === 'grant' || a.op === 'revoke') {
+    if (!lead) return '국가 원수만 권한을 부여할 수 있습니다.';
+    const q = G.S.players[a.pid];
+    if (!q || q.nation !== n.id) return '자국 국민이 아닙니다.';
+    S0.ops = S0.ops.filter((x) => x !== q.id);
+    if (a.op === 'grant') S0.ops.push(q.id);
+    Sim.log('🛰 ' + q.name + '에게 반중력 위성 조종 권한이 ' + (a.op === 'grant' ? '부여' : '회수') + '되었습니다.', 'info', [n.id]);
+    G.Net.notify(q.id, a.op === 'grant' ? '🛰 반중력 위성 태블릿 권한을 받았습니다! (Y)' : '🛰 위성 권한이 회수되었습니다.', a.op === 'grant' ? 'good' : 'bad');
+    return null;
+  }
+  if (!RT.satCan(p, n)) return '위성 조종 권한이 없습니다. 국가 원수에게 권한을 요청하세요.';
+  if (!v) return '위성이 아직 궤도에 없습니다.';
+  const under = () => ({ x: v.x, y: v.y });
+  v.cmdT = RT.t + 40;
+  switch (a.op) {
+    case 'move': { const x = +a.x, y = +a.y; if (!(x >= 0 && y >= 0 && x <= W().PW && y <= W().PH)) return '좌표 오류'; S0.tx = x; S0.ty = y; return null; }
+    case 'call': if (!h) return; S0.tx = h.x; S0.ty = h.y; return null;
+    case 'shield': S0.shield = !S0.shield; G.Net.notify(p.id, '🛡 위성 방어막 ' + (S0.shield ? '전개' : '해제'), 'info'); return null;
+    case 'auto': S0.auto = !S0.auto; G.Net.notify(p.id, '🛰 자동 방어 ' + (S0.auto ? '켜짐' : '꺼짐'), 'info'); return null;
+    case 'fire': {
+      const x = +a.x, y = +a.y, z = +a.z;
+      if (!isFinite(x) || !isFinite(y)) return;
+      if (S0.energy < 40) return '위성 에너지가 부족합니다.';
+      v.fireCmd = { x, y, z: isFinite(z) ? z : W().surface(x, y), n: 1, by: h };
+      if (Math.hypot(x - v.x, y - v.y) > 2400) { const l = Math.hypot(x - v.x, y - v.y); S0.tx = x - ((x - v.x) / l) * 1500; S0.ty = y - ((y - v.y) / l) * 1500; }
+      return null;
+    }
+    case 'tele': {
+      if (!h || h.dead) return;
+      if (S0.energy < 60) return '위성 에너지가 부족합니다.';
+      if (Math.hypot(S0.tx - v.x, S0.ty - v.y) > 30) return '위성이 이동 중입니다. 도착 후 사용하세요.';
+      const pos = W().randomWalkable(v.x, v.y, 0, 60) || W().randomWalkable(v.x, v.y, 0, 300);
+      if (!pos) return '위성 아래에 착지할 곳이 없습니다 (바다).';
+      S0.energy -= 60;
+      RT.fxAdd({ k: 'tb', x: h.x, y: h.y, z: h.z, r: 0 });
+      const veh = h.veh;
+      if (veh && (veh.d.kind === 'ground' || veh.d.kind === 'heli')) { veh.x = pos.x; veh.y = pos.y; veh.z = W().surface(pos.x, pos.y) + (veh.d.kind === 'heli' ? 3 : 0); veh.spd = 0; }
+      else { if (veh) RT.exitVehicle(veh, true); h.x = pos.x; h.y = pos.y; h.z = W().ground(pos.x, pos.y); h.air = false; h.vz = 0; }
+      h.protect = Math.max(h.protect || 0, RT.t + 3);
+      RT.humans.forEach((s) => { if (s.role === 'squad' && s.leader === h && !s.dead) { const q = W().randomWalkable(pos.x, pos.y, 3, 15); if (q) { s.x = q.x; s.y = q.y; s.z = W().ground(q.x, q.y); } } });
+      RT.fxAdd({ k: 'tb', x: pos.x, y: pos.y, z: W().ground(pos.x, pos.y), r: v.z - W().ground(pos.x, pos.y) });
+      return null;
+    }
+    case 'supply': {
+      if (S0.energy < 150) return '위성 에너지가 부족합니다 (150 필요).';
+      S0.energy -= 150;
+      const u = under(); let c = 0;
+      for (const e of RT.humans) if (!e.dead && !e.veh && Math.hypot(e.x - u.x, e.y - u.y) < 180 && (e.fac === n.id || e.pid)) { e.hp = e.maxHp; e.mag = G.WEAPONS[e.weapon].mag; c++; }
+      for (const e of RT.vehicles) if (!e.dead && e.sat === undefined && e.fac === n.id && Math.hypot(e.x - u.x, e.y - u.y) < 220) { e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.5); e.mag = e.weapons.map((w) => G.WEAPONS[w].mag); c++; }
+      const pr = G.S.provinces[W().provAt(u.x, u.y)];
+      if (pr && pr.owner === n.id) pr.control = Math.min(100, pr.control + 4);
+      RT.fxAdd({ k: 'tb', x: u.x, y: u.y, z: W().ground(u.x, u.y), r: v.z - W().ground(u.x, u.y) });
+      G.Net.notify(p.id, '📦 보급 빔: ' + c + '개 아군 유닛 치료·재보급', 'good');
+      return null;
+    }
+    case 'drop': {
+      const d = G.VEHICLES[a.v];
+      if (!d || !d.units || !(d.kind === 'ground' || d.kind === 'heli')) return '투하할 수 없는 장비입니다.';
+      if (!lead && p.rank < d.rank) return G.RANKS[d.rank].name + ' 이상만 사용할 수 있습니다.';
+      const uk = d.units.find((k) => (n.stock[k] || 0) >= 1);
+      if (!uk) return '국가 재고가 없습니다.';
+      if (S0.energy < 200) return '위성 에너지가 부족합니다 (200 필요).';
+      const pos = W().randomWalkable(v.x, v.y, 5, 60);
+      if (!pos) return '위성 아래에 투하할 공간이 없습니다.';
+      S0.energy -= 200; n.stock[uk] -= 1;
+      const nv = RT.mkVehicle(a.v, pos.x, pos.y, Math.random() * 6.28, n.id, a.lo || 'ag', n);
+      nv.unit = uk; nv.keep = true;
+      RT.fxAdd({ k: 'tb', x: pos.x, y: pos.y, z: W().ground(pos.x, pos.y), r: v.z - W().ground(pos.x, pos.y) });
+      G.Net.notify(p.id, '📦 ' + d.name + ' 투하 완료 — 위성 아래에서 탑승하세요', 'good');
+      return null;
+    }
+  }
+  return null;
+};
+// 거대 함선: 함재기 발진
+RT.giantTick = function () {
+  for (const v of RT.vehicles) {
+    if (v.dead || !v.d.launches || !(v.driver || v.ai)) continue;
+    const wing = RT.vehicles.filter((j) => j.escort === v && !j.dead);
+    if (wing.length < 4 && !(v.launchT > RT.t)) {
+      v.launchT = RT.t + 12;
+      const j = RT.mkVehicle(v.d.launches, v.x, v.y, v.yaw, v.fac, 'aa', v.fac >= 0 ? G.S.nations[v.fac] : null);
+      j.ai = 'mil'; j.escort = v; j.keep = true; j.pside = !!v.driver;
+      j.z = v.z + v.d.H * 0.6; j.spd = G.VEHICLES[v.d.launches].speed * 0.5; j.objective = { x: v.x, y: v.y }; RT.setEuler(j);
+    }
+    for (const j of wing) j.objective = { x: v.x + Math.cos(v.yaw) * 600, y: v.y + Math.sin(v.yaw) * 600 };
+  }
+  RT.vehicles.forEach((j) => { if (j.escort && j.escort.dead) j.escort = null, (j.keep = false); });
 };
 
 RT.anyPlayerNear = (x, y, r) => Object.values(G.S.players).some((p) => p._e && Math.hypot(p._e.x - x, p._e.y - y) < r);

@@ -216,6 +216,10 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 #hitm::before { transform: rotate(45deg); } #hitm::after { transform: rotate(-45deg); }
 #hitm.kill::before, #hitm.kill::after { background: #ff3030; width: 3.5px; }
 #crosshair { transition: transform 0.05s; }
+.sattab { display: grid; grid-template-columns: 360px 1fr; gap: 14px; }
+.sattab canvas { width: 100%; max-width: 360px; aspect-ratio: 1; border: 1px solid #2c5a8a; border-radius: 6px; cursor: crosshair; background: #0b1a2a; }
+#modal-body:has(.sattab) { width: min(980px, 96vw); }
+@media (max-width: 760px) { .sattab { grid-template-columns: 1fr; } }
 
 html, body { height: 100%; background: #0d1117; }
 </style>
@@ -243,7 +247,7 @@ html, body { height: 100%; background: #0d1117; }
       <div id="fh-pipper"></div><div id="fh-horizon"></div>
     </div>
     <div id="labels"></div>
-    <div id="hud-help">Tab 국가 · K 작전지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅 · E 탑승 · F 상호작용 · V 시점</div>
+    <div id="hud-help">Y 위성 · H 위성포 · Tab 국가 · K 작전지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅 · E 탑승 · F 상호작용 · V 시점</div>
     <div id="prompt"></div>
     <div id="clickhint">클릭하여 조작 시작 (마우스 잠금)</div>
     <div id="chat"><div id="chatlog"></div><input id="chatin" maxlength="200" placeholder="Enter: 전체 / Tab: 국가 채널 전환" class="hidden"></div>

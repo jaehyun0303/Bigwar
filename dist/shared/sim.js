@@ -115,6 +115,9 @@
   };
 
   // ---------------------------------------------------------------- 하루 진행
+  // 도시 발전 단계: 국가 기술 시대 + 인프라 + 인구 + 수도
+  Sim.devOf = (p) => { const n = Sim.N(p.owner); if (!n) return p.infra > 1.3 ? 1 : 0; return G.clamp(Math.round(G.era(n) * 1.1 + (p.infra - 1) * 1.6 + (p.pop > 1500 ? 0.5 : 0) + (n.capital === p.id ? 0.8 : 0) + 0.6), 0, Math.min(5, G.era(n) + 2)); };
+  Sim.updateDev = function () { for (const p of G.S.provinces) { const d = Sim.devOf(p); if (p.dev !== d) { if (p.dev !== undefined && d > p.dev && Sim.N(p.owner)) Sim.log('🏙 ' + p.name + '이(가) 발전했습니다 (' + d + '단계)', 'info', [p.owner]); p.dev = d; } if (G.World.applyDev) G.World.applyDev(p.id, p.dev); } };
   Sim.day = function (offline) {
     const S = G.S;
     S.day++;
@@ -124,6 +127,7 @@
     Sim.politics();
     Sim.space();
     Sim.allianceAI();
+    Sim.updateDev();
     if (H().daily) H().daily(offline);
     for (const n of S.nations) if (!n.dead && !Sim.provsOf(n.id).length) Sim.kill(n);
   };
@@ -410,6 +414,7 @@
     if (k !== 'u_ssbn') att.stock[k] -= 1; else att.stock[k] -= 0.34;
     const teff = Sim.eff(tgt), aeff = Sim.eff(att);
     const mine = [att.id, tgt.id];
+    if (tgt.techs.fut_gravsat && Math.random() < (k === 'u_juggernaut' ? 0.2 : 0.3)) { Sim.log('🛰 ' + tgt.name + '의 반중력 위성 방어막이 ' + att.name + '의 ' + G.UNITS[k].name + '을(를) 흡수했습니다!', 'major', Sim.alive().map((x) => x.id)); return true; }
     const jg = k === 'u_juggernaut';
     if (k !== 'u_nuke' && !jg && Math.random() < teff.nukeDef * 0.6) {
       Sim.log('🛡 ' + tgt.name + '이(가) ' + att.name + '의 핵미사일을 요격했습니다!', 'major', mine);
@@ -437,6 +442,7 @@
     if (!k || !tgt) return '사용 가능한 미사일이 없습니다. (순항/탄도 미사일·궤도 폭격 생산 필요)';
     att.stock[k] -= 1;
     const U = G.UNITS[k], teff = Sim.eff(tgt);
+    if (tgt.techs.fut_gravsat && Math.random() < 0.35) { Sim.log('🛰 ' + tgt.name + '의 반중력 위성이 ' + att.name + '의 ' + U.name + '을(를) 흡수했습니다.', 'war', [att.id, tgt.id]); return null; }
     if (k !== 'u_orbital' && Math.random() < (k === 'u_hyper' ? 0.15 : 1) * Math.min(0.6, Sim.power(tgt).aa / 30000 + teff.nukeDef * 0.3)) { Sim.log('🛡 ' + tgt.name + '이(가) ' + att.name + '의 ' + U.name + '을(를) 요격했습니다.', 'war', [att.id, tgt.id]); return null; }
     prov.control -= U.strike * 0.25; prov.infra = Math.max(0.5, prov.infra - U.strike / 400);
     Sim.attrit(tgt, U.strike / 6000); tgt.stabMod -= 2;
