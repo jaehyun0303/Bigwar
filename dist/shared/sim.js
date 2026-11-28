@@ -28,7 +28,7 @@
 
   Sim.eff = function (n) {
     if (n._eff) return n._eff;
-    const e = { ind: 0, gdp: 0, tax: 0, res: 0, stab: 0, man: 0, pow: 0, powInf: 0, powArm: 0, powArt: 0, powAir: 0, powNav: 0, aa: 0, revRes: 0, nukeDef: 0, nukePow: 0, hp: 0, fly: 0, camo: 0 };
+    const e = { ind: 0, gdp: 0, tax: 0, res: 0, stab: 0, man: 0, pow: 0, powInf: 0, powArm: 0, powArt: 0, powAir: 0, powNav: 0, aa: 0, revRes: 0, nukeDef: 0, nukePow: 0, hp: 0, fly: 0, camo: 0, garmor: 0, varmor: 0 };
     for (const id in n.techs) { const t = G.TECH[id]; if (t) for (const k in t.eff) e[k] += t.eff[k]; }
     n._eff = e;
     return e;

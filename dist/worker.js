@@ -240,7 +240,8 @@ __defs["shared/data.js"] = function (module, exports, require) {
   t('fut_antigrav', 'fut', '반중력 장치', ['fut_supercond', 'fut_fusion', 'rkt_space'], { gdp: 0.1 }, [], '중력장을 상쇄하는 장치. 인류의 이동 방식을 바꾼다.');
   t('fut_hover', 'fut', '반중력 호버탱크', ['fut_antigrav', 'fut_railgun'], { powArm: 0.2 }, ['u_hover'], '지면·수면 위를 떠서 고속 기동하는 전차.');
   t('fut_gravfighter', 'fut', '반중력 전투기', ['fut_antigrav', 'air_stealth'], { powAir: 0.2 }, ['u_grav'], '실속이 없는 전투기. 공중 정지·수직 이착륙 가능.');
-  t('fut_gravpack', 'fut', '개인 반중력 장비', ['fut_antigrav', 'fut_exo'], { fly: 1 }, [], '병사가 하늘을 난다. (Space 상승)');
+  t('fut_gravpack', 'fut', '반중력 강화갑옷', ['fut_antigrav', 'fut_exo'], { fly: 1, garmor: 0.35, hp: 0.4 }, [], '강화 외골격에 반중력 장치를 내장. 무거운 장갑판을 무게 없이 입고 비행(Space)하며, 피해 35% 감소·추락 피해 무시.');
+  t('fut_gravhull', 'fut', '반중력 장갑 (차량·함정)', ['fut_antigrav', 'arm_composite'], { powArm: 0.2, varmor: 0.25 }, [], '차체에 반중력장을 걸어 충격을 분산. 아군 차량·함정이 받는 피해 25% 감소.');
   t('fut_orbital', 'fut', '궤도 폭격 (신의 지팡이)', ['ele_satellite', 'fut_railgun', 'fut_megastruct'], {}, ['u_orbital'], '궤도에서 텅스텐 봉을 떨어뜨리는 비핵 전략 무기.');
   t('fut_shield', 'fut', '에너지 방어막', ['fut_plasma', 'fut_antigrav'], { powArm: 0.3, aa: 0.3, nukeDef: 0.4 }, [], '도시와 차량을 감싸는 역장.');
   t('fut_qnet', 'fut', '양자 지휘망', ['ele_quantum', 'doc_multidomain'], { pow: 0.2, res: 0.15 }, [], '도청 불가능한 실시간 전장 네트워크.');
@@ -269,7 +270,7 @@ __defs["shared/data.js"] = function (module, exports, require) {
   G.EFF_NAMES = {
     ind: '공업력', gdp: 'GDP', tax: '세수 효율', res: '연구 속도', stab: '안정도', man: '병력 자원', pow: '전체 전투력',
     powInf: '보병 전투력', powArm: '기갑 전투력', powArt: '포병 전투력', powAir: '항공 전투력', powNav: '해군 전투력',
-    aa: '방공력', revRes: '혁명 저항', nukeDef: '핵 방어', nukePow: '핵 위력', hp: '병사 체력', fly: '보병 비행', camo: '광학 위장',
+    aa: '방공력', revRes: '혁명 저항', nukeDef: '핵 방어', nukePow: '핵 위력', hp: '병사 체력', fly: '보병 비행', camo: '광학 위장', garmor: '보병 피해 감소', varmor: '차량 피해 감소',
   };
   G.effText = function (eff) {
     return Object.keys(eff).map((k) => {
@@ -870,7 +871,7 @@ __defs["shared/sim.js"] = function (module, exports, require) {
 
   Sim.eff = function (n) {
     if (n._eff) return n._eff;
-    const e = { ind: 0, gdp: 0, tax: 0, res: 0, stab: 0, man: 0, pow: 0, powInf: 0, powArm: 0, powArt: 0, powAir: 0, powNav: 0, aa: 0, revRes: 0, nukeDef: 0, nukePow: 0, hp: 0, fly: 0, camo: 0 };
+    const e = { ind: 0, gdp: 0, tax: 0, res: 0, stab: 0, man: 0, pow: 0, powInf: 0, powArm: 0, powArt: 0, powAir: 0, powNav: 0, aa: 0, revRes: 0, nukeDef: 0, nukePow: 0, hp: 0, fly: 0, camo: 0, garmor: 0, varmor: 0 };
     for (const id in n.techs) { const t = G.TECH[id]; if (t) for (const k in t.eff) e[k] += t.eff[k]; }
     n._eff = e;
     return e;
@@ -1938,6 +1939,9 @@ RT.damage = function (t, dmg, anti, att) {
   if (t.kind === 'v' && !anti) dmg *= 1 - t.d.armor;
   if (t.kind === 'h' && t.veh) return;
   if (t.protect > RT.t) return;
+  if (t.pid && G.S.players[t.pid] && G.S.players[t.pid].god) return;
+  const tn = t.fac >= 0 ? G.S.nations[t.fac] : null;
+  if (tn && !tn.dead && t.role !== 'civ') { const ef = Sim.eff(tn); if (t.kind === 'h' && ef.garmor) dmg *= 1 - ef.garmor * (anti ? 0.5 : 1); if (t.kind === 'v' && ef.varmor && t.d.units) dmg *= 1 - ef.varmor; }
   t.hp -= dmg;
   t.hitT = 0.2;
   const ap = att ? RT.playerOf(att) : null;
@@ -2149,7 +2153,11 @@ RT.update = function (dt) {
         h.vz = (h.vz || 0) - GRAV * 0.6 * dt;
         h.z += h.vz * dt;
         const floor = Math.max(g, W().tileAt(h.x, h.y) === W().TT.BUILD ? W().buildingH(h.x, h.y) : g);
-        if (h.z <= floor) { h.z = floor; h.vz = 0; if (floor <= g + 0.1) h.air = false; }
+        if (h.z <= floor) {
+          const n0 = h.fac >= 0 ? G.S.nations[h.fac] : null;
+          if (h.vz < -14 && !(n0 && Sim.eff(n0).garmor)) RT.damage(h, (-h.vz - 14) * 8, true, null);
+          h.z = floor; h.vz = 0; if (floor <= g + 0.1) h.air = false;
+        }
       } else h.z = Math.max(g, W().tileAt(h.x, h.y) === W().TT.WATER ? 0 : g);
     }
   }
@@ -3326,7 +3334,7 @@ function stateFor(p) {
     orders: S.orders.filter((o) => o.status !== 'done' || (n && o.nid === n.id)).map((o) => (n && o.nid === n.id ? o : { id: o.id, nid: o.nid, vt: o.vt, count: o.alive, mission: '?', status: o.status })),
     players: Object.values(S.players).map((q) => ({ id: q.id, name: q.name, nation: q.nation, rank: q.rank, on: !!q.online, post: P.post(q) })),
     log: S.log.filter((e) => e.type === 'major' || e.nats.includes(p.nation)).slice(-150),
-    me: Object.assign({}, p, { airLimit: P.airLimit(p), canArmy: P.canArmy(p), coupChance: P.coupChance(p), revProvinces: P.revProvinces(p), rankName: P.rankName(p) }),
+    me: Object.assign({}, p, { admin: canAdmin(p), airLimit: P.airLimit(p), canArmy: P.canArmy(p), coupChance: P.coupChance(p), revProvinces: P.revProvinces(p), rankName: P.rankName(p) }),
   };
 }
 const pushState = (p) => G.Net.send(p.id, stateFor(p));
@@ -3506,6 +3514,72 @@ const ACTS = {
   frontPri(p, a) { const n = P.nation(p); if (!n || !P.canArmy(p)) return '지상군 지휘권이 없습니다. (준장 이상 또는 육군참모총장·국방장관)'; n.frontPri[+a.prov] = G.clamp(+a.v || 1, 0.2, 3); Sim.log('🎖 ' + p.name + ': ' + G.S.provinces[+a.prov].name + ' 전선 우선순위 ' + n.frontPri[+a.prov], 'politics', [n.id]); },
   posture(p, a) { const n = P.nation(p); if (!n || !P.canArmy(p)) return '지상군 지휘권이 없습니다.'; if (!['attack', 'hold', 'normal'].includes(a.v)) return; if (a.v === 'normal') delete n.frontPosture[+a.prov]; else n.frontPosture[+a.prov] = a.v; Sim.log('🎖 ' + p.name + ': ' + G.S.provinces[+a.prov].name + ' 전선 태세 → ' + ({ attack: '총공세', hold: '방어 고수', normal: '일반' }[a.v]), 'politics', [n.id]); },
 };
+const canAdmin = (p) => !!(host.debug || host.adminAll || p.admin);
+// 테스트용 관리자 명령
+ACTS.admin = function (p, a) {
+  if (!canAdmin(p)) return '관리자 권한이 없습니다.';
+  const h = p._e, n = P.nation(p), v = a.v;
+  const say = (m) => G.Net.notify(p.id, '🛠 ' + m, 'info');
+  switch (a.op) {
+    case 'money': p.money += +v || 0; return say('자금 ' + G.money(+v));
+    case 'rank': p.rank = G.clamp(+v, 0, 17); p.merit = G.RANKS[p.rank].merit; return say('계급 → ' + G.RANKS[p.rank].name);
+    case 'god': p.god = !p.god; return say('무적 ' + (p.god ? '켜짐' : '꺼짐'));
+    case 'heal': if (h) { h.hp = h.maxHp; if (h.veh) { h.veh.hp = h.veh.maxHp; h.veh.mag = h.veh.weapons.map((w) => G.WEAPONS[w].mag); } } return say('치료·보급');
+    case 'weapons': if (n) G.PERSONAL_WEAPONS.forEach((w) => { if (!p.weapons.includes(w)) p.weapons.push(w); }); else p.weapons = G.PERSONAL_WEAPONS.slice(); return say('모든 화기 지급');
+    case 'tech': {
+      if (!n) return '소속 국가가 없습니다.';
+      const list = v === 'all' ? G.TECHS : v === 'nofut' ? G.TECHS.filter((t) => t.br !== 'fut') : G.TECH[v] ? [G.TECH[v]] : [];
+      const addReq = (t) => { if (n.techs[t.id]) return; t.req.forEach((r) => addReq(G.TECH[r])); n.techs[t.id] = true; };
+      list.forEach(addReq); n._eff = null; Sim.autoProd(n);
+      return say('기술 해금: ' + (v === 'all' ? '전체' : v === 'nofut' ? '현대까지' : G.TECH[v] ? G.TECH[v].name : '?'));
+    }
+    case 'stock': if (!n || !G.UNITS[a.u]) return '국가/부대 오류'; n.stock[a.u] = (n.stock[a.u] || 0) + (+v || 1); return say(G.UNITS[a.u].name + ' +' + (+v || 1));
+    case 'spawn': {
+      const d = G.VEHICLES[v];
+      if (!d || !h) return '장비 오류';
+      if (h.veh) RT.exitVehicle(h.veh, true);
+      let x = h.x + Math.cos(h.yaw) * 12, y = h.y + Math.sin(h.yaw) * 12;
+      if (d.kind === 'ship') { const w = G.World.isWater(h.x, h.y) ? { x: h.x, y: h.y } : G.World.randomWater(h.x, h.y, 50, 4000); if (!w) return '근처에 바다가 없습니다.'; x = w.x; y = w.y; }
+      const veh = RT.mkVehicle(v, x, y, h.yaw, p.nation, a.lo || 'aa', n);
+      veh.keep = true;
+      if (d.kind === 'jet') { veh.z = G.World.surface(x, y) + 500; veh.spd = d.speed * 0.6; veh.thr = 0.7; RT.setEuler(veh); }
+      if (d.kind === 'heli') veh.z = G.World.surface(x, y) + 2;
+      h.x = veh.x; h.y = veh.y;
+      RT.enterVehicle(h, veh);
+      return say(d.name + ' 소환');
+    }
+    case 'tp': {
+      if (!h) return;
+      let x = +a.x, y = +a.y;
+      if (a.city !== undefined) { const c = G.World.cities[+a.city]; x = c.hq.x + 25; y = c.hq.y + 25; }
+      if (h.veh && h.veh.d.kind !== 'jet' && h.veh.d.kind !== 'heli') RT.exitVehicle(h.veh, true);
+      const pos = G.World.collides(x, y, 0.5) ? G.World.randomWalkable(x, y, 1, 300) || { x, y } : { x, y };
+      const tgt = h.veh || h;
+      tgt.x = pos.x; tgt.y = pos.y;
+      if (!h.veh) h.z = G.World.ground(pos.x, pos.y);
+      else if (h.veh.d.kind === 'jet' || h.veh.d.kind === 'heli') h.veh.z = Math.max(h.veh.z, G.World.surface(pos.x, pos.y) + 300);
+      return say('순간이동');
+    }
+    case 'join': { const t = G.S.nations[+v]; if (!t || t.dead) return '국가 오류'; if (p.nation >= 0 && p.nation !== t.id) { if (P.isLeader(p)) P.loseLeadership(P.nation(p), '관리자 이동'); P.leave(p, true); } p.wanted = {}; p.betrayed = []; if (p.nation !== t.id) P.join(p, t.id); return say(t.name + ' 소속'); }
+    case 'leader': if (!n) return '소속 국가가 없습니다.'; P.becomeLeader(n, p.id, '(관리자)'); return;
+    case 'war': { const t = G.S.nations[+v]; if (!n || !t || t === n) return '대상 오류'; Sim.declareWar(n, t, '(관리자)'); return; }
+    case 'peace': { const w = G.S.wars.find((x) => n && ((x.a === n.id && x.b === +v) || (x.b === n.id && x.a === +v))); if (w) Sim.makePeace(w, '(관리자)'); return; }
+    case 'unwanted': p.wanted = {}; return say('수배 해제');
+    case 'days': { const k = G.clamp(+v || 1, 1, 500); for (let i = 0; i < k; i++) Sim.day(false); return say(k + '일 진행 (D+' + G.S.day + ')'); }
+    case 'daySec': G.S.settings.daySec = G.clamp(+v || 60, 5, 3600); return say('하루 길이 ' + G.S.settings.daySec + '초');
+    case 'enemy': {
+      if (!h) return;
+      const foe = G.S.nations.find((x) => !x.dead && n && Sim.atWar(n.id, x.id)) || G.S.nations.find((x) => !x.dead && x.id !== p.nation);
+      if (!foe) return '적국 없음';
+      if (n && !Sim.atWar(n.id, foe.id)) Sim.declareWar(n, foe, '(관리자 테스트)');
+      if (v === 'tank') { const vt = RT.pickMilVehicle(foe, false) || 'tank'; const pos = G.World.randomWalkable(h.x, h.y, 150, 300); if (pos) RT.spawnMilVehicle(foe, vt, pos.x, pos.y, { objective: { x: h.x, y: h.y } }); }
+      else if (v === 'ship') { const pos = G.World.randomWater(h.x, h.y, 1500, 3500); if (!pos) return '근처에 바다가 없습니다.'; RT.spawnMilVehicle(foe, G.pick(['patrol', 'destroyer']), pos.x, pos.y, { objective: { x: h.x, y: h.y } }); }
+      else for (let i = 0; i < 6; i++) { const pos = G.World.randomWalkable(h.x, h.y, 60, 160); if (pos) RT.spawnSoldier(foe, pos.x, pos.y, { front: true, objective: { x: h.x, y: h.y }, hunter: h }); }
+      return say(foe.name + ' 병력 소환 (' + (v || '보병') + ')');
+    }
+  }
+  return '알 수 없는 명령';
+};
 ACTS.dbg = function (p, a) {
   if (!host.debug) return '디버그 비활성';
   const h = p._e;
@@ -3567,6 +3641,7 @@ function login(ws, m) {
     if (!acc || hashPw(pw, acc.salt) !== acc.hash) return send(ws, { t: 'loginErr', msg: '이름 또는 비밀번호가 틀립니다.' });
   }
   const p = G.S.players[acc.pid];
+  p.admin = (host.admins || []).includes(name);
   const old = clients.get(p.id);
   if (old && old !== ws) { send(old, { t: 'kicked' }); old.close(); }
   ws.pid = p.id;
@@ -3668,7 +3743,7 @@ self.onmessage = (e) => {
       store: { load: () => __saved || {}, save: (w, a) => self.postMessage({ t: '__save', w, a }) },
       hash: __hash, randHex: __randHex,
       log: (...x) => self.postMessage({ t: '__log', m: x.join(' ') }),
-      daySec: 60, missedCap: 365, debug: false,
+      daySec: 60, missedCap: 365, debug: false, adminAll: true,
     });
     const conn = { readyState: 1, send: (s) => self.postMessage(s), close() {} };
     __client = Core.connect(conn);

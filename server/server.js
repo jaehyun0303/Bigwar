@@ -27,6 +27,7 @@ Core.init({
   randHex: (n) => crypto.randomBytes(n).toString('hex'),
   log: (...m) => console.log(...m),
   debug: !!process.env.BIGWAR_DEBUG, prof: !!process.env.BIGWAR_PROF,
+  admins: (process.env.BIGWAR_ADMINS || '').split(',').map((x) => x.trim()).filter(Boolean),
   daySec: +process.env.DAY_SEC || 0, seed: +process.env.SEED || 0, missedCap: 60,
 });
 

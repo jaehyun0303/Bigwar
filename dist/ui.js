@@ -73,8 +73,69 @@
     } else pr2 = '사망 — 곧 부활합니다';
     $('prompt').textContent = pr2;
     $('prompt').style.display = pr2 ? 'block' : 'none';
-    $('hud-missions').innerHTML = p.missions.map((x) => '▸ ' + e(x.title) + (x.need ? ' (' + x.have + '/' + x.need + ')' : '')).join('<br>');
+    $('hud-missions').innerHTML = '';
+    const ob = UI.objective();
+    $('hud-obj').innerHTML = ob ? '<div class="ob-h">' + (ob.mission ? '🎯 임무' : '💡 다음 할 일') + (p.missions.length > 1 ? ' <small>(' + (UI.trackIdx % p.missions.length + 1) + '/' + p.missions.length + ' · J에서 변경)</small>' : '') + '</div><div class="ob-t">' + e(ob.title) + '</div>' + (ob.where ? '<div class="ob-w">📍 ' + e(ob.where) + (ob.dist !== undefined ? ' · ' + (ob.dist >= 1000 ? (ob.dist / 1000).toFixed(1) + 'km' : Math.round(ob.dist) + 'm') + ' ' + ob.arrow : '') + '</div>' : '') + (ob.hint ? '<div class="ob-hint">' + e(ob.hint) + '</div>' : '') : '';
     UI.minimap();
+  };
+
+  // ------------------------------------------------------------ 목표 추적 · 안내
+  UI.trackIdx = 0;
+  const cityOf = (pid) => G.World.cities[pid];
+  const nearestCity = (pred) => {
+    const m = G.Client.me;
+    let best = null, bd = 1e12;
+    for (const c of G.World.cities) { if (!pred(c)) continue; const d = Math.hypot(c.hq.x - m.x, c.hq.y - m.y); if (d < bd) { bd = d; best = c; } }
+    return best;
+  };
+  const hostileTo = (nid) => { const p = me(); return nid >= 0 && ((p.nation >= 0 && Sim().atWar(p.nation, nid)) || ((G.Client.me.wanted || {})[nid] || 0) >= 10); };
+  UI.objective = function () {
+    const p = me(), m = G.Client.me, S0 = S();
+    if (!p || !m || m.dead) return null;
+    let o = null;
+    if (p.missions.length) {
+      const ms = p.missions[UI.trackIdx % p.missions.length];
+      o = { mission: true, title: ms.title + (ms.need ? ' (' + ms.have + '/' + ms.need + ')' : '') };
+      if (ms.type === 'kill') {
+        const myP = Sim().provsOf(p.nation).map((q) => q.id);
+        const c = nearestCity((c) => S0.provinces[c.id].owner === ms.target && (!myP.length || G.World.adj[c.id].some((a) => myP.includes(a)))) || nearestCity((c) => S0.provinces[c.id].owner === ms.target);
+        if (c) { o.target = { x: c.px, y: c.py }; o.where = c.name + ' 방면 (' + (S0.nations[ms.target] || {}).name + ')'; }
+        o.hint = (S0.nations[ms.target] || {}).name + ' 병력을 처치하세요. 접경 지역에 가면 적군이 나타납니다.';
+      } else if (ms.type === 'bandit') {
+        const c = nearestCity((c) => S0.provinces[c.id].owner === -1);
+        if (c) { o.target = { x: c.px, y: c.py }; o.where = c.name + ' (무주지)'; o.hint = '무주지 도시 주변의 무장 강도단(검은 옷)을 처치하세요.'; }
+        else o.hint = '남은 무주지가 없습니다. 임무 탭(J)에서 포기하세요.';
+      } else if (ms.type === 'capture') {
+        const c = cityOf(ms.prov), pr = S0.provinces[ms.prov];
+        o.target = { x: c.px, y: c.py }; o.where = c.name + ' · 통제력 ' + Math.round(pr.control) + '%';
+        o.hint = '해당 지역에서 적을 처치하면 통제력이 떨어집니다. 0%가 되면 점령.';
+      } else if (ms.type === 'deliver') {
+        const c = cityOf(ms.prov);
+        o.target = { x: c.hq.x, y: c.hq.y }; o.where = c.name + ' 정부 청사';
+        o.hint = m.v ? '차량에 탄 채 청사 앞(260m 이내)에 도착하세요.' : '먼저 차량에 타세요 (E). 도로의 차를 탈취해도 됩니다.';
+      }
+      if (ms.expires) o.hint = (o.hint || '') + ' 기한: D+' + ms.expires;
+    } else {
+      const n = p.nation >= 0 ? S0.nations[p.nation] : null, leader = n && n.leaderPid === p.id;
+      if (leader) {
+        const wars = Sim().warsOf(n.id).length;
+        o = { title: wars ? '전쟁 중입니다 — 작전 지휘(K)로 편대를 출격시키고 전선 태세를 정하세요' : '정책(Tab→정책)과 테크트리(T)로 국가를 키우세요', hint: '청사에서 임무를 받거나 직접 전선에 나갈 수도 있습니다.' };
+      } else if (n) {
+        const c = nearestCity((c) => S0.provinces[c.id].owner === n.id);
+        o = { title: '정부 청사에서 군 임무를 받으세요', hint: (Sim().warsOf(n.id).length ? '또는 전선(지도의 빨간 점선)에서 적을 처치해 공훈을 쌓으세요. ' : '') + '다음 계급까지 공훈 ' + Math.max(0, (G.RANKS[p.rank + 1] || { merit: p.merit }).merit - Math.floor(p.merit)) };
+        if (c) { o.target = { x: c.hq.x, y: c.hq.y }; o.where = c.name + ' 정부 청사 (F)'; }
+      } else {
+        const c = nearestCity((c) => { const ow = S0.provinces[c.id].owner; return ow >= 0 && !hostileTo(ow); });
+        o = { title: '정부 청사에서 입대하거나 용병 계약을 받으세요', hint: '$20,000를 모으면 무주지 시청에서 건국할 수 있습니다. (현재 ' + G.money(m.money) + ')' };
+        if (c) { o.target = { x: c.hq.x, y: c.hq.y }; o.where = c.name + ' 정부 청사 (F)'; }
+      }
+    }
+    if (o && o.target) {
+      o.dist = Math.hypot(o.target.x - m.x, o.target.y - m.y);
+      const a = Math.atan2(o.target.y - m.y, o.target.x - m.x) - G.Client.yaw;
+      o.arrow = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round(G.angNorm(a) / (Math.PI / 4)) % 8) + 8) % 8];
+    }
+    return o;
   };
 
   // ------------------------------------------------------------ 지도
@@ -122,6 +183,13 @@
       c.fillStyle = id === m.e || id === m.v ? '#ffd700' : enemy ? '#ff3b3b' : fac === myNat && fac >= 0 ? '#5fc8ff' : '#dddddd';
       const air = r.type === 'v' && G.VEHICLES[r.vt].kind !== 'ground';
       c.fillRect(x - (air ? 2.5 : 1.5), y - (air ? 2.5 : 1.5), air ? 5 : 3, air ? 5 : 3);
+    }
+    const ob = UI.objective();
+    if (ob && ob.target) {
+      let tx = R + (ob.target.x / Wd.T - cx) * sc, ty = R + (ob.target.y / Wd.T - cy) * sc;
+      const dd = Math.hypot(tx - R, ty - R);
+      if (dd > R - 10) { tx = R + ((tx - R) / dd) * (R - 10); ty = R + ((ty - R) / dd) * (R - 10); }
+      c.fillStyle = '#ffd36b'; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 3 : 7, a = (k / 10) * 6.283 - 1.57; c.lineTo(tx + Math.cos(a) * rr, ty + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke();
     }
     c.translate(R, R); c.rotate(C.yaw + Math.PI / 2);
     c.fillStyle = '#ffd700'; c.beginPath(); c.moveTo(0, -8); c.lineTo(5, 6); c.lineTo(-5, 6); c.fill();
@@ -198,7 +266,7 @@
   UI.renderPanel = function (keep) {
     const n = UI.viewN(), body = $('panel-body'), sc = keep ? body.scrollTop : 0;
     const sel = Sim().alive().map((x) => '<option value="' + x.id + '"' + (n && x.id === n.id ? ' selected' : '') + '>' + e(x.name) + (x.leaderPid === me().id ? ' (나)' : '') + '</option>').join('');
-    $('panel-tabs').innerHTML = TABS.map(([k, v]) => '<button class="tab' + (UI.tab === k ? ' on' : '') + '" data-a="tab" data-v="' + k + '">' + v + '</button>').join('') + '<span class="spacer"></span><label class="viewsel">보기: <select data-c="view">' + sel + '</select></label><button class="close" data-a="close">✕</button>';
+    $('panel-tabs').innerHTML = TABS.concat(me().admin ? [['admin', '🛠 관리자']] : []).map(([k, v]) => '<button class="tab' + (UI.tab === k ? ' on' : '') + '" data-a="tab" data-v="' + k + '">' + v + '</button>').join('') + '<span class="spacer"></span><label class="viewsel">보기: <select data-c="view">' + sel + '</select></label><button class="close" data-a="close">✕</button>';
     body.innerHTML = UI.tabs[UI.tab] ? UI.tabs[UI.tab](n) : '';
     body.scrollTop = sc;
     if (UI.tab === 'tech') UI.drawTechLines();
@@ -441,7 +509,7 @@
 
   UI.tabs.missions = function () {
     const p = me();
-    return '<h2>진행 중인 임무 (' + p.missions.length + '/4)</h2><p class="hint">새 임무는 정부 청사(F)에서 받습니다.</p>' + (p.missions.map((m, i) => '<div class="card">' + e(m.title) + (m.need ? ' — ' + m.have + '/' + m.need : '') + '<br><small>보상 ' + G.money(m.reward) + (m.merit ? ' · 공훈 ' + m.merit : '') + (m.expires ? ' · 기한 D+' + m.expires : '') + '</small> ' + btn('dropM', i, '포기') + '</div>').join('') || '<p>없음</p>');
+    return '<h2>진행 중인 임무 (' + p.missions.length + '/4)</h2><p class="hint">새 임무는 정부 청사(F)에서 받습니다.</p>' + (p.missions.map((m, i) => '<div class="card">' + e(m.title) + (m.need ? ' — ' + m.have + '/' + m.need : '') + '<br><small>보상 ' + G.money(m.reward) + (m.merit ? ' · 공훈 ' + m.merit : '') + (m.expires ? ' · 기한 D+' + m.expires : '') + '</small> ' + btn('trackM', i, UI.trackIdx % p.missions.length === i ? '추적 중' : '추적', UI.trackIdx % p.missions.length === i) + btn('dropM', i, '포기') + '</div>').join('') || '<p>없음 — 정부 청사(F)에서 받을 수 있습니다.</p>');
   };
 
   UI.tabs.revolution = function () {
@@ -459,11 +527,28 @@
     }
     return h;
   };
+  UI.tabs.admin = function () {
+    const p = me();
+    if (!p.admin) return '<p>관리자 권한이 없습니다.</p>';
+    const opt = (list) => list.map(([k, v]) => '<option value="' + k + '">' + e(v) + '</option>').join('');
+    const nats = opt(Sim().alive().map((n) => [n.id, n.name]));
+    let h = '<h2>🛠 관리자 (테스트 모드)</h2><p class="hint">테스트용 기능입니다. 사용 기록이 남지 않으며 싱글 플레이에서는 항상 켜져 있습니다.</p><div class="grid2">';
+    h += '<div class="card"><h3>캐릭터</h3>' + btn('adm', 'money:10000', '+$10,000') + btn('adm', 'money:100000', '+$100,000') + btn('adm', 'money:1000000', '+$1,000,000') + '<br>' + btn('adm', 'god:', p.god ? '무적 끄기' : '무적 켜기', false, p.god ? 'danger' : '') + btn('adm', 'heal:', '치료·탄약 보급') + btn('adm', 'weapons:', '모든 화기') + btn('adm', 'unwanted:', '수배 해제');
+    h += '<label>계급 <select id="adm-rank" data-op="rank">' + opt(G.RANKS.map((r, i) => [i, r.name])) + '</select></label>' + btn('admSel', 'adm-rank', '적용') + '</div>';
+    h += '<div class="card"><h3>장비 소환 (즉시 탑승)</h3><select id="adm-veh" data-op="spawn">' + opt(Object.keys(G.VEHICLES).map((k) => [k, G.VEHICLES[k].name + ' (' + { ground: '지상', heli: '헬기', jet: '항공', ship: '함정' }[G.VEHICLES[k].kind] + ')'])) + '</select> ' + btn('admSel', 'adm-veh', '소환');
+    h += '<h3>순간이동</h3><select id="adm-city">' + opt(G.World.cities.map((c) => [c.id, c.name + ' (' + Sim().nname(S().provinces[c.id].owner) + ')'])) + '</select> ' + btn('admCity', '', '도시로') + btn('admTp', '', '지도에서 선택') + '</div>';
+    h += '<div class="card"><h3>기술 · 재고</h3>' + btn('adm', 'tech:nofut', '현대 기술 전부') + btn('adm', 'tech:all', '미래 기술까지 전부') + '<br><select id="adm-tech" data-op="tech">' + opt(G.TECHS.map((t) => [t.id, '[' + G.BRANCHES[t.br].name + '] ' + t.name])) + '</select> ' + btn('admSel', 'adm-tech', '해금 (선행 포함)');
+    h += '<br><select id="adm-unit">' + opt(G.UNIT_ORDER.map((u) => [u, G.UNITS[u].name])) + '</select> <input id="adm-cnt" type="number" value="10" min="1" style="width:70px"> ' + btn('admStock', '', '재고 지급') + '</div>';
+    h += '<div class="card"><h3>국가 · 외교</h3><select id="adm-nat">' + nats + '</select><br>' + btn('admNat', 'join', '이 국가 소속') + btn('admNat', 'war', '선전포고') + btn('admNat', 'peace', '강화') + '<br>' + btn('adm', 'leader:', '내 국가의 지도자 되기');
+    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + '</div>';
+    h += '<div class="card"><h3>시간</h3>' + btn('adm', 'days:1', '+1일') + btn('adm', 'days:10', '+10일') + btn('adm', 'days:100', '+100일') + '<br><label>하루 길이(초) <input id="adm-ds" type="number" value="' + S().daySec + '" style="width:80px"></label> ' + btn('admDs', '', '적용') + '</div></div>';
+    return h;
+  };
   UI.tabs.log = () => '<h2>기록</h2><div class="loglist">' + S().log.slice().reverse().map((x) => '<div class="l-' + x.type + '">D+' + x.day + ' ' + e(x.msg) + '</div>').join('') + '</div>';
   UI.tabs.settings = function () {
     const C = G.Client;
     return '<h2>설정</h2><div class="grid2"><div class="card"><h3>조작</h3><label>마우스 감도 <input type="range" min="0.0005" max="0.006" step="0.0005" value="' + C.sens + '" data-c="sens"></label><label class="chk"><input type="checkbox" data-c="invert"' + (C.invert ? ' checked' : '') + '> 마우스 상하 반전</label><p class="hint">서버 하루 = ' + S().daySec + '초 · 다음 날까지 ' + Math.round(S().dayLeft || 0) + '초</p></div>' +
-      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>함선</b>: W/S 기관(전진·후진) · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장 1~4 · 잠수함 Z 잠항 / Space 부상 · 해안 근처에서 E 하선 · 병기창에서 출항, 암시장에서 보트 구매<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 장비 보유 국가 보병</b>: Space로 비행<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅(Tab 채널 전환) · 휠 카메라 거리</p></div></div>';
+      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>함선</b>: W/S 기관(전진·후진) · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장 1~4 · 잠수함 Z 잠항 / Space 부상 · 해안 근처에서 E 하선 · 병기창에서 출항, 암시장에서 보트 구매<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 장비 보유 국가 보병</b>: Space로 비행<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · N 추적 임무 변경 · M 지도 · Enter 채팅(Tab 채널 전환) · ` 관리자(테스트) · 휠 카메라 거리</p></div></div>';
   };
 
   // ------------------------------------------------------------ 대화창
@@ -535,6 +620,14 @@
     rev(v) { act('rev', { v }); },
     revolution() { act('revolution', { name: $('revname').value, gov: $('revgov').value }); },
     dropM(v) { act('dropM', { v: +v }); },
+    trackM(v) { UI.trackIdx = +v; UI.renderPanel(true); },
+    adm(v) { const [op, val] = v.split(':'); act('admin', { op, v: val }); },
+    admSel(v) { const el = $(v); const op = el.dataset.op; act('admin', { op, v: el.value, u: el.value }); },
+    admStock() { act('admin', { op: 'stock', u: $('adm-unit').value, v: +$('adm-cnt').value }); },
+    admCity() { act('admin', { op: 'tp', city: +$('adm-city').value }); },
+    admNat(v) { act('admin', { op: v, v: +$('adm-nat').value }); },
+    admDs() { act('admin', { op: 'daySec', v: +$('adm-ds').value }); },
+    admTp() { UI.adminTp = true; $('panel').classList.add('hidden'); UI.open = false; UI.openBigmap(); UI.toast('지도에서 이동할 곳을 누르세요', 'info'); },
     acceptM(v) { act('acceptM', { v: +v }); UI.offers.splice(+v, 1); UI.openHQ(UI.ctxCity, UI.offers); },
     join(v) { act('join', { v: +v }); $('modal').classList.add('hidden'); },
     found() { act('found', { name: $('fname').value, gov: $('fgov').value }); $('modal').classList.add('hidden'); },
@@ -579,6 +672,14 @@
       if (id !== UI.bmHover) { UI.bmHover = id; UI.drawBigmap(); }
     };
     bm.addEventListener('mousemove', bmPick);
-    bm.addEventListener('pointerdown', bmPick);
+    bm.addEventListener('pointerdown', (ev) => {
+      bmPick(ev);
+      if (!UI.adminTp) return;
+      const r = bm.getBoundingClientRect(), s0 = UI.bmScale || 1;
+      const x = ((ev.clientX - r.left) / s0) * G.World.T, y = ((ev.clientY - r.top) / s0) * G.World.T;
+      UI.adminTp = false;
+      act('admin', { op: 'tp', x, y });
+      UI.closeAll();
+    });
   });
 })();

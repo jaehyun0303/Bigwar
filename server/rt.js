@@ -142,6 +142,9 @@ RT.damage = function (t, dmg, anti, att) {
   if (t.kind === 'v' && !anti) dmg *= 1 - t.d.armor;
   if (t.kind === 'h' && t.veh) return;
   if (t.protect > RT.t) return;
+  if (t.pid && G.S.players[t.pid] && G.S.players[t.pid].god) return;
+  const tn = t.fac >= 0 ? G.S.nations[t.fac] : null;
+  if (tn && !tn.dead && t.role !== 'civ') { const ef = Sim.eff(tn); if (t.kind === 'h' && ef.garmor) dmg *= 1 - ef.garmor * (anti ? 0.5 : 1); if (t.kind === 'v' && ef.varmor && t.d.units) dmg *= 1 - ef.varmor; }
   t.hp -= dmg;
   t.hitT = 0.2;
   const ap = att ? RT.playerOf(att) : null;
@@ -353,7 +356,11 @@ RT.update = function (dt) {
         h.vz = (h.vz || 0) - GRAV * 0.6 * dt;
         h.z += h.vz * dt;
         const floor = Math.max(g, W().tileAt(h.x, h.y) === W().TT.BUILD ? W().buildingH(h.x, h.y) : g);
-        if (h.z <= floor) { h.z = floor; h.vz = 0; if (floor <= g + 0.1) h.air = false; }
+        if (h.z <= floor) {
+          const n0 = h.fac >= 0 ? G.S.nations[h.fac] : null;
+          if (h.vz < -14 && !(n0 && Sim.eff(n0).garmor)) RT.damage(h, (-h.vz - 14) * 8, true, null);
+          h.z = floor; h.vz = 0; if (floor <= g + 0.1) h.air = false;
+        }
       } else h.z = Math.max(g, W().tileAt(h.x, h.y) === W().TT.WATER ? 0 : g);
     }
   }

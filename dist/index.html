@@ -200,6 +200,17 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
   .viewsel { white-space: nowrap; }
 }
 
+#hud-obj { position: fixed; top: 110px; left: 10px; max-width: min(380px, 40vw); background: rgba(10, 14, 20, 0.72); border-left: 3px solid #ffd36b; padding: 7px 10px; border-radius: 0 6px 6px 0; pointer-events: none; font-size: 13px; }
+#hud-obj:empty { display: none; }
+#hud-obj .ob-h { color: #ffd36b; font-weight: bold; font-size: 12px; }
+#hud-obj .ob-t { color: #fff; margin: 2px 0; }
+#hud-obj .ob-w { color: #9fe0ff; font-size: 12px; }
+#hud-obj .ob-hint { color: #aab4c2; font-size: 11px; margin-top: 3px; }
+#wp { position: fixed; transform: translate(-50%, -50%); pointer-events: none; text-align: center; display: none; z-index: 5; }
+#wp-mark { color: #ffd36b; font-size: 22px; text-shadow: 0 0 4px #000; line-height: 1; }
+#wp-txt { color: #ffd36b; font-size: 11px; font-weight: bold; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+@media (pointer: coarse), (max-width: 760px) { #hud-obj { top: 64px; font-size: 11px; max-width: 36vw; padding: 4px 7px; } #hud-obj .ob-hint { display: none; } }
+
 html, body { height: 100%; background: #0d1117; }
 </style>
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
@@ -209,6 +220,8 @@ html, body { height: 100%; background: #0d1117; }
 
   <div id="hud" class="hidden">
     <div id="hud-tl"><div id="hud-date"></div><div id="hud-loc"></div><div id="hud-missions"></div></div>
+    <div id="hud-obj"></div>
+    <div id="wp"><div id="wp-mark">◆</div><div id="wp-txt"></div></div>
     <canvas id="minimap" width="220" height="220"></canvas>
     <div id="hud-bl">
       <div class="hpwrap"><div id="hpbar"></div></div>

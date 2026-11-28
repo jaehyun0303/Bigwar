@@ -12,7 +12,7 @@ self.onmessage = (e) => {
       store: { load: () => __saved || {}, save: (w, a) => self.postMessage({ t: '__save', w, a }) },
       hash: __hash, randHex: __randHex,
       log: (...x) => self.postMessage({ t: '__log', m: x.join(' ') }),
-      daySec: 60, missedCap: 365, debug: false,
+      daySec: 60, missedCap: 365, debug: false, adminAll: true,
     });
     const conn = { readyState: 1, send: (s) => self.postMessage(s), close() {} };
     __client = Core.connect(conn);

@@ -661,6 +661,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Enter') { C.keys = {}; chatIn.classList.remove('hidden'); document.exitPointerLock(); setTimeout(() => chatIn.focus(), 0); return; }
   const panelKey = { Tab: 'nation', KeyT: 'tech', KeyC: 'career', KeyJ: 'missions', KeyK: 'command' }[e.code];
   if (panelKey && !(e.code === 'KeyC' && C.me && C.me.vt)) { e.preventDefault(); if (UI.open && UI.tab === panelKey) UI.closeAll(); else { document.exitPointerLock(); UI.openPanel(panelKey); } return; }
+  if (e.code === 'Backquote' && G.S.player && G.S.player.admin) { e.preventDefault(); if (UI.open && UI.tab === 'admin') UI.closeAll(); else { document.exitPointerLock(); UI.openPanel('admin'); } return; }
+  if (e.code === 'KeyN' && G.S.player && G.S.player.missions.length > 1) { UI.trackIdx = (UI.trackIdx + 1) % G.S.player.missions.length; return; }
   if (e.code === 'KeyM') { const bm = $('bigmap'); if (bm.classList.contains('hidden')) { document.exitPointerLock(); UI.openBigmap(); } else bm.classList.add('hidden'); return; }
   if (UI.anyOpen()) return;
   C.keys[e.code] = true;
@@ -813,6 +815,32 @@ function labels() {
   }
   for (let i = n; i < labelPool.length; i++) labelPool[i].style.display = 'none';
 }
+// 목표 지점: 3D 빛기둥 + 화면 마커 (화면 밖이면 가장자리 화살표)
+const beacon = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 1600, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+beacon.visible = false;
+scene.add(beacon);
+function waypoint() {
+  const ob = G.UI.objective && C.me ? G.UI.objective() : null, wp = $('wp');
+  if (!ob || !ob.target) { beacon.visible = false; wp.style.display = 'none'; return; }
+  const gz = W().surface(ob.target.x, ob.target.y);
+  beacon.visible = ob.dist > 40;
+  beacon.position.set(ob.target.x, gz + 800, ob.target.y);
+  beacon.scale.setScalar(G.clamp(ob.dist / 1500, 0.4, 6));
+  _v.set(ob.target.x, gz + 12, ob.target.y).project(camera);
+  let x = (_v.x + 1) / 2, y = (1 - _v.y) / 2;
+  const behind = _v.z > 1;
+  if (behind) { x = 1 - x; y = 1 - y; }
+  const off = behind || x < 0.04 || x > 0.96 || y < 0.08 || y > 0.92;
+  if (off) {
+    const dx = x - 0.5, dy = y - 0.5, k = 0.42 / Math.max(Math.abs(dx), Math.abs(dy) * 1.1, 0.0001);
+    x = 0.5 + dx * k; y = 0.5 + dy * k;
+  }
+  wp.style.display = 'block';
+  wp.style.left = x * innerWidth + 'px'; wp.style.top = y * innerHeight + 'px';
+  $('wp-mark').textContent = off ? '➤' : '◆';
+  $('wp-mark').style.transform = off ? 'rotate(' + Math.atan2(y - 0.5, x - 0.5) + 'rad)' : '';
+  $('wp-txt').textContent = ob.dist >= 1000 ? (ob.dist / 1000).toFixed(1) + 'km' : Math.round(ob.dist) + 'm';
+}
 function flightHud() {
   const me = C.me, fh = $('flighthud');
   const inJet = me && me.vt && G.VEHICLES[me.vt].kind === 'jet';
@@ -881,6 +909,7 @@ function frame() {
     if (Math.floor(tnow / 200) !== Math.floor((tnow - dt * 1000) / 200)) { updateFlags(); G.UI.hud(); }
     sky.position.copy(camera.position);
     labels();
+    waypoint();
     flightHud();
     renderer.render(scene, camera);
   } catch (err) { console.error(err); renderer.render(scene, camera); }
@@ -984,7 +1013,7 @@ if (C.touch) (function () {
   root.innerHTML = `
     <div id="tc-menu">
       <button data-k="nation">국가</button><button data-k="command">지휘</button><button data-k="tech">테크</button>
-      <button data-k="career">내정보</button><button data-k="missions">임무</button><button data-k="map">지도</button><button data-k="chat">채팅</button>
+      <button data-k="career">내정보</button><button data-k="missions">임무</button><button data-k="map">지도</button><button data-k="chat">채팅</button><button data-k="admin" id="tc-admin" style="display:none">관리자</button>
     </div>
     <div id="tc-stick"><div id="tc-knob"></div></div>
     <div id="tc-look"></div>
@@ -1083,6 +1112,7 @@ if (C.touch) (function () {
     const np = kind === 'foot' ? nearPoints() : {};
     show('tb-use', !!(np.hq || np.armory || np.shop));
     $('tc-menu').style.display = G.UI.anyOpen() ? 'none' : '';
+    $('tc-admin').style.display = G.S.player && G.S.player.admin ? '' : 'none';
   }, 250);
   // 세로 화면 안내
   const orient = () => { const p = innerHeight > innerWidth; document.body.classList.toggle('portrait', p); };
