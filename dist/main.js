@@ -415,6 +415,78 @@ function mkHuman(role, fac, colorIdx) {
   return g;
 }
 
+// ============================================================ 모선 (외부 선체 + 내부 격납고·함교)
+const MSI = { hall: [160, 70], stations: { pilot: [150, 0], beam: [140, -24], jugg: [140, 24], nuke: [128, -48], msl: [128, 48] }, pads: { fighter: [-80, -52], ship: [-80, 52], exit: [-148, 0] }, names: { pilot: '조종석', beam: '모선 에너지 캐논', jugg: '저거넛 캐논 발사기', nuke: '핵 발사기', msl: '일반 탄두 발사기', fighter: '전투기 발진 패드', ship: '함선 발진 패드', exit: '지상 강하 패드' } };
+const msScreen = { rt: null, cam: null, frame: 0 };
+C.MSI = MSI;
+function mkMothership(fac) {
+  const d = G.VEHICLES.mothership, L = d.L, Wd = d.W, H = d.H, g = new THREE.Group(), u = { ship: true, grav: true, mother: true };
+  const hullM = mat('#5d6676', { metalness: 0.55, roughness: 0.45, emissive: '#10151d' }), darkM = mat('#2d333d', { metalness: 0.6, roughness: 0.4, emissive: '#0a0d12' });
+  const blue = new THREE.MeshBasicMaterial({ color: 0x5fc8ff }), white = new THREE.MeshBasicMaterial({ color: 0xdff4ff }), red = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
+  // 선체: 거대한 화살촉형
+  const sh = new THREE.Shape();
+  sh.moveTo(L * 0.5, 0); sh.quadraticCurveTo(L * 0.2, Wd * 0.18, -L * 0.1, Wd * 0.5); sh.lineTo(-L * 0.5, Wd * 0.32); sh.quadraticCurveTo(-L * 0.36, 0, -L * 0.5, -Wd * 0.32); sh.lineTo(-L * 0.1, -Wd * 0.5); sh.quadraticCurveTo(L * 0.2, -Wd * 0.18, L * 0.5, 0);
+  const hg = new THREE.ExtrudeGeometry(sh, { depth: 360, bevelEnabled: true, bevelSize: 140, bevelThickness: 120, bevelSegments: 2, curveSegments: 24 });
+  hg.rotateX(-Math.PI / 2);
+  const hull = new THREE.Mesh(hg, hullM); hull.position.y = -200; g.add(hull);
+  // 상부 구조물
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), hullM); dome.scale.y = 0.35; dome.position.set(-L * 0.05, 260, 0); g.add(dome);
+  const domeRing = new THREE.Mesh(new THREE.TorusGeometry(910, 14, 8, 96), blue); domeRing.rotation.x = Math.PI / 2; domeRing.position.set(-L * 0.05, 262, 0); g.add(domeRing);
+  for (let k = 0; k < 9; k++) { const tw = box(140, 260 + (k % 3) * 140, 140, darkM); tw.castShadow = false; tw.position.set(L * 0.28 - k * L * 0.09, 280 + (k % 3) * 70, (k % 2 ? 1 : -1) * Wd * 0.12); g.add(tw); const tl = box(150, 10, 150, k % 2 ? blue : white); tl.position.set(tw.position.x, tw.position.y + tw.geometry.parameters.height / 2 + 6, tw.position.z); g.add(tl); }
+  const spine = box(L * 0.75, 90, 260, darkM); spine.castShadow = false; spine.position.set(-L * 0.02, 300, 0); g.add(spine);
+  // 가장자리 불빛 · 창문
+  const pts = sh.getSpacedPoints(500), mt = new THREE.Matrix4();
+  const wl = new THREE.InstancedMesh(new THREE.BoxGeometry(40, 12, 40), white, pts.length * 3);
+  pts.forEach((pt, i) => { for (let j = 0; j < 3; j++) { mt.makeTranslation(pt.x * 1.012, -170 + j * 120 + (i % 2) * 30, -pt.y * 1.012); wl.setMatrixAt(i * 3 + j, mt); } });
+  wl.computeBoundingSphere(); g.add(wl);
+  const edge = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((pt) => new THREE.Vector3(pt.x * 1.03, -60, -pt.y * 1.03)), true), 400, 22, 6, true), blue); g.add(edge);
+  // 하부: 모선 에너지 캐논 발사구
+  const em = new THREE.Mesh(new THREE.TorusGeometry(700, 60, 12, 80), white); em.rotation.x = Math.PI / 2; em.position.y = -330; g.add(em);
+  const emDisk = new THREE.Mesh(new THREE.CircleGeometry(640, 64), new THREE.MeshBasicMaterial({ color: 0x7fd8ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide })); emDisk.rotation.x = Math.PI / 2; emDisk.position.y = -332; g.add(emDisk);
+  for (let k = 0; k < 14; k++) { const a = (k / 14) * 6.283, r = k < 8 ? 1100 : 1600; const port = new THREE.Mesh(new THREE.CylinderGeometry(70, 90, 40, 16), white); port.position.set(Math.cos(a) * r, -330, Math.sin(a) * r); g.add(port); }
+  // 저거넛 캐논 발사기 ×2 (붉은색)
+  for (const z of [-Wd * 0.18, Wd * 0.18]) { const jb = cyl(140, 180, 260, darkM, 20); jb.position.set(L * 0.25, -380, z); g.add(jb); const jt = new THREE.Mesh(new THREE.SphereGeometry(120, 20, 12), red); jt.position.set(L * 0.25, -520, z); g.add(jt); }
+  // 핵 발사기 ×6 (상부 사일로)
+  const silo = new THREE.MeshStandardMaterial({ map: tex(64, 64, (c, w, h) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#e8c020' : '#1a1a1a'; c.beginPath(); c.moveTo(w / 2, h / 2); c.arc(w / 2, h / 2, w / 2, (i / 8) * 6.283, ((i + 1) / 8) * 6.283); c.fill(); } }), roughness: 0.6 });
+  [[-L * 0.05, -Wd * 0.12], [-L * 0.05, 0], [-L * 0.05, Wd * 0.12], [-L * 0.15, -Wd * 0.12], [-L * 0.15, 0], [-L * 0.15, Wd * 0.12]].forEach(([x, z]) => { const s0 = new THREE.Mesh(new THREE.CylinderGeometry(150, 150, 20, 24), [darkM, silo, darkM]); s0.position.set(x, 345, z); g.add(s0); });
+  // 일반 탄두 발사기 ×10
+  for (let k = 0; k < 10; k++) { const pod = box(200, 60, 200, darkM); pod.castShadow = false; pod.position.set(-L * 0.3 + (k % 5) * L * 0.06, 330, (k < 5 ? -1 : 1) * Wd * 0.25); g.add(pod); for (let j = 0; j < 4; j++) { const t = box(40, 4, 40, red); t.position.set(pod.position.x - 50 + (j % 2) * 100, 362, pod.position.z - 50 + Math.floor(j / 2) * 100); g.add(t); } }
+  // 추진기
+  for (let k = 0; k < 11; k++) { const e = new THREE.Mesh(new THREE.CylinderGeometry(110, 140, 60, 16), blue); e.rotation.z = Math.PI / 2; const z = (k - 5) * Wd * 0.055; e.position.set(-L * 0.5 + Math.abs(z) * (0.32 / 0.5) * 0 - 20, -40, z); g.add(e); }
+  g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  // ---------------- 내부: 격납고 + 함교
+  const inner = new THREE.Group(); g.add(inner);
+  const [hx, hy] = MSI.hall;
+  const wallM = new THREE.MeshStandardMaterial({ color: 0x8e98a8, roughness: 0.6, metalness: 0.3, side: THREE.BackSide, emissive: 0x1a2030 });
+  const room = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, 40, hy * 2), wallM); room.position.y = 20; inner.add(room);
+  const floorTex = tex(512, 256, (c, w, h) => { c.fillStyle = '#4a515c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#5d6672'; c.lineWidth = 2; for (let x = 0; x < w; x += 16) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } for (let y = 0; y < h; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } c.fillStyle = '#d9c94a'; c.fillRect(0, h * 0.48, w, 3); });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(hx * 2, hy * 2), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.8 })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.05; floor.receiveShadow = true; inner.add(floor);
+  for (let k = 0; k < 6; k++) { const lt = box(hx * 1.8, 0.6, 2, white); lt.castShadow = false; lt.position.set(0, 39.5, -hy + 12 + k * (hy * 2 - 24) / 5); inner.add(lt); }
+  for (const z of [-hy + 0.5, hy - 0.5]) for (let k = 0; k < 10; k++) { const st = box(18, 1, 0.6, blue); st.position.set(-hx + 20 + k * 32, 9, z); inner.add(st); }
+  // 격납된 전투기·전차·함선
+  const add = (vt, x, z, yaw) => { const m0 = mkVehicle(vt, fac, 0); m0.position.set(x, vt === 'gravcorvette' ? 9 : vt === 'grav' || vt === 'gravint' ? 2 : 0, z); m0.rotation.y = yaw || 0; inner.add(m0); };
+  for (let k = 0; k < 6; k++) { add('grav', -55 + k * 20, -30, 0); add('gravint', -55 + k * 20, 30, 0); }
+  for (let k = 0; k < 5; k++) { add('gravtank', -50 + k * 15, -56, 0); add('gravlancer', -50 + k * 15, 56, 0); }
+  add('gravcorvette', 60, 0, 0); add('gravbomber', -100, 0, 0);
+  // 패드 · 함교 콘솔
+  const labels = [];
+  const label = (txt, x, z, col) => { const sp = textSprite(txt, col || '#9fe0ff', 34); sp.position.set(x, 7, z); sp.scale.multiplyScalar(0.12); inner.add(sp); labels.push(sp); };
+  for (const [k, [x, z]] of Object.entries(MSI.pads)) { const ring = new THREE.Mesh(new THREE.RingGeometry(8, 10, 40), new THREE.MeshBasicMaterial({ color: k === 'exit' ? 0xffc040 : 0x55ccff, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.2, z); inner.add(ring); label('[F] ' + MSI.names[k], x, z); }
+  const bridge = box(44, 1.2, 120, mat('#39414d', { metalness: 0.5 })); bridge.position.set(hx - 22, 0.6, 0); inner.add(bridge);
+  for (const [k, [x, z]] of Object.entries(MSI.stations)) {
+    const cons = box(2, 1.4, 4, mat('#2a3038', { metalness: 0.6 })); cons.position.set(x, 1.9, z); inner.add(cons);
+    const scr = box(0.2, 1.4, 3.6, new THREE.MeshBasicMaterial({ color: k === 'pilot' ? 0x7fffd0 : k === 'jugg' ? 0xff5040 : k === 'nuke' ? 0xffd040 : 0x6fc8ff })); scr.position.set(x + 1, 3.2, z); scr.rotation.z = 0.4; inner.add(scr);
+    const seat = box(1.2, 1, 1.2, mat('#1a1d22')); seat.position.set(x - 3, 1.7, z); inner.add(seat);
+    label('[F] ' + MSI.names[k], x, z, k === 'pilot' ? '#7fffd0' : '#ffd080');
+  }
+  // 대형 외부 스크린 (함교 정면 벽)
+  if (!msScreen.rt) { msScreen.rt = new THREE.WebGLRenderTarget(768, 256); msScreen.cam = new THREE.PerspectiveCamera(60, 3, 5, 60000); }
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(126, 36), new THREE.MeshBasicMaterial({ map: msScreen.rt.texture, toneMapped: false })); screen.rotation.y = -Math.PI / 2; screen.position.set(hx - 1, 20, 0); inner.add(screen);
+  const bez = new THREE.Mesh(new THREE.PlaneGeometry(130, 39), new THREE.MeshBasicMaterial({ color: 0x0a0e14 })); bez.rotation.y = -Math.PI / 2; bez.position.set(hx - 0.6, 20, 0); inner.add(bez);
+  u.inner = inner;
+  g.userData = u;
+  return g;
+}
 // 거대 함선 디테일 (천공 모함 · 타이탄)
 function giantDetail(g, vt, L, Wd, H, metal, glow) {
   const dark = mat(vt === 'titan' ? '#77818f' : '#4a525e', { metalness: 0.5, roughness: 0.4, emissive: '#1a2230' }), lightM = new THREE.MeshBasicMaterial({ color: 0xbfe8ff });
@@ -447,6 +519,7 @@ function giantDetail(g, vt, L, Wd, H, metal, glow) {
 }
 function mkVehicle(vt, fac, colorIdx) {
   const d = G.VEHICLES[vt], g = new THREE.Group(), u = {};
+  if (d.mother) return mkMothership(fac);
   const mil = new THREE.Color(natColor(fac)).lerp(new THREE.Color('#5b6246'), 0.6).getStyle();
   const camo = mat(vt === 'car' ? CARS[colorIdx % 8] : mil, { roughness: vt === 'car' ? 0.3 : 0.8, metalness: vt === 'car' ? 0.5 : 0.1 });
   const darkM = mat('#1d1d1d'), glass = mat('#1c2a36', { roughness: 0.1, metalness: 0.8 });
@@ -551,7 +624,7 @@ function mkVehicle(vt, fac, colorIdx) {
       for (const [x, z] of [[L * 0.32, Wd / 2], [L * 0.32, -Wd / 2], [-L * 0.32, Wd / 2], [-L * 0.32, -Wd / 2]]) { const w = cyl(0.36, 0.36, 0.25, darkM, 12); w.rotation.x = Math.PI / 2; w.position.set(x, 0.36, z); g.add(w); }
       if (vt === 'jeep') { const t = new THREE.Group(); t.position.set(-L * 0.1, H * 1.05, 0); const mg = cyl(0.06, 0.06, 1.4, darkM); mg.rotation.z = Math.PI / 2; mg.position.x = 0.6; const piv = new THREE.Group(); piv.add(mg); t.add(piv); g.add(t); u.turret = t; u.barrel = piv; }
     } else {
-      if (d.hover) { const pad = new THREE.Mesh(new THREE.BoxGeometry(L * 0.9, 0.2, Wd * 0.9), new THREE.MeshBasicMaterial({ color: 0x66ccff })); pad.position.y = 0.05; g.add(pad); u.ab = null; }
+      if (d.hover) { const pad = new THREE.Mesh(new THREE.BoxGeometry(L * 0.9, 0.2, Wd * 0.9), new THREE.MeshBasicMaterial({ color: 0x66ccff })); pad.position.y = 0.05; g.add(pad); u.ab = null; if (vt !== 'hover') for (const z of [-Wd * 0.47, Wd * 0.47]) { const st = box(L * 0.8, 0.25, 0.15, new THREE.MeshBasicMaterial({ color: 0x66ccff })); st.position.set(0, H * 0.5, z); g.add(st); } }
       else if (d.tank || vt === 'apc') { for (const z of [Wd / 2 - 0.35, -Wd / 2 + 0.35]) { const tr = box(L, H * 0.38, 0.7, darkM); tr.position.set(0, H * 0.19, z); g.add(tr); } }
       const hull = box(L * 0.96, H * 0.42, Wd * 0.82, camo); hull.position.y = H * 0.48; g.add(hull);
       const glacis = box(L * 0.25, H * 0.3, Wd * 0.8, camo); glacis.position.set(L * 0.42, H * 0.5, 0); glacis.rotation.z = -0.5; g.add(glacis);
@@ -593,13 +666,14 @@ function mkVehicle(vt, fac, colorIdx) {
       return g;
     }
     // 고정익
-    const gray = vt === 'spacefighter' ? mat('#d8dde6', { roughness: 0.25, metalness: 0.7 }) : vt === 'grav' ? mat('#2a2d36', { roughness: 0.25, metalness: 0.8 }) : mat(new THREE.Color(natColor(fac)).lerp(new THREE.Color('#8a9099'), 0.75).getStyle(), { roughness: 0.45, metalness: 0.35 });
+    const gray = vt === 'spacefighter' ? mat('#d8dde6', { roughness: 0.25, metalness: 0.7 }) : vt === 'grav' || vt === 'gravint' || vt === 'gravbomber' ? mat(vt === 'gravbomber' ? '#23262e' : '#2a2d36', { roughness: 0.25, metalness: 0.8 }) : mat(new THREE.Color(natColor(fac)).lerp(new THREE.Color('#8a9099'), 0.75).getStyle(), { roughness: 0.45, metalness: 0.35 });
     const big = vt === 'bomber';
     const fus = cyl(H * (big ? 0.28 : 0.2), H * 0.16, L * 0.75, gray, 14); fus.rotation.z = -Math.PI / 2; fus.position.x = -L * 0.05; g.add(fus);
     const nose = new THREE.Mesh(new THREE.ConeGeometry(H * (big ? 0.28 : 0.2), L * 0.22, 14), gray); nose.rotation.z = -Math.PI / 2; nose.position.x = L * 0.43; nose.castShadow = true; g.add(nose);
     const can = new THREE.Mesh(new THREE.SphereGeometry(H * 0.15, 12, 8), glass); can.scale.set(2.6, 1, 1); can.position.set(L * 0.22, H * 0.18, 0); g.add(can);
     const wingShape = new THREE.Shape();
-    const span = d.W / 2, root = big ? L * 0.18 : vt === 'grav' ? L * 0.7 : L * 0.42, tip = big ? L * 0.08 : vt === 'grav' ? 0.5 : L * 0.08, sweep = big ? L * 0.05 : vt === 'prop' ? 0 : vt === 'grav' ? L * 0.65 : L * 0.3;
+    const gfj = vt === 'grav' || vt === 'gravint' || vt === 'gravbomber';
+    const span = d.W / 2, root = big ? L * 0.18 : gfj ? L * 0.7 : L * 0.42, tip = big ? L * 0.08 : gfj ? 0.5 : L * 0.08, sweep = big ? L * 0.05 : vt === 'prop' ? 0 : gfj ? L * (vt === 'gravbomber' ? 0.45 : 0.65) : L * 0.3;
     wingShape.moveTo(0, 0); wingShape.lineTo(-sweep, span); wingShape.lineTo(-sweep - tip, span); wingShape.lineTo(-root, 0); wingShape.lineTo(0, 0);
     const wg = new THREE.ExtrudeGeometry(wingShape, { depth: 0.12, bevelEnabled: false });
     wg.rotateX(Math.PI / 2);
@@ -610,7 +684,7 @@ function mkVehicle(vt, fac, colorIdx) {
     const finG = new THREE.ExtrudeGeometry(tailShape, { depth: 0.1, bevelEnabled: false });
     const fin = new THREE.Mesh(finG, gray); fin.position.set(-L * 0.25, H * 0.1, vt === 'jet4' || vt === 'stealth' ? 0.9 : -0.05); fin.castShadow = true; g.add(fin);
     if (vt === 'spacefighter') { for (const z of [-0.9, 0.9]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.2, 12), new THREE.MeshBasicMaterial({ color: 0x66aaff })); e.rotation.z = Math.PI / 2; e.position.set(-L * 0.44, 0, z); g.add(e); } }
-    if (vt === 'grav') { const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.25, 8, 24), new THREE.MeshBasicMaterial({ color: 0x66ccff })); ring.rotation.x = Math.PI / 2; ring.position.y = -0.6; g.add(ring); }
+    if (gfj) { const ring = new THREE.Mesh(new THREE.TorusGeometry(vt === 'gravbomber' ? 6 : 2.2, vt === 'gravbomber' ? 0.6 : 0.25, 8, 24), new THREE.MeshBasicMaterial({ color: 0x66ccff })); ring.rotation.x = Math.PI / 2; ring.position.y = -0.6; g.add(ring); }
     if (vt === 'jet4' || vt === 'stealth') { const f2 = fin.clone(); f2.position.z = -0.9; g.add(f2); fin.rotation.x = -0.25; f2.rotation.x = 0.25; }
     const hs = w1.clone(); hs.scale.set(0.35, 1, 0.35); hs.position.x = -L * 0.32; g.add(hs);
     const hs2 = hs.clone(); hs2.scale.z = -0.35; g.add(hs2);
@@ -703,6 +777,34 @@ function onFx(f) {
   else if (k === 'wa') {
     const me = C.me;
     if (me && Math.hypot(me.x - x, me.y - y) < 3000) { G.UI.toast(f[5] === 1 ? '⚠ 저거넛 캐논이 날아옵니다! ' + r + '초 — 대피하세요!' : '⚠ 미사일 접근! ' + r + '초 후 탄착', 'bad'); Audio.siren(); }
+  }
+  else if (k === 'hd') {
+    const len = Math.max(20, r), yaw = f[5], m = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, len, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x88d8ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.rotation.z = Math.PI / 2; const grp = new THREE.Group(); grp.add(m); m.position.x = len / 2; grp.rotation.y = -yaw; toThree(x, y, z, grp.position); scene.add(grp);
+    for (let i = 0; i < 10; i++) { const t = i / 9; puff(x + Math.cos(yaw) * len * t, y + Math.sin(yaw) * len * t, z, { color: 0x9fe0ff, add: true, op: 0.8, size: 4, life: 0.5, grow: 1.5, vz: 0 }); }
+    let o = 0.8; const iv = setInterval(() => { o -= 0.08; m.material.opacity = o; m.scale.x = m.scale.z = 1 + (0.8 - o) * 4; if (o <= 0) { clearInterval(iv); scene.remove(grp); m.geometry.dispose(); } }, 40);
+    Audio.zap(d, 900, 160);
+  }
+  else if (k === 'hj') {
+    const ph = f[5], rr = Math.max(4, r);
+    if (ph === 1) { for (let i = 0; i < 30; i++) setTimeout(() => { const a = Math.random() * 6.283; puff(x + Math.cos(a) * rr * 1.5, y + Math.sin(a) * rr * 1.5, z + G.rand(-rr, rr) * 0.5, { color: 0x6fc8ff, add: true, op: 0.9, size: rr * 0.25 + 1, life: 0.5, grow: -0.6, vz: 0 }); }, i * 35); Audio.charge(d, 1.2); }
+    else {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, rr * 0.06 + 0.3, 8, 40), new THREE.MeshBasicMaterial({ color: ph === 3 ? 0xbfeaff : 0x3a9cff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
+      toThree(x, y, z, ring.position); ring.lookAt(camera.position); scene.add(ring);
+      let s0 = ph === 3 ? 2 : 0.3, o = 1; const iv = setInterval(() => { s0 += ph === 3 ? -0.08 : 0.15; o -= 0.06; ring.scale.setScalar(Math.max(0.05, s0)); ring.material.opacity = o; if (o <= 0) { clearInterval(iv); scene.remove(ring); ring.geometry.dispose(); } }, 30);
+      for (let i = 0; i < 14; i++) puff(x + G.rand(-rr, rr) * 0.4, y + G.rand(-rr, rr) * 0.4, z + G.rand(-rr, rr) * 0.3, { color: i % 2 ? 0xffffff : 0x55aaff, add: true, op: 1, size: rr * 0.3 + 1, life: 0.6, grow: 2.5, vz: 0 });
+      flash(x, y, z, 120, rr * 8); Audio.zap(d, ph === 3 ? 400 : 1200, 300);
+    }
+  }
+  else if (k === 'mb') {
+    const hgt = Math.max(100, r), main = f[5] === 1, rad = main ? 200 : 110;
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.8, hgt, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.35, rad * 0.35, hgt, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+    col.position.set(x, z + hgt / 2, y); core.position.copy(col.position); scene.add(col, core);
+    let o = 0.95; const iv = setInterval(() => { o -= 0.035; col.material.opacity = o; col.scale.x = col.scale.z = 1 + (0.95 - o) * 1.5; core.scale.x = core.scale.z = Math.max(0.01, o); if (o <= 0) { clearInterval(iv); scene.remove(col, core); col.geometry.dispose(); core.geometry.dispose(); } }, 50);
+    flash(x, y, z + 50, 80000, 6000);
+    if (Math.hypot(C.me ? C.me.x - x : 1e9, C.me ? C.me.y - y : 0) < 2500) G.UI.redFlash();
+    Audio.boom(d * 0.2, 150);
   }
   else if (k === 'ab') { for (let i = 0; i < 8; i++) puff(x + G.rand(-r, r) * 0.3, y + G.rand(-r, r) * 0.3, z + G.rand(-r, r) * 0.3, { color: i % 2 ? 0xaee8ff : 0x3a8cff, add: true, op: 0.9, size: r * 0.6 + 2, life: 0.4, grow: 2, vz: 0 }); flash(x, y, z, 40, 60); Audio.zap(d, 300, 80); }
   else if (k === 'tb') {
@@ -894,6 +996,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Backquote' && G.S.player && G.S.player.admin) { e.preventDefault(); if (UI.open && UI.tab === 'admin') UI.closeAll(); else { document.exitPointerLock(); UI.openPanel('admin'); } return; }
   if (e.code === 'KeyY') { e.preventDefault(); if (!$('modal').classList.contains('hidden') && UI.modalKind === 'sat') UI.closeAll(); else { document.exitPointerLock(); UI.openSat(); } return; }
   if (e.code === 'KeyH') { satFire(); return; }
+  if (e.code === 'KeyP') { G.Net.act('emergency'); return; }
   if (e.code === 'KeyN' && G.S.player && G.S.player.missions.length > 1) { UI.trackIdx = (UI.trackIdx + 1) % G.S.player.missions.length; return; }
   if (e.code === 'KeyM') { const bm = $('bigmap'); if (bm.classList.contains('hidden')) { document.exitPointerLock(); UI.openBigmap(); } else bm.classList.add('hidden'); return; }
   if (UI.anyOpen()) return;
@@ -922,6 +1025,7 @@ function nearPoints() {
 }
 G.Client.nearPoints = nearPoints;
 function useKey() {
+  if (C.me && C.me.ms && (C.me.ab || C.me.st)) return G.Net.act('msUse');
   if (!C.me || C.me.v) return;
   const np = nearPoints();
   document.exitPointerLock();
@@ -943,7 +1047,7 @@ function aimPoint() {
   const o = camera.position;
   const ox = o.x, oy = o.z, oz = o.y, dx = camDir.x, dy = camDir.z, dz = camDir.y;
   const mv = C.me && C.me.v && C.ents.get(C.me.v);
-  let best = C.satAim ? 5000 : mv && (mv.vt === 'tel' || mv.vt === 'mlrs') ? 20000 : C.me && C.me.w === 'jcannon' ? 5000 : 1500;
+  let best = C.me && C.me.ms && C.me.st ? 30000 : C.satAim ? 5000 : mv && (mv.vt === 'tel' || mv.vt === 'mlrs') ? 20000 : C.me && C.me.w === 'jcannon' ? 5000 : 1500;
   for (const [id, r] of C.ents) {
     if (!r.pos || id === (C.me && C.me.e) || id === (C.me && C.me.v)) continue;
     const cz = r.type === 'h' ? r.pos.z + 0.9 : r.pos.z + 1, rad = r.type === 'h' ? 0.5 : Math.max(G.VEHICLES[r.vt].L, 4) * 0.4;
@@ -1001,11 +1105,13 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 function updateCamera(dt) {
   const me = C.me;
   if (!me) return;
-  const myV = me.v ? C.ents.get(me.v) : null, myH = C.ents.get(me.e);
+  const stV = me.ms && me.st && me.st !== 'pilot' ? C.ents.get(me.ms) : null;
+  const myV = stV || (me.v ? C.ents.get(me.v) : null), myH = C.ents.get(me.e);
   const fo = myV || myH;
   if (!fo || !fo.pos) return;
   const p = fo.pos;
-  const d = myV ? G.VEHICLES[me.vt] : null;
+  const d = stV ? G.VEHICLES.mothership : myV ? G.VEHICLES[me.vt] : null;
+  const msE = me.ab && !me.st ? C.ents.get(me.ms) : null;
   if (d && d.kind === 'jet') {
     const q = myV.obj.quaternion;
     const f = new THREE.Vector3(1, 0, 0).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
@@ -1031,7 +1137,8 @@ function updateCamera(dt) {
   const dir = new THREE.Vector3(Math.cos(cp) * Math.cos(cy), Math.sin(cp), Math.cos(cp) * Math.sin(cy));
   const right = new THREE.Vector3(-Math.sin(cy), 0, Math.cos(cy));
   let target, dist;
-  if (d && d.kind === 'ship') { target = toThree(p.x, p.y, Math.max(p.z, 0) + d.H * 0.7); dist = d.L * 0.9 + 20 + C.camDist * 3; }
+  if (d && d.mother) { target = toThree(p.x, p.y, p.z + d.H * 0.8); dist = d.L * 0.55 + C.camDist * 40; }
+  else if (d && d.kind === 'ship') { target = toThree(p.x, p.y, Math.max(p.z, 0) + d.H * 0.7); dist = d.L * 0.9 + 20 + C.camDist * 3; }
   else if (d) { target = toThree(p.x, p.y, p.z + d.H + 1.5); dist = Math.max(d.L * 1.4, 8) + C.camDist * 1.5; }
   else { target = toThree(p.x, p.y, p.z + 1.6); dist = C.ads ? Math.min(C.camDist, 2.2) : C.camDist; }
   if (C.fp && !d) { camera.position.copy(target).addScaledVector(dir, 0.3); camera.lookAt(target.clone().addScaledVector(dir, 10)); }
@@ -1039,7 +1146,8 @@ function updateCamera(dt) {
     const off = d ? 0 : 0.7;
     let want = target.clone().addScaledVector(dir, -dist).addScaledVector(right, off);
     // 카메라 충돌
-    const steps = 20;
+    const steps = msE || (d && d.mother) ? 0 : 20;
+    if (msE && msE.obj) { const lo = msE.obj.worldToLocal(want.clone()); lo.x = G.clamp(lo.x, -MSI.hall[0] + 1, MSI.hall[0] - 1.5); lo.y = G.clamp(lo.y, 0.6, 38); lo.z = G.clamp(lo.z, -MSI.hall[1] + 1, MSI.hall[1] - 1); want = msE.obj.localToWorld(lo); }
     for (let i = 1; i <= steps; i++) {
       const q = target.clone().lerp(want, i / steps);
       if (W().blocked3(q.x, q.z, q.y - 0.3)) { want = target.clone().lerp(want, (i - 1) / steps); break; }
@@ -1277,6 +1385,42 @@ function spaceView() {
   stars.visible = k > 0; stars.material.opacity = k; stars.position.copy(camera.position);
 }
 
+// 하부 카메라 (함교 스크린 PiP): 모선 아래를 내려다봄
+function msPip() {
+  const me = C.me, ms = me && me.ms && me.st ? C.ents.get(me.ms) : null;
+  if (!ms || !ms.obj || !ms.pos) return;
+  if (!msScreen.belly) msScreen.belly = new THREE.PerspectiveCamera(75, 16 / 9, 10, 60000);
+  const bc = msScreen.belly, gz = W().surface(ms.pos.x, ms.pos.y);
+  bc.position.set(ms.pos.x, ms.pos.z - G.VEHICLES.mothership.H * 0.6 - 200, ms.pos.y);
+  bc.up.set(Math.cos(ms.data[6]), 0, Math.sin(ms.data[6]));
+  bc.lookAt(ms.pos.x, gz, ms.pos.y);
+  const w = Math.round(Math.min(340, innerWidth * 0.3)), h = Math.round(w * 9 / 16), x = 16, top = C.touch ? 150 : 200;
+  renderer.setScissorTest(true); renderer.setViewport(x, innerHeight - top - h, w, h); renderer.setScissor(x, innerHeight - top - h, w, h);
+  renderer.render(scene, bc);
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
+  const lb = $('ms-pip'); lb.style.cssText = 'left:' + (x - 2) + 'px;top:' + (top - 2) + 'px;width:' + w + 'px;height:' + h + 'px';
+}
+function msTick() {
+  const me = C.me, el = $('msscreen');
+  const ms = me && me.ms ? C.ents.get(me.ms) : null;
+  // 외부 스크린 렌더 (격납고에 있을 때)
+  if (ms && ms.obj && me.ab && !me.st && msScreen.rt && (msScreen.frame++ % 3 === 0)) {
+    const lo = new THREE.Vector3(G.VEHICLES.mothership.L * 0.5 + 900, -150, 0), at = new THREE.Vector3(G.VEHICLES.mothership.L * 0.5 + 6000, -1400, 0);
+    msScreen.cam.position.copy(ms.obj.localToWorld(lo)); msScreen.cam.lookAt(ms.obj.localToWorld(at));
+    ms.obj.userData.inner.visible = false;
+    renderer.setRenderTarget(msScreen.rt); renderer.render(scene, msScreen.cam); renderer.setRenderTarget(null);
+    ms.obj.userData.inner.visible = true;
+  }
+  // 함교 스크린 오버레이 (조종석·무장석)
+  if (ms && me.st) {
+    el.style.display = 'block';
+    const R = { pilot: '조종석', beam: '모선 에너지 캐논', jugg: '저거넛 캐논 발사기', nuke: '핵 발사기', msl: '일반 탄두 발사기' }, ws = ['m_beam', 'm_jugg', 'm_nuke', 'm_msl'], roles = ['beam', 'jugg', 'nuke', 'msl'], keys = ['좌클릭', '우클릭', 'X', 'R'];
+    const crew = me.crew || {};
+    $('ms-title').textContent = '🛸 모선 외부 스크린 — ' + R[me.st] + (me.st === 'pilot' ? ' (W/S 추진 · A/D 선회 · Space/Z 고도 · B 대시 · M 지도 도약)' : ' (좌클릭 발사)') + ' · F 일어나기';
+    $('ms-crew').innerHTML = Object.keys(R).map((r) => '<div' + (r === me.st ? ' class="on"' : '') + '>' + R[r] + ': ' + (crew[r] ? '<b>' + crew[r] + '</b>' : '<i>' + (r !== 'pilot' && crew.pilot ? '조종사 겸임' : '공석') + '</i>') + '</div>').join('');
+    $('ms-weap').innerHTML = ws.map((w, i) => { const W0 = G.WEAPONS[w], mine = me.st === roles[i] || (me.st === 'pilot' && !crew[roles[i]]); return '<div class="' + (mine ? 'mine' : '') + '">' + (me.st === 'pilot' && !crew[roles[i]] ? '[' + keys[i] + '] ' : mine ? '[좌클릭] ' : '') + W0.name + ' — ' + (me.mrl && me.mrl[i] > 0 ? '재장전 ' + me.mrl[i] + '초' : (me.mw ? me.mw[i] : '?') + '/' + W0.mag) + (W0.charge ? ' (충전 ' + W0.charge + '초 — 누르고 유지)' : '') + '</div>'; }).join('');
+  } else el.style.display = 'none';
+}
 function frame() {
   requestAnimationFrame(frame);
   const tnow = performance.now(), dt = Math.min(0.05, (tnow - last) / 1000);
@@ -1308,10 +1452,12 @@ function frame() {
     if (Math.floor(tnow / 200) !== Math.floor((tnow - dt * 1000) / 200)) { updateFlags(); G.UI.hud(); }
     sky.position.copy(camera.position);
     spaceView();
+    msTick();
     labels();
     waypoint();
     flightHud();
     renderer.render(scene, camera);
+    msPip();
   } catch (err) { console.error(err); renderer.render(scene, camera); }
 }
 frame();
@@ -1439,6 +1585,8 @@ if (C.touch) (function () {
       <button class="tb" data-toggle="ShiftLeft" id="tb-run">달리기</button>
       <button class="tb" data-tap="view" id="tb-view">시점</button>
       <button class="tb" data-tap="satfire" id="tb-sat" style="display:none">위성포</button>
+      <button class="tb" data-tap="emerg" id="tb-emerg" style="display:none">🚨비상</button>
+      <button class="tb" data-tap="hjump" id="tb-hjump" style="display:none">🌀도약</button>
     </div>`;
   document.body.appendChild(root);
   C.locked = true;
@@ -1492,6 +1640,8 @@ if (C.touch) (function () {
     else if (t === 'view') C.fp = !C.fp;
     else if (t === 'ads') { C.ads = !C.ads; b.classList.toggle('on', C.ads); }
     else if (t === 'satfire') satFire();
+    else if (t === 'emerg') G.Net.act('emergency');
+    else if (t === 'hjump') { G.UI.jumpMode = true; G.UI.openBigmap(); }
   }));
   root.querySelectorAll('#tc-menu button').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.k, UI = G.UI;
@@ -1505,7 +1655,7 @@ if (C.touch) (function () {
     const me = C.me;
     root.style.display = C.built && me ? 'block' : 'none';
     if (!me) return;
-    { const cs = G.UI.canSat(); $('tc-sat').style.display = cs ? '' : 'none'; $('tb-sat').style.display = cs ? '' : 'none'; }
+    { const cs = G.UI.canSat(); $('tc-sat').style.display = cs ? '' : 'none'; $('tb-sat').style.display = cs ? '' : 'none'; const nn = G.S.nations[G.S.player.nation]; $('tb-emerg').style.display = nn && nn.techs.fut_emergency ? '' : 'none'; $('tb-hjump').style.display = G.UI.canHyper() ? '' : 'none'; }
     const d = me.vt ? G.VEHICLES[me.vt] : null, kind = d ? d.kind : 'foot';
     const show = (id, v) => { $(id).style.display = v ? '' : 'none'; };
     const nw = d ? (me.ws || []).length : 0;

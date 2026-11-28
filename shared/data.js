@@ -200,6 +200,12 @@
   t('fut_gravsat', 'fut', '반중력 위성', ['fut_antigrav', 'ele_satellite'], { nukeDef: 0.15 }, [], '국가 원수의 태블릿으로 조종하는 저궤도 반중력 위성. 초고속 기동, 텔레포트·물자 이동·푸른 에너지 캐논 포격, 방어막으로 적의 공격을 흡수한다. (Y: 위성 태블릿)');
   t('fut_skycarrier', 'fut', '천공 모함', ['fut_dreadnought', 'nav_carrier'], { powNav: 0.2, powAir: 0.1 }, ['u_skycarrier'], '도시 하나만 한 비행 요새. 하늘에 떠서 함재 전투기를 연속 발진시키고 에너지 포대로 사방을 제압한다.');
   t('fut_titan', 'fut', '성간 타이탄 전함', ['fut_skycarrier', 'spc_carrier', 'fut_singularity'], { pow: 0.15 }, ['u_titan'], '길이 1.2km의 초거대 성간 전함. 타이탄 주포·저거넛 캐논포·에너지 포대. 하늘을 뒤덮는다.');
+  t('fut_gravarmy', 'fut', '반중력 기갑군', ['fut_hover', 'fut_gravhull'], { powArm: 0.15 }, ['u_gravtank', 'u_gravlancer'], '반중력 강습전차·반중력 미사일 호버. 모든 반중력 병기는 유도 공격.');
+  t('fut_gravair', 'fut', '반중력 항공단', ['fut_gravfighter', 'fut_laser'], { powAir: 0.15 }, ['u_gravint', 'u_gravbomber'], '반중력 요격기·반중력 폭격기. 유도 에너지 미사일과 유도 중력탄.');
+  t('fut_gravnavy', 'fut', '반중력 구축함대', ['fut_gravfleet'], { powNav: 0.15 }, ['u_gravcorvette', 'u_gravdestroyer'], '반중력 초계함·구축함. 유도 플라즈마 포.');
+  t('fut_hyperjump', 'fut', '초공간 도약 항법', ['fut_antigrav', 'fut_qnet'], {}, [], '반중력 함대와 반중력 갑옷이 지도의 원하는 지점으로 초공간 도약(순간이동). B: 초공간 대시.');
+  t('fut_emergency', 'fut', '비상 프로토콜', ['fut_hyperjump', 'fut_gravfleet'], {}, [], '발동하면(P) 반중력 함대가 초공간 도약으로 즉시 날아와 지휘관을 보호하고 적을 공격한다.');
+  t('fut_mothership', 'fut', '모선 (마더쉽)', ['fut_titan', 'fut_antimatter', 'fut_hyperjump'], { pow: 0.2 }, ['u_mothership'], '대륙만 한 크기의 비행 모선. 저거넛 캐논 발사기 2·핵 발사기 6·일반 탄두 발사기 10·모선 에너지 캐논 1. 여러 명이 내부 함교에서 스크린을 보며 조종.');
   t('fut_singularity', 'fut', '기술적 특이점', ['fut_agi', 'fut_shield', 'fut_antimatter', 'fut_gravfighter', 'fut_juggernaut'], { ind: 0.3, gdp: 0.3, res: 0.3, pow: 0.3, stab: 10 }, [], '문명이 다음 단계로 도약한다.');
 
   // 미래 과학은 우주 개발의 끝(외계 문명 접촉) 이후 — 선행 조건에 추가 (외계 제국 몰락 조건은 sim.js 에서)
@@ -293,6 +299,13 @@
   u('u_dreadnought', '반중력 드레드노트', 'fut_dreadnought', 'nav', 'powNav', 50000, 1200, 800, { nav: 260, aa: 60, atk: 160, def: 120 });
   u('u_skycarrier', '천공 모함', 'fut_skycarrier', 'nav', 'powNav', 120000, 2600, 2000, { nav: 400, air: 250, aa: 150, atk: 250, def: 250 });
   u('u_titan', '성간 타이탄 전함', 'fut_titan', 'nav', 'powNav', 300000, 6000, 5000, { nav: 900, air: 300, aa: 300, atk: 700, def: 600, space: 2000 });
+  u('u_gravtank', '반중력 강습전차 대대', 'fut_gravarmy', 'arm', 'powArm', 8000, 260, 200, { atk: 80, def: 60 });
+  u('u_gravlancer', '반중력 미사일 호버 대대', 'fut_gravarmy', 'arm', 'powArm', 7000, 220, 150, { atk: 70, aa: 40, def: 30 });
+  u('u_gravint', '반중력 요격비행대', 'fut_gravair', 'air', 'powAir', 14000, 420, 30, { air: 160, atk: 40, def: 10 });
+  u('u_gravbomber', '반중력 폭격비행대', 'fut_gravair', 'air', 'powAir', 16000, 480, 40, { air: 40, atk: 140, def: 10 });
+  u('u_gravcorvette', '반중력 초계함', 'fut_gravnavy', 'nav', 'powNav', 7000, 240, 100, { nav: 55, aa: 25, atk: 25, def: 15 });
+  u('u_gravdestroyer', '반중력 구축함', 'fut_gravnavy', 'nav', 'powNav', 14000, 420, 220, { nav: 100, aa: 45, atk: 55, def: 35 });
+  u('u_mothership', '모선', 'fut_mothership', 'nav', 'pow', 1000000, 20000, 20000, { nav: 3000, air: 1500, aa: 1500, atk: 3000, def: 3000, space: 8000 });
   u('u_juggernaut', '저거넛 캐논', 'fut_juggernaut', 'nuke', 'pow', 30000, 700, 0, { nuke: 1 });
   u('u_antimatter', '반물질 탄두', 'fut_antimatter', 'nuke', 'pow', 40000, 900, 0, { nuke: 1 });
   G.UNITS = U;
@@ -329,6 +342,13 @@
     v_satcannon: { name: '푸른 에너지 캐논', dmg: 650, splash: 22, rate: 1.4, spread: 0, speed: 1600, range: 5000, mag: 9999, reload: 0, proj: 'sbeam', anti: true, airHit: true },
     v_titanbeam: { name: '타이탄 주포', dmg: 9000, splash: 70, rate: 0.25, spread: 0.001, speed: 1000, range: 7000, mag: 9999, reload: 0, proj: 'sbeam', anti: true, airHit: true },
     v_ebattery: { name: '에너지 포대', dmg: 300, splash: 8, rate: 4, spread: 0.004, speed: 1500, range: 3500, mag: 9999, reload: 0, auto: true, proj: 'energy', anti: true, airHit: true },
+    v_gplasma: { name: '유도 플라즈마 포', dmg: 700, splash: 12, rate: 1, spread: 0.01, speed: 380, range: 2500, mag: 30, reload: 0, proj: 'plasma', anti: true, airHit: true, homing: 'any' },
+    v_gmsl: { name: '유도 에너지 미사일', dmg: 520, splash: 10, rate: 2.5, spread: 0.02, speed: 650, range: 4000, mag: 24, reload: 4, proj: 'energy', anti: true, airHit: true, homing: 'any' },
+    v_gbomb: { name: '유도 중력탄', dmg: 2600, splash: 32, rate: 1.5, spread: 0, speed: 260, range: 3000, mag: 8, reload: 6, proj: 'grav', anti: true, gravity: true, homing: 'ground' },
+    m_beam: { name: '모선 에너지 캐논', dmg: 250000, splash: 380, rate: 0.04, spread: 0, speed: 0, range: 6000, mag: 1, reload: 30, charge: 4, proj: 'mbeam', anti: true },
+    m_jugg: { name: '저거넛 캐논 발사기 ×2', dmg: 60000, splash: 200, rate: 0.5, spread: 0, speed: 420, range: 14000, mag: 2, reload: 30, charge: 2, proj: 'jugg', anti: true },
+    m_nuke: { name: '핵 발사기 ×6', dmg: 1, splash: 1, rate: 0.6, spread: 0, speed: 700, range: 25000, mag: 6, reload: 90, proj: 'missile', arc: true, nuke: true, anti: true },
+    m_msl: { name: '일반 탄두 발사기 ×10', dmg: 1800, splash: 28, rate: 4, spread: 0, speed: 520, range: 15000, mag: 10, reload: 12, proj: 'missile', arc: true, anti: true },
     v_plasma: { name: '플라즈마 포', dmg: 700, splash: 12, rate: 1, spread: 0.01, speed: 300, range: 1500, mag: 20, reload: 0, proj: 'plasma', anti: true },
     v_laser_a: { name: '항공 레이저', dmg: 60, rate: 15, spread: 0.001, speed: 20000, range: 2000, mag: 1000, reload: 0, auto: true, airHit: true, proj: 'laser' },
     v_navgun: { name: '127mm 함포', dmg: 520, splash: 10, rate: 0.6, spread: 0.002, speed: 820, range: 6000, mag: 300, reload: 0, proj: 'shell', anti: true },
@@ -360,19 +380,24 @@
     mbt: { name: '주력 전차', kind: 'ground', hp: 3600, speed: 18, accel: 3.5, turn: 0.6, L: 9.8, W: 3.7, H: 2.4, weapons: ['v_can_l', 'v_mg'], armor: 0.75, turret: true, tank: true, rank: 7, units: ['u_mbt'] },
     mbt3: { name: '3세대 전차', kind: 'ground', hp: 4800, speed: 20, accel: 4, turn: 0.65, L: 10, W: 3.7, H: 2.4, weapons: ['v_can_xl', 'v_mg'], armor: 0.8, turret: true, tank: true, rank: 9, units: ['u_mbt3'] },
     railtank: { name: '레일건 전차', kind: 'ground', hp: 6000, speed: 22, accel: 4.5, turn: 0.7, L: 10.5, W: 3.8, H: 2.5, weapons: ['v_rail', 'v_mg'], armor: 0.82, turret: true, tank: true, rank: 9, units: ['u_railtank'] },
-    hover: { name: '반중력 호버탱크', kind: 'ground', hover: true, hp: 5500, speed: 42, accel: 9, turn: 1.3, L: 9, W: 4.2, H: 2.2, weapons: ['v_rail', 'v_plasma'], armor: 0.8, turret: true, tank: true, rank: 10, units: ['u_hover'] },
+    hover: { name: '반중력 호버탱크', kind: 'ground', hover: true, gf: true, hp: 5500, speed: 42, accel: 9, turn: 1.3, L: 9, W: 4.2, H: 2.2, weapons: ['v_gplasma', 'v_gmsl', 'v_rail'], armor: 0.8, turret: true, tank: true, rank: 10, units: ['u_hover'] },
     boat: { name: '민간 보트', kind: 'ship', hp: 400, speed: 18, accel: 3, turn: 0.6, L: 7, W: 2.5, H: 2, weapons: [], armor: 0 },
     patrol: { name: '고속 경비정', kind: 'ship', hp: 3000, speed: 24, accel: 3, turn: 0.35, L: 35, W: 7, H: 8, weapons: ['v_can_s', 'v_mg', 'v_ssm'], armor: 0.4, turret: true, rank: 4, units: ['u_patrol'] },
     destroyer: { name: '구축함', kind: 'ship', hp: 15000, speed: 16, accel: 0.8, turn: 0.12, L: 150, W: 18, H: 28, weapons: ['v_navgun', 'v_ssm', 'v_ciws', 'v_torp'], armor: 0.65, turret: true, rank: 8, units: ['u_destroyer'] },
     aegis: { name: '이지스 구축함', kind: 'ship', hp: 20000, speed: 16, accel: 0.8, turn: 0.12, L: 165, W: 21, H: 32, weapons: ['v_navgun', 'v_sam', 'v_ssm', 'v_ciws'], armor: 0.7, turret: true, rank: 11, units: ['u_aegis'] },
     sub: { name: '잠수함', kind: 'ship', sub: true, hp: 8000, speed: 12, accel: 0.6, turn: 0.15, L: 75, W: 9, H: 10, weapons: ['v_torp', 'v_ssm'], armor: 0.5, rank: 9, units: ['u_sub', 'u_ssn'] },
     carrier: { name: '항공모함', kind: 'ship', hp: 45000, speed: 15, accel: 0.5, turn: 0.08, L: 330, W: 76, H: 45, weapons: ['v_ciws', 'v_sam'], armor: 0.7, rank: 13, units: ['u_carrier'] },
-    gravfrigate: { name: '반중력 호위함', kind: 'ship', grav: true, hp: 18000, speed: 60, accel: 6, turn: 0.45, L: 90, W: 16, H: 18, weapons: ['v_laser_a', 'v_sam', 'v_plasma'], armor: 0.75, turret: true, rank: 9, units: ['u_gravfrigate'] },
-    gravcruiser: { name: '반중력 순양함', kind: 'ship', grav: true, hp: 35000, speed: 45, accel: 4, turn: 0.3, L: 180, W: 30, H: 34, weapons: ['v_rail', 'v_sam', 'v_ciws', 'v_plasma'], armor: 0.8, turret: true, rank: 11, units: ['u_gravcruiser'] },
-    dreadnought: { name: '반중력 드레드노트', kind: 'ship', grav: true, hp: 90000, speed: 32, accel: 2.5, turn: 0.18, L: 380, W: 70, H: 60, weapons: ['v_jcannon', 'v_rail', 'v_sam', 'v_ciws'], armor: 0.85, turret: true, rank: 13, units: ['u_dreadnought'] },
+    gravfrigate: { name: '반중력 호위함', kind: 'ship', grav: true, gf: true, hp: 18000, speed: 60, accel: 6, turn: 0.45, L: 90, W: 16, H: 18, weapons: ['v_gplasma', 'v_gmsl', 'v_laser_a'], armor: 0.75, turret: true, rank: 9, units: ['u_gravfrigate'] },
+    gravcruiser: { name: '반중력 순양함', kind: 'ship', grav: true, gf: true, hp: 35000, speed: 45, accel: 4, turn: 0.3, L: 180, W: 30, H: 34, weapons: ['v_gplasma', 'v_gmsl', 'v_rail', 'v_ciws'], armor: 0.8, turret: true, rank: 11, units: ['u_gravcruiser'] },
+    dreadnought: { name: '반중력 드레드노트', kind: 'ship', grav: true, gf: true, hp: 90000, speed: 32, accel: 2.5, turn: 0.18, L: 380, W: 70, H: 60, weapons: ['v_jcannon', 'v_gplasma', 'v_gmsl', 'v_ciws'], armor: 0.85, turret: true, rank: 13, units: ['u_dreadnought'] },
     spacefighter: { name: '우주 전투기', kind: 'jet', vtol: true, space: true, hp: 3200, speed: 650, stall: 0, thrust: 70, pitchRate: 2.2, rollRate: 4.5, yawRate: 1, L: 20, W: 14, H: 4, armor: 0.3, rank: 11, units: ['u_spacefighter'], loadouts: { aa: ['v_laser_a', 'v_aam'], ag: ['v_laser_a', 'v_agm', 'v_plasma'], bomb: ['v_laser_a', 'v_bomb', 'v_aam'] } },
-    skycarrier: { name: '천공 모함', kind: 'ship', grav: true, giant: true, hp: 400000, speed: 45, accel: 3, turn: 0.12, L: 460, W: 140, H: 70, weapons: ['v_ebattery', 'v_rail', 'v_sam', 'v_ciws'], armor: 0.88, turret: true, rank: 14, units: ['u_skycarrier'], launches: 'jet4' },
-    titan: { name: '성간 타이탄 전함', kind: 'ship', grav: true, giant: true, space: true, hp: 1200000, speed: 40, accel: 2, turn: 0.07, L: 1200, W: 260, H: 180, weapons: ['v_titanbeam', 'v_jcannon', 'v_ebattery', 'v_sam'], armor: 0.92, turret: true, rank: 15, units: ['u_titan'], launches: 'grav' },
+    gravtank: { name: '반중력 강습전차', kind: 'ground', hover: true, gf: true, hp: 8000, speed: 38, accel: 8, turn: 1.1, L: 11, W: 5, H: 2.8, weapons: ['v_gplasma', 'v_gmsl', 'v_rail'], armor: 0.85, turret: true, tank: true, rank: 11, units: ['u_gravtank'] },
+    gravlancer: { name: '반중력 미사일 호버', kind: 'ground', hover: true, gf: true, hp: 4500, speed: 46, accel: 10, turn: 1.4, L: 9, W: 4, H: 2.6, weapons: ['v_gmsl', 'v_gplasma'], armor: 0.7, turret: true, rank: 10, units: ['u_gravlancer'] },
+    gravcorvette: { name: '반중력 초계함', kind: 'ship', grav: true, gf: true, hp: 12000, speed: 75, accel: 9, turn: 0.6, L: 60, W: 12, H: 13, weapons: ['v_gplasma', 'v_gmsl', 'v_ciws'], armor: 0.7, turret: true, rank: 9, units: ['u_gravcorvette'] },
+    gravdestroyer: { name: '반중력 구축함', kind: 'ship', grav: true, gf: true, hp: 26000, speed: 55, accel: 5, turn: 0.38, L: 130, W: 22, H: 26, weapons: ['v_gplasma', 'v_gmsl', 'v_rail', 'v_ciws'], armor: 0.78, turret: true, rank: 10, units: ['u_gravdestroyer'] },
+    mothership: { name: '모선', kind: 'ship', grav: true, giant: true, gf: true, mother: true, space: true, hp: 8000000, speed: 140, accel: 6, turn: 0.04, L: 9000, W: 6000, H: 600, weapons: ['m_beam', 'm_jugg', 'm_nuke', 'm_msl'], armor: 0.95, turret: true, rank: 13, units: ['u_mothership'] },
+    skycarrier: { name: '천공 모함', kind: 'ship', grav: true, giant: true, gf: true, hp: 400000, speed: 45, accel: 3, turn: 0.12, L: 460, W: 140, H: 70, weapons: ['v_ebattery', 'v_rail', 'v_sam', 'v_ciws'], armor: 0.88, turret: true, rank: 14, units: ['u_skycarrier'], launches: 'jet4' },
+    titan: { name: '성간 타이탄 전함', kind: 'ship', grav: true, giant: true, gf: true, space: true, hp: 1200000, speed: 40, accel: 2, turn: 0.07, L: 1200, W: 260, H: 180, weapons: ['v_titanbeam', 'v_jcannon', 'v_ebattery', 'v_sam'], armor: 0.92, turret: true, rank: 15, units: ['u_titan'], launches: 'grav' },
     gravsat: { name: '반중력 위성', kind: 'sat', hp: 1e9, L: 46, W: 46, H: 12, armor: 1, weapons: ['v_satcannon'] },
     aturret: { name: '외계 방어 포탑', kind: 'static', hp: 9000, L: 14, W: 14, H: 10, armor: 0.5, weapons: ['v_aturret'] },
     acore: { name: '요새 동력 코어', kind: 'static', hp: 150000, L: 60, W: 60, H: 60, armor: 0.3, weapons: [] },
@@ -385,7 +410,9 @@
     jet: { name: '제트 전투기', kind: 'jet', hp: 1000, speed: 260, stall: 70, thrust: 25, pitchRate: 1.4, rollRate: 3.5, yawRate: 0.5, L: 14, W: 9, H: 4, armor: 0, rank: 9, units: ['u_jet1'], loadouts: { aa: ['v_gun', 'v_aam'], ag: ['v_gun', 'v_rocket', 'v_agm'], bomb: ['v_gun', 'v_bomb'] } },
     jet4: { name: '4세대 전투기', kind: 'jet', hp: 1400, speed: 320, stall: 65, thrust: 35, pitchRate: 1.9, rollRate: 4.5, yawRate: 0.6, L: 15, W: 10, H: 4.5, armor: 0.1, rank: 10, units: ['u_jet4'], loadouts: { aa: ['v_gun', 'v_aam'], ag: ['v_gun', 'v_agm', 'v_rocket'], bomb: ['v_gun', 'v_bomb', 'v_aam'] } },
     stealth: { name: '스텔스 전투기', kind: 'jet', hp: 1600, speed: 340, stall: 70, thrust: 38, pitchRate: 1.9, rollRate: 4.5, yawRate: 0.6, L: 19, W: 13, H: 4.5, armor: 0.15, stealth: true, rank: 12, units: ['u_stealth'], loadouts: { aa: ['v_gun', 'v_aam'], ag: ['v_gun', 'v_agm'], bomb: ['v_gun', 'v_bomb', 'v_aam'] } },
-    grav: { name: '반중력 전투기', kind: 'jet', vtol: true, hp: 2600, speed: 420, stall: 0, thrust: 45, pitchRate: 2.4, rollRate: 5, yawRate: 1.2, L: 16, W: 11, H: 3.5, armor: 0.3, stealth: true, rank: 12, units: ['u_grav'], loadouts: { aa: ['v_laser_a', 'v_aam'], ag: ['v_laser_a', 'v_agm', 'v_plasma'], bomb: ['v_laser_a', 'v_bomb', 'v_aam'] } },
+    grav: { name: '반중력 전투기', kind: 'jet', vtol: true, gf: true, hp: 2600, speed: 420, stall: 0, thrust: 45, pitchRate: 2.4, rollRate: 5, yawRate: 1.2, L: 16, W: 11, H: 3.5, armor: 0.3, stealth: true, rank: 12, units: ['u_grav'], loadouts: { aa: ['v_laser_a', 'v_gmsl', 'v_aam'], ag: ['v_laser_a', 'v_gmsl', 'v_gplasma'], bomb: ['v_laser_a', 'v_gbomb', 'v_gmsl'] } },
+    gravint: { name: '반중력 요격기', kind: 'jet', vtol: true, gf: true, hp: 2400, speed: 520, stall: 0, thrust: 60, pitchRate: 2.8, rollRate: 5.5, yawRate: 1.4, L: 15, W: 9, H: 3, armor: 0.3, stealth: true, rank: 12, units: ['u_gravint'], loadouts: { aa: ['v_laser_a', 'v_gmsl', 'v_aam'], ag: ['v_laser_a', 'v_gmsl', 'v_gplasma'] } },
+    gravbomber: { name: '반중력 폭격기', kind: 'jet', vtol: true, gf: true, hp: 6000, speed: 340, stall: 0, thrust: 30, pitchRate: 1.4, rollRate: 2.5, yawRate: 0.8, L: 30, W: 40, H: 6, armor: 0.45, stealth: true, rank: 13, units: ['u_gravbomber'], loadouts: { bomb: ['v_laser_a', 'v_gbomb', 'v_gmsl'] } },
     bomber: { name: '전략 폭격기', kind: 'jet', hp: 3000, speed: 200, stall: 60, thrust: 12, pitchRate: 0.6, rollRate: 1.0, yawRate: 0.3, L: 30, W: 40, H: 8, armor: 0.1, rank: 11, units: ['u_bomber'], loadouts: { bomb: ['v_bomb', 'v_mg'] } },
   };
   G.MIL_VEHICLES = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].units);

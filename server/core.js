@@ -112,7 +112,7 @@ function snapFor(p, lastTm) {
   }
   for (const v of RT.vehicles) {
     const air = v.d.kind !== 'ground' && v.d.kind !== 'ship';
-    const R = v.fortress || v.sat !== undefined || v.d.giant ? 9000 : air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
+    const R = v.d.mother ? 45000 : v.fortress || v.sat !== undefined || v.d.giant ? 9000 : air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
     if (Math.abs(v.x - cx) > R || Math.abs(v.y - cy) > R) continue;
     const q = v.q ? [r2(v.q.x * 100) / 100, r2(v.q.y * 100) / 100, r2(v.q.z * 100) / 100, r2(v.q.w * 100) / 100] : null;
     e.push(['v', v.id, v.vt, r1(v.x), r1(v.y), r1(v.z), r2(v.yaw), r2(v.pitch), r2(v.roll), r2(v.turret), r2(v.gunPitch), r2(v.hp / v.maxHp), v.fac === null ? -1 : v.fac, (v.driver ? 1 : 0) | (v.ai ? 2 : 0) | (v.flight ? 4 : 0) | (v.hitT > 0 ? 8 : 0) | (v.shieldOn ? 16 : 0), r1(v.spd), v.color, q, v.driver && v.driver.name ? v.driver.name : v.flight ? '#' + v.flight + '-' + v.slot : '']);
@@ -122,10 +122,13 @@ function snapFor(p, lastTm) {
     if (Math.abs(q.x - cx) > 1600 || Math.abs(q.y - cy) > 1600) continue;
     pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav', 'jugg', 'sbeam'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
   }
-  const fx = RT.fx.filter((f) => f.tm > lastTm && Math.abs(f.x - cx) < 3000 && Math.abs(f.y - cy) < 3000).map((f) => [f.k, r1(f.x), r1(f.y), r1(f.z), f.r || f.vt || 0, f.yaw || f.id || 0]);
+  const BIGFX = { mb: 15000, n: 20000, jx: 9000, hj: 6000, tb: 6000 };
+  const fx = RT.fx.filter((f) => { const R = BIGFX[f.k] || 3000; return f.tm > lastTm && Math.abs(f.x - cx) < R && Math.abs(f.y - cy) < R; }).map((f) => [f.k, r1(f.x), r1(f.y), r1(f.z), f.r || f.vt || 0, f.yaw || f.id || 0]);
   const pk = RT.pickups.filter((k) => Math.abs(k.x - cx) < 300 && Math.abs(k.y - cy) < 300).map((k) => [k.id, r1(k.x), r1(k.y), r1(k.z)]);
   const v = me.veh;
   const meInfo = { e: me.id, dead: !!me.dead, hp: Math.round(me.hp), maxHp: Math.round(me.maxHp), w: me.weapon, mag: me.mag, rl: me.rl > 0, money: Math.floor(p.money), wanted: p.wanted, prot: me.protect > RT.t + 0.5 ? Math.ceil(me.protect - RT.t) : 0, air: !!me.air, hits: p._hits || 0, kills: p.kills, x: r1(me.x), y: r1(me.y), z: r1(me.z) };
+  { const ms = v && v.d.mother ? v : me.aboard; if (ms && !ms.dead) { meInfo.ms = ms.id; meInfo.st = v === ms ? 'pilot' : me.station || ''; meInfo.crew = Object.assign({ pilot: ms.driver ? ms.driver.name || '?' : '' }, Object.fromEntries(Object.entries(ms.crew || {}).map(([r, c]) => [r, c.name || '?']))); meInfo.mw = ms.mag; meInfo.mrl = ms.rl.map((x) => Math.ceil(x)); if (me.aboard) meInfo.ab = 1; } }
+  if (p._hj) meInfo.hj = Math.max(0, Math.ceil((p._hj.t - RT.t) * 10) / 10);
   if (v) Object.assign(meInfo, { v: v.id, vt: v.vt, vhp: Math.round(v.hp), vmax: v.maxHp, ws: v.weapons, vmag: v.mag, vrl: v.rl.map((x) => x > 0), thr: r2(v.thr), spd: r1(v.spd), agl: r1(v.z - G.World.surface(v.x, v.y)), fl: v.flight || 0 });
   return { t: 's', tm: RT.t, e, p: pr, fx, k: pk, me: meInfo };
 }
@@ -145,6 +148,7 @@ const ACTS = {
   enter(p) {
     const h = p._e;
     if (!h || h.dead) return;
+    if (h.aboard || (h.veh && h.veh.d.mother)) return RT.msUse(p);
     if (h.veh) return RT.exitVehicle(h.veh);
     let best = null, bd = 4;
     for (const v of RT.vehicles) { if (v.dead || v.driver || (v.ai && v.ai !== 'traffic')) continue; const d = Math.hypot(v.x - h.x, v.y - h.y) - Math.max(v.d.L, v.d.W) / 2; if (d < bd && Math.abs(v.z - h.z) < 4) { bd = d; best = v; } }
@@ -187,6 +191,7 @@ const ACTS = {
     if (h.veh) return '도보 상태에서만 출고할 수 있습니다.';
     const d = G.VEHICLES[a.v];
     if (!d || !d.units) return '장비 오류';
+    if (d.mother) return '모선은 병기창의 모선 카드에서 출격하세요.';
     const u = d.units.find((k) => (n.stock[k] || 0) >= 1);
     if (!u) return '재고가 없습니다.';
     if (n.leaderPid !== p.id && p.rank < d.rank) return G.RANKS[d.rank].name + ' 이상만 사용할 수 있습니다.';
@@ -284,6 +289,30 @@ const ACTS = {
   expedition(p) { const n = leaderN(p); if (!n) return '국가 원수만 가능합니다.'; if (!n.techs.spc_xeno) return '우주 개발 → 외계 문명 접촉 기술이 필요합니다.'; if (Sim.alien().fallen) return '외계 제국은 이미 몰락했습니다.'; n.expedition = !n.expedition; Sim.log(n.expedition ? '🚀 ' + n.name + '이(가) ' + Sim.alien().name + '에 대한 우주 원정을 개시했습니다!' : '🛰 ' + n.name + '이(가) 우주 원정을 중단했습니다.', 'major', Sim.alive().map((x) => x.id)); },
   strike(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; return Sim.missileStrike(n, pr, a.u); },
   sat(p, a) { return RT.satAct(p, a); },
+  hjump(p, a) { return RT.hyperJump(p, +a.x, +a.y); },
+  emergency(p) { return RT.emergency(p); },
+  msUse(p) { return RT.msUse(p); },
+  msDeploy(p) {
+    const n = P.nation(p), h = p._e;
+    if (!n || !h) return '소속 국가가 없습니다.';
+    if (n.leaderPid !== p.id && p.rank < 15) return '국가 원수 또는 ' + G.RANKS[15].name + ' 이상만 모선을 출격시킬 수 있습니다.';
+    if (n.mother) return '모선은 이미 출격해 있습니다. (탑승 버튼으로 승선)';
+    if ((n.stock.u_mothership || 0) < 1) return '모선이 없습니다. (미래 과학 → 모선 연구 후 생산)';
+    n.stock.u_mothership -= 1;
+    n.mother = { x: Math.round(h.x), y: Math.round(h.y), yaw: 0, alt: 1000 };
+    RT.motherTick();
+    Sim.log('🛸 ' + n.name + '의 모선이 출격했습니다! 하늘이 가려집니다.', 'major', Sim.alive().map((x) => x.id));
+    return null;
+  },
+  msBoard(p) {
+    const n = P.nation(p), h = p._e;
+    if (!n || !h || h.dead) return;
+    const v = RT.msOf(n.id);
+    if (!v) return '출격한 모선이 없습니다.';
+    if (n.leaderPid !== p.id && p.rank < 4) return G.RANKS[4].name + ' 이상만 모선에 승선할 수 있습니다.';
+    RT.msBoard(p, v, h);
+    return null;
+  },
   orbit(p, a) {
     const n = P.nation(p), c = nearCity(p, 'armory', 60, true), h = p._e;
     if (!n || !c) return '자국 병기창에서만 궤도 발사할 수 있습니다.';
@@ -366,6 +395,7 @@ ACTS.admin = function (p, a) {
     case 'war': { const t = G.S.nations[+v]; if (!n || !t || t === n) return '대상 오류'; Sim.declareWar(n, t, '(관리자)'); return; }
     case 'peace': { const w = G.S.wars.find((x) => n && ((x.a === n.id && x.b === +v) || (x.b === n.id && x.a === +v))); if (w) Sim.makePeace(w, '(관리자)'); return; }
     case 'unwanted': p.wanted = {}; return say('수배 해제');
+    case 'mother': { if (!n) return '국가 없음'; n.techs.fut_mothership = true; n.techs.fut_hyperjump = true; if (!n.mother) n.mother = { x: Math.round(h.x), y: Math.round(h.y), yaw: 0, alt: 800 }; RT.motherTick(); RT.msBoard(p, RT.msOf(n.id), h); return say('모선 출격 + 탑승'); }
     case 'fort': { const F = RT.fortressState(); if (!F) return say('외계 제국 없음'); if (F.down) { F.down = false; F.turrets = 10; F.core = true; } if (h.veh) RT.exitVehicle(h.veh); h.x = F.x + 200; h.y = F.y; h.z = F.z + G.FORTRESS.deck; h.air = false; h.protect = RT.t + 8; return say('궤도 요새 갑판으로 이동'); }
     case 'alien': { const A = Sim.alien(); A.hp = 1; if (n) { n.techs.spc_xeno = true; n.expedition = true; n.stock.u_spacecruiser = (n.stock.u_spacecruiser || 0) + 5; } Sim.space(); return say('외계 제국 몰락 처리'); }
     case 'ufo': { if (!h) return; const a = Math.random() * 6.28, u = RT.mkVehicle('ufo', h.x + Math.cos(a) * 900, h.y + Math.sin(a) * 900, a + Math.PI, -7, 'aa', null); u.ai = 'mil'; u.z = G.World.surface(u.x, u.y) + 300; u.spd = 200; u.objective = { x: h.x, y: h.y }; RT.setEuler(u); return say('외계 전투정 소환'); }

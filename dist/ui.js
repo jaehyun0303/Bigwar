@@ -62,7 +62,9 @@
     }
     let pr2 = '';
     if (!m.dead) {
-      if (m.v) pr2 = G.VEHICLES[m.vt].kind === 'jet' ? '[G] 비상 탈출 · [V] 조종석 시점' : G.VEHICLES[m.vt].kind === 'ship' ? '[E] 하선 (해안 근처에서)' + (G.VEHICLES[m.vt].sub ? ' · [Z] 잠항 [Space] 부상' : '') : '[E] 하차';
+      if (m.ms && m.st) pr2 = '';
+      else if (m.ms && m.ab) { const r = G.Client.ents.get(m.ms); if (r && r.pos) { const a = r.data[6], dx = m.x - r.pos.x, dy = m.y - r.pos.y, lx = Math.cos(a) * dx + Math.sin(a) * dy, ly = -Math.sin(a) * dx + Math.cos(a) * dy; const I = G.Client.MSI; let best = null, bd = 16; for (const [k, q] of Object.entries(I.stations).concat(Object.entries(I.pads))) { const d = Math.hypot(q[0] - lx, q[1] - ly); if (d < bd) { bd = d; best = k; } } pr2 = best ? '[F] ' + I.names[best] : '🛸 모선 격납고 — 앞쪽 함교 콘솔(조종·무장) · 뒤쪽 발진/강하 패드'; } }
+      else if (m.v) pr2 = G.VEHICLES[m.vt].kind === 'jet' ? '[G] 비상 탈출 · [V] 조종석 시점' : G.VEHICLES[m.vt].kind === 'ship' ? '[E] 하선 (해안 근처에서)' + (G.VEHICLES[m.vt].sub ? ' · [Z] 잠항 [Space] 부상' : '') : '[E] 하차';
       else {
         const np = G.Client.nearPoints();
         let nv = null, bd = 5;
@@ -239,12 +241,16 @@
       if (F && !F.down) { const x = (F.x / Wd.T) * s, y = (F.y / Wd.T) * s; c2.strokeStyle = '#c070ff'; c2.lineWidth = 3; c2.beginPath(); c2.arc(x, y, 12, 0, 7); c2.stroke(); c2.font = 'bold 13px sans-serif'; c2.fillStyle = '#e0b0ff'; c2.fillText('👽 외계 궤도 요새 (고도 15km)', x, y - 18); } }
     const m = G.Client.me;
     if (m) { c2.fillStyle = '#ffd700'; c2.beginPath(); c2.arc((m.x / Wd.T) * s, (m.y / Wd.T) * s, 6, 0, 7); c2.fill(); c2.strokeStyle = '#000'; c2.lineWidth = 2; c2.stroke(); }
+    // 모선
+    for (const r of G.Client.ents.values()) if (r.vt === 'mothership' && r.pos) { const x = (r.pos.x / Wd.T) * s, y = (r.pos.y / Wd.T) * s, L = (G.VEHICLES.mothership.L / Wd.T) * s * 0.5, a = r.data[6]; c2.save(); c2.translate(x, y); c2.rotate(a); c2.fillStyle = 'rgba(120,200,255,0.35)'; c2.strokeStyle = '#9fe0ff'; c2.lineWidth = 2; c2.beginPath(); c2.moveTo(L, 0); c2.lineTo(-L, L * 0.65); c2.lineTo(-L * 0.7, 0); c2.lineTo(-L, -L * 0.65); c2.closePath(); c2.fill(); c2.stroke(); c2.restore(); c2.fillStyle = '#dff4ff'; c2.font = 'bold 13px sans-serif'; c2.fillText('🛸 모선', x, y - L * 0.7 - 4); }
+    if (UI.jumpMode) { cv.style.cursor = 'crosshair'; c2.fillStyle = 'rgba(30,120,255,0.12)'; c2.fillRect(0, 0, cv.width, cv.height); c2.font = 'bold 18px sans-serif'; c2.fillStyle = '#9fe0ff'; c2.fillText('🌀 초공간 도약 — 도착 지점을 클릭하세요', cv.width / 2, 26); } else cv.style.cursor = '';
+    const jb = UI.canHyper() ? '<div class="card">' + btn('jumpMode', '', UI.jumpMode ? '🌀 도약 지점을 클릭 (취소)' : '🌀 초공간 도약 모드', false, UI.jumpMode ? 'danger' : '') + '</div>' : '';
     const id = UI.bmHover, info = $('bigmapinfo');
-    if (id === undefined || id === null) { info.innerHTML = '<h3>전략 지도</h3><p class="hint">빨간 점선 = 교전 전선<br>금색 테두리 = 수도<br>✈ = 작전 중인 편대 목표<br>막대 = 지역 통제력</p>' + UI.legend(); return; }
+    if (id === undefined || id === null) { info.innerHTML = jb + '<h3>전략 지도</h3><p class="hint">빨간 점선 = 교전 전선<br>금색 테두리 = 수도<br>✈ = 작전 중인 편대 목표<br>막대 = 지역 통제력</p>' + UI.legend(); return; }
     const p = S().provinces[id], n = Sim().N(p.owner);
     let h = '<h3>' + e(p.name) + '</h3>' + stat('소유', n ? '<span style="color:' + n.color + '">' + e(n.name) + '</span>' : '무주지') + stat('인구', G.fmt(p.pop * 1000)) + stat('인프라', p.infra.toFixed(2)) + stat('통제력', Math.round(p.control) + '%') + stat('점령지 저항', Math.round(p.unrest || 0));
     if (n) h += stat('국가 전투력', G.fmt(Sim().power(n).total)) + stat('정체', G.GOVS[n.gov].name) + stat('안정도', Math.round(n.stability) + '%');
-    info.innerHTML = h + UI.legend();
+    info.innerHTML = jb + h + UI.legend();
   };
   UI.legend = () => '<h3>국가</h3>' + Sim().alive().map((n) => '<div><span style="color:' + n.color + '">■</span> ' + e(n.name) + ' (' + Sim().provsOf(n.id).length + ')' + (n.leaderPid ? ' 👑 ' + e(n.leader) : '') + '</div>').join('');
 
@@ -266,6 +272,7 @@
     UI.renderPanel();
   };
   // ------------------------------------------------------------ 반중력 위성 태블릿
+  UI.canHyper = () => { const n = myNation(), m = G.Client.me; if (!n || !m || !n.techs.fut_hyperjump || m.dead) return false; if (m.v) return !!(G.VEHICLES[m.vt] && G.VEHICLES[m.vt].gf); return !!(n.techs.fut_gravpack && !m.ab && !m.st); };
   UI.canSat = () => { const n = myNation(), p = me(); return !!(n && p && n.techs.fut_gravsat && (n.leaderPid === p.id || (n.sat && n.sat.ops.includes(p.id)))); };
   UI.openSat = function () {
     const n = myNation(), p = me();
@@ -605,7 +612,7 @@
     h += '<div class="card"><h3>기술 · 재고</h3>' + btn('adm', 'tech:nofut', '현대 기술 전부') + btn('adm', 'tech:all', '미래 기술까지 전부') + '<br><select id="adm-tech" data-op="tech">' + opt(G.TECHS.map((t) => [t.id, '[' + G.BRANCHES[t.br].name + '] ' + t.name])) + '</select> ' + btn('admSel', 'adm-tech', '해금 (선행 포함)');
     h += '<br><select id="adm-unit">' + opt(G.UNIT_ORDER.map((u) => [u, G.UNITS[u].name])) + '</select> <input id="adm-cnt" type="number" value="10" min="1" style="width:70px"> ' + btn('admStock', '', '재고 지급') + '</div>';
     h += '<div class="card"><h3>국가 · 외교</h3><select id="adm-nat">' + nats + '</select><br>' + btn('admNat', 'join', '이 국가 소속') + btn('admNat', 'war', '선전포고') + btn('admNat', 'peace', '강화') + '<br>' + btn('adm', 'leader:', '내 국가의 지도자 되기');
-    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + btn('adm', 'ufo:', '외계 전투정') + '<h3>우주</h3>' + btn('adm', 'tech:fut_gravsat', '🛰 반중력 위성 해금') + btn('adm', 'spawn:skycarrier', '천공 모함 소환') + btn('adm', 'spawn:titan', '타이탄 전함 소환') + btn('adm', 'fort:', '👽 궤도 요새 갑판으로 이동') + btn('adm', 'alien:', '외계 제국 몰락 (미래 과학 해금)') + '</div>';
+    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + btn('adm', 'ufo:', '외계 전투정') + '<h3>우주</h3>' + btn('adm', 'tech:fut_gravsat', '🛰 반중력 위성 해금') + btn('adm', 'spawn:skycarrier', '천공 모함 소환') + btn('adm', 'spawn:titan', '타이탄 전함 소환') + btn('adm', 'mother:', '🛸 모선 출격 + 탑승') + btn('adm', 'tech:fut_emergency', '🚨 비상 프로토콜·초공간 도약 해금') + btn('adm', 'spawn:gravint', '반중력 요격기') + btn('adm', 'spawn:gravtank', '반중력 강습전차') + btn('adm', 'spawn:gravdestroyer', '반중력 구축함') + btn('adm', 'fort:', '👽 궤도 요새 갑판으로 이동') + btn('adm', 'alien:', '외계 제국 몰락 (미래 과학 해금)') + '</div>';
     h += '<div class="card"><h3>시간</h3>' + btn('adm', 'days:1', '+1일') + btn('adm', 'days:10', '+10일') + btn('adm', 'days:100', '+100일') + '<br><label>하루 길이(초) <input id="adm-ds" type="number" value="' + S().daySec + '" style="width:80px"></label> ' + btn('admDs', '', '적용') + '</div></div>';
     return h;
   };
@@ -613,7 +620,7 @@
   UI.tabs.settings = function () {
     const C = G.Client;
     return '<h2>설정</h2><div class="grid2"><div class="card"><h3>조작</h3><label>마우스 감도 <input type="range" min="0.0005" max="0.006" step="0.0005" value="' + C.sens + '" data-c="sens"></label><label class="chk"><input type="checkbox" data-c="invert"' + (C.invert ? ' checked' : '') + '> 마우스 상하 반전</label><label class="chk"><input type="checkbox" data-c="assist"' + (C.assist ? ' checked' : '') + '> 비행 보조 (전투기가 보는 방향으로 자동 선회, 모바일 권장)</label><p class="hint">서버 하루 = ' + S().daySec + '초 · 다음 날까지 ' + Math.round(S().dayLeft || 0) + '초</p></div>' +
-      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>함선</b>: W/S 기관(전진·후진) · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장 1~4 · 잠수함 Z 잠항 / Space 부상 · 해안 근처에서 E 하선 · 병기창에서 출항, 암시장에서 보트 구매<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 강화갑옷</b>: Space 점프(공중에서 3번 더) · Space 유지 활공 · X 대시 도약 · Z 공간 도약(조준점으로 순간이동) · 무제한<br><b>보병</b>: 우클릭 정조준(줌·탄퍼짐 감소)<br><b>호버탱크·반중력 전투기</b>: B 도약 부스트<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Y 위성 태블릿 · H 위성 포격 · Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · N 추적 임무 변경 · M 지도 · Enter 채팅(Tab 채널 전환) · ` 관리자(테스트) · 휠 카메라 거리</p></div></div>';
+      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>함선</b>: W/S 기관(전진·후진) · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장 1~4 · 잠수함 Z 잠항 / Space 부상 · 해안 근처에서 E 하선 · 병기창에서 출항, 암시장에서 보트 구매<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 강화갑옷</b>: Space 점프(공중에서 3번 더) · Space 유지 활공 · X 대시 도약 · Z 공간 도약(조준점으로 순간이동) · 무제한<br><b>보병</b>: 우클릭 정조준(줌·탄퍼짐 감소)<br><b>호버탱크·반중력 전투기</b>: B 도약 부스트<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Y 위성 태블릿 · H 위성 포격 · P 비상 프로토콜 · B 초공간 대시 · M 지도에서 초공간 도약 · Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · N 추적 임무 변경 · M 지도 · Enter 채팅(Tab 채널 전환) · ` 관리자(테스트) · 휠 카메라 거리</p></div></div>';
   };
 
   // ------------------------------------------------------------ 대화창
@@ -641,12 +648,15 @@
     const rk = n.leaderPid === p.id ? 99 : p.rank;
     const wr = G.WEAPON_RANK;
     h += '<div class="card"><h3>개인 화기 지급</h3>' + G.PERSONAL_WEAPONS.map((w) => '<div>' + e(G.WEAPONS[w].name) + ' (' + G.RANKS[wr[w]].name + '+) ' + (p.weapons.includes(w) ? '✅ 보유' : !Sim().weaponAvail(n, w) ? '🔒 미개발' : btn('getW', w, '수령', rk < wr[w])) + '</div>').join('') + '</div>';
-    h += '<div class="card"><h3>장비 출고 (국가 재고 차감) — 전투기는 활주로에 배치됩니다</h3>' + G.MIL_VEHICLES.map((k) => {
+    h += '<div class="card"><h3>장비 출고 (국가 재고 차감) — 전투기는 활주로에 배치됩니다</h3>' + G.MIL_VEHICLES.filter((k) => !G.VEHICLES[k].mother).map((k) => {
       const d = G.VEHICLES[k], st = d.units.reduce((s, u) => s + (n.stock[u] || 0), 0);
       const lo = d.loadouts ? ' <select id="lo_' + k + '">' + Object.keys(d.loadouts).map((x) => '<option value="' + x + '">' + G.LOADOUT_NAMES[x] + '</option>').join('') + '</select>' : '';
       const noPort = d.kind === 'ship' && !d.grav && !G.World.cities[cid].port;
       return '<div>' + (d.kind === 'ship' ? '⚓ ' : '') + e(d.name) + ' — 재고 ' + Math.floor(st) + ' · ' + G.RANKS[d.rank].name + '+' + lo + (noPort ? ' <small>(항구 없음)</small>' : '') + ' ' + btn('reqV', k, d.kind === 'ship' ? '출항' : '출고', st < 1 || rk < d.rank || noPort) + '</div>';
     }).join('') + '</div>' + btn('heal', '', '탄약 보급 및 치료');
+    { const ms = n.mother, st = Math.floor(n.stock.u_mothership || 0);
+      if (n.techs.fut_mothership || ms) h += '<div class="card"><h3>🛸 모선 (최종 병기)</h3>' + (ms ? '<p>출격 중 — 좌표 (' + Math.round(ms.x / 1000) + 'km, ' + Math.round(ms.y / 1000) + 'km) · 선체 ' + G.fmt(ms.hp || G.VEHICLES.mothership.hp) + '</p>' + btn('msBoard', '', '🛸 모선 승선 (전송 빔)') : '<p>보유 ' + st + '척</p>' + btn('msDeploy', '', '🛸 모선 출격', st < 1 || (n.leaderPid !== p.id && p.rank < 15), 'danger')) + '<p class="hint">대륙만 한 비행 모선. 내부 격납고에 전투기·전차·함선, 앞쪽 함교 콘솔(조종석·에너지 캐논·저거넛·핵·일반 탄두)에서 여러 명이 외부 스크린을 보며 조종합니다.</p></div>'; }
+    if (n.techs.fut_emergency) h += '<div class="card"><h3>🚨 비상 프로토콜</h3>' + btn('emergency', '', '🚨 비상 프로토콜 발동 (P)', false, 'danger') + '<p class="hint">반중력 함대가 초공간 도약으로 날아와 90초간 호위·공격 (재사용 120초).</p></div>';
     { const A = S().alien, sf = Math.floor(n.stock.u_spacefighter || 0);
       if (A && !A.fallen) h += '<div class="card"><h3>🌌 궤도 발사 — ' + e(A.name) + ' 궤도 요새 (고도 15km)</h3>' + (A.fortress && A.fortress.down ? '<p class="warn">요새 파괴됨 — 재건 중</p>' : '<p class="hint">우주 전투기로 즉시 궤도에 올라 요새 근처에 도착합니다. 포탑 10기와 중앙 코어를 파괴하면 제국 전력 -35%. 감속해서 갑판에 착륙한 뒤 E로 내려 보병전도 가능 (반중력 갑옷 권장 — 낙하하면 지상까지 떨어집니다).</p>' + (n.techs.spc_xeno ? btn('orbit', '', '🚀 궤도 발사 (우주 전투기 재고 ' + sf + ')', sf < 1 || rk < G.VEHICLES.spacefighter.rank, 'danger') : '<p class="warn">우주 개발 → 외계 문명 접촉 기술 필요</p>')) + '</div>'; }
     const fl = S().orders.filter((o) => o.nid === n.id && o.status === 'active');
@@ -699,6 +709,10 @@
     dropM(v) { act('dropM', { v: +v }); },
     trackM(v) { UI.trackIdx = +v; UI.renderPanel(true); },
     satOp(v) { act('sat', { op: v }); },
+    jumpMode() { UI.jumpMode = !UI.jumpMode; UI.drawBigmap(); },
+    emergency() { act('emergency'); },
+    msDeploy() { UI.ask('모선을 출격시킵니까? (국가 재고 1척 사용, 현재 위치 상공)', () => { act('msDeploy'); UI.closeAll(); }); },
+    msBoard() { act('msBoard'); UI.closeAll(); },
     satDrop(v) { act('sat', { op: 'drop', v }); },
     satGrant(v) { act('sat', { op: 'grant', pid: v }); },
     satRevoke(v) { act('sat', { op: 'revoke', pid: v }); },
@@ -756,6 +770,11 @@
     bm.addEventListener('mousemove', bmPick);
     bm.addEventListener('pointerdown', (ev) => {
       bmPick(ev);
+      if (UI.jumpMode) {
+        const r = bm.getBoundingClientRect(), s0 = UI.bmScale || 1;
+        act('hjump', { x: ((ev.clientX - r.left) / s0) * G.World.T, y: ((ev.clientY - r.top) / s0) * G.World.T });
+        UI.jumpMode = false; UI.closeAll(); return;
+      }
       if (!UI.adminTp) return;
       const r = bm.getBoundingClientRect(), s0 = UI.bmScale || 1;
       const x = ((ev.clientX - r.left) / s0) * G.World.T, y = ((ev.clientY - r.top) / s0) * G.World.T;
