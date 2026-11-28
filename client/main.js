@@ -7,38 +7,6 @@ const C = (G.Client = { snaps: [], ents: new Map(), projs: new Map(), me: null, 
 const $ = (id) => document.getElementById(id);
 const toThree = (x, y, z, v) => (v || new THREE.Vector3()).set(x, z, y);
 
-// ============================================================ 네트워크
-const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-G.Net = {
-  send(o) { if (ws.readyState === 1) ws.send(JSON.stringify(o)); },
-  act(a, o) { G.Net.send(Object.assign({ t: 'act', a }, o || {})); },
-};
-ws.onclose = () => { G.UI && G.UI.toast('서버 연결이 끊겼습니다. 새로고침하세요.', 'bad'); };
-ws.onmessage = (ev) => {
-  const m = JSON.parse(ev.data);
-  switch (m.t) {
-    case 'welcome': C.pid = m.pid; if (!C.built) buildWorld(m.seed); break;
-    case 'state': G.S = m; G.S.player = m.me; G.World.ownerDirty = true; G.UI.onState(); break;
-    case 's': onSnap(m); break;
-    case 'toast': G.UI.toast(m.msg, m.type); break;
-    case 'float': G.UI.float(m.msg); break;
-    case 'hq': G.UI.openHQ(m.cid, m.offers); break;
-    case 'chat': addChat(m.c); break;
-    case 'chatlog': m.list.forEach(addChat); break;
-    case 'loginErr': $('lerr').textContent = m.msg; break;
-    case 'kicked': alert('다른 곳에서 접속하여 연결이 종료되었습니다.'); break;
-  }
-};
-function doLogin(mode, start) {
-  G.Net.send({ t: 'login', name: $('lname').value, pass: $('lpass').value, mode, start });
-  try { localStorage.setItem('bw_name', $('lname').value); } catch (e) { /* */ }
-}
-$('b-login').onclick = () => doLogin('login');
-$('b-reg-merc').onclick = () => doLogin('register', 'merc');
-$('b-reg-join').onclick = () => doLogin('register', 'join');
-try { $('lname').value = localStorage.getItem('bw_name') || ''; } catch (e) { /* */ }
-$('lpass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin('login'); });
-
 // ============================================================ 렌더러
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -59,7 +27,7 @@ const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.deg
 Object.assign(sky.material.uniforms.sunPosition.value, sunDir);
 sky.material.uniforms.turbidity.value = 5; sky.material.uniforms.rayleigh.value = 1.2;
 sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.8;
-scene.fog = new THREE.Fog(0xaebfd1, 900, 9000);
+scene.fog = new THREE.Fog(0xb4c4d4, 2500, 26000);
 scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x4a4535, 1.1));
 const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
 sun.castShadow = true;
@@ -68,142 +36,100 @@ Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -14
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
 
-// ============================================================ 월드 구축
+// ============================================================ 월드 (청크 스트리밍)
 const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
-const world = { flags: [], cityGroup: new THREE.Group() };
+const world = { flags: [], cityGroup: new THREE.Group(), chunks: new Map(), CH: 64 };
+const TCOL = { 0: '#3c4a3e', 1: '#c9b88a', 2: '#5d7a3c', 3: '#3f5a2b', 4: '#3a3b3e', 5: '#55565a', 6: '#3a3b3e', 7: '#7d7a6c', 8: '#9b958a', 9: '#5f8a42', 10: '#2f3033', 11: '#d6bd86', 12: '#eef2f6', 13: '#7a746c', 14: '#2c5a25', 15: '#8c977a' };
+const FAR_COL = Object.assign({}, TCOL, { 0: '#1d4a68', 4: '#55565a', 5: '#6a6a70' });
+// 절차적 창문 셰이더 (월드 좌표 기반 → 건물 크기와 무관하게 일정한 창문)
+const buildingMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.1 });
+buildingMat.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
+    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvec4 wp4 = modelMatrix * instanceMatrix * vec4(transformed, 1.0); vWP = wp4.xyz; vWN = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      float roof = step(0.6, abs(vWN.y));
+      vec2 f = vec2(abs(vWN.x) > 0.5 ? vWP.z : vWP.x, vWP.y);
+      vec2 c = fract(f / vec2(4.2, 3.5));
+      float win = step(0.16, c.x) * step(c.x, 0.84) * step(0.28, c.y) * step(c.y, 0.86) * step(2.0, fract(f.y) + f.y - floor(f.y / 1000.0));
+      win *= (1.0 - roof);
+      vec3 glass = mix(vec3(0.13, 0.19, 0.25), vec3(0.42, 0.55, 0.66), c.y * 0.8);
+      diffuseColor.rgb = mix(diffuseColor.rgb, glass, win);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.38, 0.37, 0.35), roof);`);
+};
+const treeG = {
+  trunk: (() => { const g = new THREE.CylinderGeometry(0.25, 0.4, 4, 5); g.translate(0, 2, 0); return g; })(),
+  cone: (() => { const g = new THREE.ConeGeometry(3, 9, 7); g.translate(0, 8, 0); return g; })(),
+  ball: (() => { const g = new THREE.IcosahedronGeometry(4, 0); g.translate(0, 7, 0); return g; })(),
+};
+const treeMat = { trunk: new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 }), leaf: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }) };
+let noiseCanvas = null;
+
+function terrainGeo(x0, y0, n, step) {
+  const Wd = W(), T = Wd.T, NV = n + 1, S1 = Wd.W + 1;
+  const pos = new Float32Array(NV * NV * 3), nor = new Float32Array(NV * NV * 3), uv = new Float32Array(NV * NV * 2);
+  const vh = (i, j) => Wd.vh[G.clamp(j, 0, Wd.H) * S1 + G.clamp(i, 0, Wd.W)];
+  for (let j = 0; j < NV; j++) for (let i = 0; i < NV; i++) {
+    const k = j * NV + i, gi = x0 + i * step, gj = y0 + j * step;
+    pos[k * 3] = gi * T; pos[k * 3 + 1] = vh(gi, gj); pos[k * 3 + 2] = gj * T;
+    const dx = (vh(gi + step, gj) - vh(gi - step, gj)) / (2 * step * T), dz = (vh(gi, gj + step) - vh(gi, gj - step)) / (2 * step * T);
+    const l = Math.hypot(dx, 1, dz);
+    nor[k * 3] = -dx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = -dz / l;
+    uv[k * 2] = i / n; uv[k * 2 + 1] = j / n;
+  }
+  const idx = new Uint32Array(n * n * 6);
+  let q = 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * NV + i, b = a + 1, c = a + NV, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+
 function buildWorld(seed) {
+  $('loading').textContent = '월드 생성 중... (51km × 51km)';
   $('loading').classList.remove('hidden');
   setTimeout(() => {
     G.World.gen(seed);
-    const Wd = W(), T = Wd.T, TT = Wd.TT;
-    // ---- 지형 텍스처
-    const PPT = 8, S = Wd.W * PPT;
-    const groundTex = tex(S, S, (g) => {
-      const col = { [TT.WATER]: '#3c4a3e', [TT.SAND]: '#c2b083', [TT.GRASS]: '#5d7a3c', [TT.FOREST]: '#3f5a2b', [TT.ROAD]: '#3a3b3e', [TT.BUILD]: '#55565a', [TT.BRIDGE]: '#3a3b3e', [TT.BASE]: '#7d7a6c', [TT.PLAZA]: '#9b958a', [TT.PARK]: '#5f8a42', [TT.RUNWAY]: '#2f3033' };
-      for (let y = 0; y < Wd.H; y++) for (let x = 0; x < Wd.W; x++) {
-        const i = y * Wd.W + x, t = Wd.tiles[i];
-        let c = col[t];
-        if (t === TT.GRASS) { const v = Wd.bh[i] % 3; c = ['#5d7a3c', '#61803f', '#587337'][v]; if (Wd.el[i] > 60) c = '#6e7650'; }
-        g.fillStyle = c; g.fillRect(x * PPT, y * PPT, PPT, PPT);
+    const Wd = W(), T = Wd.T;
+    // ---- 원거리 지형: 전 세계 저해상도 메시 + 개요 텍스처
+    const ov = tex(Wd.W, Wd.H, (g) => {
+      const img = g.createImageData(Wd.W, Wd.H), d = img.data;
+      const cols = {};
+      for (const k in FAR_COL) cols[k] = G.hexRgb(FAR_COL[k]);
+      for (let i = 0; i < Wd.W * Wd.H; i++) {
+        const c = cols[Wd.tiles[i]], e = Wd.el[i], v = (Wd.bh[i] % 9) - 4;
+        const shade = Wd.tiles[i] === 0 ? Math.max(0.35, 1 + e / 400) : 1;
+        d[i * 4] = c[0] * shade + v; d[i * 4 + 1] = c[1] * shade + v; d[i * 4 + 2] = c[2] * shade + v; d[i * 4 + 3] = 255;
       }
-      // 도로 표식
-      const isR = (x, y) => { const t = Wd.tile(x, y); return t === TT.ROAD || t === TT.BRIDGE; };
-      g.fillStyle = '#d9cf7a';
-      for (let y = 0; y < Wd.H; y++) for (let x = 0; x < Wd.W; x++) {
-        if (!isR(x, y)) continue;
-        const lr = isR(x - 1, y) || isR(x + 1, y), ud = isR(x, y - 1) || isR(x, y + 1);
-        if (lr && !ud) { for (let k = 0; k < PPT; k += 4) g.fillRect(x * PPT + k, y * PPT + PPT / 2 - 0.3, 2, 0.6); }
-        else if (ud && !lr) { for (let k = 0; k < PPT; k += 4) g.fillRect(x * PPT + PPT / 2 - 0.3, y * PPT + k, 0.6, 2); }
-      }
-      g.fillStyle = '#e8e8e8';
-      for (const c of Wd.cities) {
-        const rx = Math.floor(c.runway.x / T), ry = c.y;
-        for (let k = 0; k < 18; k++) { const x = rx + c.runway.dir * k; if (k % 2 === 0) g.fillRect(x * PPT + 1, (ry + 1) * PPT - 0.5, 4, 1); }
-        g.fillRect((c.runway.dir > 0 ? rx : rx) * PPT, ry * PPT + 1, 1.5, PPT * 2 - 2);
-      }
-      // 노이즈
-      const img = g.getImageData(0, 0, S, S), d = img.data;
-      for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 18; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
       g.putImageData(img, 0, 0);
     });
-    groundTex.flipY = false;
-    groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    groundTex.magFilter = THREE.LinearFilter;
-    // ---- 지형 메시
-    const NV = Wd.W + 1;
-    const pos = new Float32Array(NV * NV * 3), uv = new Float32Array(NV * NV * 2);
-    for (let j = 0; j < NV; j++) for (let i = 0; i < NV; i++) {
-      const k = j * NV + i;
-      pos[k * 3] = i * T; pos[k * 3 + 1] = Wd.vh[k]; pos[k * 3 + 2] = j * T;
-      uv[k * 2] = i / Wd.W; uv[k * 2 + 1] = j / Wd.H;
-    }
-    const idx = [];
-    for (let j = 0; j < Wd.H; j++) for (let i = 0; i < Wd.W; i++) { const a = j * NV + i, b = a + 1, c = a + NV, d = c + 1; idx.push(a, c, b, b, c, d); }
-    const tg = new THREE.BufferGeometry();
-    tg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    tg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    tg.setIndex(idx);
-    tg.computeVertexNormals();
-    const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.96 }));
-    terrain.receiveShadow = true;
-    scene.add(terrain);
-    // 활주로·다리는 평평한 판
-    const flat = new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 0.9 });
-    const runwayMat = new THREE.MeshStandardMaterial({ map: tex(1024, 64, (g, w, h) => { g.fillStyle = '#2e2f32'; g.fillRect(0, 0, w, h); g.fillStyle = '#ececec'; for (let x = 60; x < w - 60; x += 48) g.fillRect(x, h / 2 - 1.5, 26, 3); g.fillRect(0, 2, w, 2); g.fillRect(0, h - 4, w, 2); for (let k = 0; k < 8; k++) { g.fillRect(6, 6 + k * 7, 34, 4); g.fillRect(w - 40, 6 + k * 7, 34, 4); } }), roughness: 0.85 });
-    for (const c of Wd.cities) {
-      const L = 18 * T, cx = c.runway.x + c.runway.dir * (L / 2 - T / 2);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(L, 0.3, 2 * T), runwayMat);
-      m.position.set(cx, c.elev + 0.12, c.runway.y); m.rotation.y = 0; m.receiveShadow = true;
-      scene.add(m);
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(6, 22, 6), flat); tower.position.set(cx, c.elev + 11, c.runway.y - 2.2 * T); tower.castShadow = true; scene.add(tower);
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(9, 4, 9), new THREE.MeshStandardMaterial({ color: 0x223344, roughness: 0.2, metalness: 0.6 })); cab.position.set(cx, c.elev + 24, c.runway.y - 2.2 * T); scene.add(cab);
-    }
+    ov.flipY = false; ov.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const farMat = new THREE.MeshStandardMaterial({ map: ov, roughness: 0.97, polygonOffset: true, polygonOffsetFactor: 6, polygonOffsetUnits: 6 });
+    const far = new THREE.Mesh(terrainGeo(0, 0, Wd.W / 8, 8), farMat);
+    far.position.y = -0.8;
+    far.receiveShadow = true;
+    scene.add(far);
+    // ---- 물
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(Wd.PW * 4, Wd.PH * 4), new THREE.MeshStandardMaterial({ color: 0x1b4866, roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.9 }));
+    water.rotation.x = -Math.PI / 2; water.position.set(Wd.PW / 2, 0, Wd.PH / 2);
+    scene.add(water);
+    // ---- 다리 (전역)
     const bridges = [];
-    for (let i = 0; i < Wd.tiles.length; i++) if (Wd.tiles[i] === TT.BRIDGE) bridges.push(i);
+    for (let i = 0; i < Wd.tiles.length; i++) if (Wd.tiles[i] === Wd.TT.BRIDGE) bridges.push(i);
     if (bridges.length) {
       const im = new THREE.InstancedMesh(new THREE.BoxGeometry(T, 1.2, T), new THREE.MeshStandardMaterial({ color: 0x505258, roughness: 0.8 }), bridges.length);
       const mt = new THREE.Matrix4();
       bridges.forEach((i, k) => { mt.makeTranslation((i % Wd.W) * T + T / 2, Wd.el[i] - 0.6, Math.floor(i / Wd.W) * T + T / 2); im.setMatrixAt(k, mt); });
-      im.receiveShadow = true; im.castShadow = true;
+      im.castShadow = im.receiveShadow = true;
       scene.add(im);
     }
-    // ---- 물
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(Wd.PW * 4, Wd.PH * 4), new THREE.MeshStandardMaterial({ color: 0x1d4a68, roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.93 }));
-    water.rotation.x = -Math.PI / 2; water.position.set(Wd.PW / 2, 0, Wd.PH / 2);
-    scene.add(water);
-    world.water = water;
-    // ---- 건물 (층수별 인스턴싱, 창문 텍스처)
-    const wallImg = tex(64, 64, (g) => {
-      g.fillStyle = '#c9c7c0'; g.fillRect(0, 0, 64, 64);
-      g.fillStyle = '#b9b7b0'; g.fillRect(0, 54, 64, 10);
-      for (let k = 0; k < 2; k++) { const gr = g.createLinearGradient(0, 10, 0, 50); gr.addColorStop(0, '#5d7486'); gr.addColorStop(1, '#25333f'); g.fillStyle = gr; g.fillRect(6 + k * 32, 10, 22, 40); }
-    });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x6c6b68, roughness: 0.95 });
-    const classes = new Map();
-    for (let i = 0; i < Wd.tiles.length; i++) {
-      if (Wd.tiles[i] !== TT.BUILD) continue;
-      const floors = Math.max(2, Math.round(Wd.bht[i] / 3.5));
-      if (!classes.has(floors)) classes.set(floors, []);
-      classes.get(floors).push(i);
-    }
-    const tints = [0xffffff, 0xe8dcc8, 0xc8d4e0, 0xd8c0b0, 0xbfc6c9, 0xf0e8da, 0xa9b8c6];
-    const mt = new THREE.Matrix4(), col = new THREE.Color();
-    for (const [floors, list] of classes) {
-      const t = wallImg.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, floors);
-      const wm = new THREE.MeshStandardMaterial({ map: t, roughness: 0.75, metalness: 0.05 });
-      const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
-      const im = new THREE.InstancedMesh(geo, [wm, wm, roofMat, roofMat, wm, wm], list.length);
-      list.forEach((i, k) => {
-        const x = (i % Wd.W) * T + T / 2, y = Math.floor(i / Wd.W) * T + T / 2, inset = 1.2 + (Wd.bh[i] % 4) * 0.5;
-        mt.makeScale(T - inset * 2, floors * 3.5, T - inset * 2).setPosition(x, Wd.el[i] - 0.5, y);
-        im.setMatrixAt(k, mt);
-        im.setColorAt(k, col.setHex(tints[Wd.bh[i] % tints.length]));
-      });
-      im.castShadow = true; im.receiveShadow = true;
-      scene.add(im);
-    }
-    // ---- 나무
-    const trees = [];
-    for (let i = 0; i < Wd.tiles.length; i++) {
-      const t = Wd.tiles[i], h = Wd.bh[i];
-      const n = t === TT.FOREST ? 2 + (h % 2) : t === TT.PARK ? (h % 3 === 0 ? 1 : 0) : t === TT.GRASS ? (h % 40 === 0 ? 1 : 0) : 0;
-      for (let k = 0; k < n; k++) {
-        const x = (i % Wd.W) * T + ((G.hash(i, k, 1) % 1000) / 1000) * T, y = Math.floor(i / Wd.W) * T + ((G.hash(i, k, 2) % 1000) / 1000) * T;
-        trees.push([x, y, Wd.ground(x, y), 0.7 + (G.hash(i, k, 3) % 100) / 100]);
-      }
-    }
-    const trunkG = new THREE.CylinderGeometry(0.25, 0.4, 4, 6); trunkG.translate(0, 2, 0);
-    const canG = new THREE.ConeGeometry(3, 9, 7); canG.translate(0, 8, 0);
-    const trunk = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 }), trees.length);
-    const canopy = new THREE.InstancedMesh(canG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), trees.length);
-    trees.forEach(([x, y, z, s], k) => {
-      mt.makeScale(s, s, s).setPosition(x, z, y);
-      trunk.setMatrixAt(k, mt); canopy.setMatrixAt(k, mt);
-      canopy.setColorAt(k, col.setHSL(0.26 + (k % 7) * 0.012, 0.45, 0.2 + (k % 5) * 0.025));
-    });
-    canopy.castShadow = true; trunk.castShadow = true;
-    scene.add(trunk, canopy);
-    // ---- 도시 시설
+    noiseCanvas = document.createElement('canvas'); noiseCanvas.width = noiseCanvas.height = 256;
+    const ng = noiseCanvas.getContext('2d'), nimg = ng.createImageData(256, 256);
+    for (let i = 0; i < nimg.data.length; i += 4) { const v = 110 + Math.random() * 40; nimg.data[i] = nimg.data[i + 1] = nimg.data[i + 2] = v; nimg.data[i + 3] = 255; }
+    ng.putImageData(nimg, 0, 0);
     buildCities();
     C.built = true;
     $('loading').classList.add('hidden');
@@ -211,6 +137,127 @@ function buildWorld(seed) {
     $('hud').classList.remove('hidden');
     G.UI.toast('클릭해서 마우스를 잠그세요. Tab: 국가 · K: 작전 지휘 · M: 지도 · E: 탑승 · F: 청사/병기창/암시장', 'info');
   }, 30);
+}
+
+// ---- 근거리 청크
+function chunkTexture(cx, cy) {
+  const Wd = W(), CH = world.CH, PPT = 8, S = CH * PPT, TT = Wd.TT;
+  return tex(S, S, (g) => {
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) {
+      const tx = cx * CH + x, ty = cy * CH + y, i = ty * Wd.W + tx, t = Wd.tiles[i];
+      let c = TCOL[t];
+      if (t === TT.GRASS) c = ['#5d7a3c', '#61803f', '#587337'][Wd.bh[i] % 3];
+      else if (t === TT.FOREST) c = ['#3f5a2b', '#435f2d'][Wd.bh[i] % 2];
+      else if (t === TT.ROCK) c = ['#7a746c', '#6f6a63', '#837d74'][Wd.bh[i] % 3];
+      g.fillStyle = c; g.fillRect(x * PPT, y * PPT, PPT, PPT);
+    }
+    const isR = (x, y) => { const t = Wd.tile(x, y); return t === TT.ROAD || t === TT.BRIDGE; };
+    g.fillStyle = '#d9cf7a';
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) {
+      const tx = cx * CH + x, ty = cy * CH + y;
+      if (!isR(tx, ty)) continue;
+      const lr = isR(tx - 1, ty) || isR(tx + 1, ty), ud = isR(tx, ty - 1) || isR(tx, ty + 1);
+      if (lr && !ud) for (let k = 0; k < PPT; k += 4) g.fillRect(x * PPT + k, y * PPT + PPT / 2 - 0.3, 2, 0.6);
+      else if (ud && !lr) for (let k = 0; k < PPT; k += 4) g.fillRect(x * PPT + PPT / 2 - 0.3, y * PPT + k, 0.6, 2);
+    }
+    g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.55;
+    for (let y = 0; y < S; y += 256) for (let x = 0; x < S; x += 256) g.drawImage(noiseCanvas, x, y);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  });
+}
+function buildChunk(cx, cy, detail) {
+  const Wd = W(), CH = world.CH, T = Wd.T, TT = Wd.TT;
+  const grp = new THREE.Group();
+  const t = chunkTexture(cx, cy);
+  t.flipY = false; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const m = new THREE.Mesh(terrainGeo(cx * CH, cy * CH, CH, 1), new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }));
+  m.receiveShadow = true;
+  grp.add(m);
+  const mt = new THREE.Matrix4(), col = new THREE.Color();
+  // 건물
+  const blds = [];
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) { const i = (cy * CH + y) * Wd.W + cx * CH + x; if (Wd.tiles[i] === TT.BUILD) blds.push(i); }
+  if (blds.length) {
+    const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
+    const im = new THREE.InstancedMesh(geo, buildingMat, blds.length);
+    const tints = [0xd8d4cc, 0xe0d0b8, 0xb8c6d4, 0xcab0a0, 0xaeb6ba, 0xe6ddcc, 0x9aa8b6, 0xc9c1b0];
+    blds.forEach((i, k) => {
+      const x = (i % Wd.W) * T + T / 2, y = Math.floor(i / Wd.W) * T + T / 2, inset = 1.5 + (Wd.bh[i] % 4) * 0.6, h = Math.max(2, Math.round(Wd.bht[i] / 3.5)) * 3.5;
+      mt.makeScale(T - inset * 2, h, T - inset * 2).setPosition(x, Wd.el[i] - 0.5, y);
+      im.setMatrixAt(k, mt);
+      im.setColorAt(k, col.setHex(tints[Wd.bh[i] % tints.length]));
+    });
+    im.castShadow = im.receiveShadow = true;
+    im.computeBoundingSphere();
+    grp.add(im);
+  }
+  // 나무 (근거리만)
+  if (detail) {
+    const cones = [], balls = [];
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CH; x++) {
+      const tx = cx * CH + x, ty = cy * CH + y, i = ty * Wd.W + tx, tt = Wd.tiles[i], h = Wd.bh[i];
+      let n = 0, kind = 0;
+      if (tt === TT.FOREST) { n = h % 3 === 0 ? 2 : 1; kind = h % 2; }
+      else if (tt === TT.JUNGLE) { n = 2; kind = 1; }
+      else if (tt === TT.TUNDRA) { n = h % 6 === 0 ? 1 : 0; kind = 0; }
+      else if (tt === TT.PARK) { n = h % 3 === 0 ? 1 : 0; kind = 1; }
+      else if (tt === TT.GRASS) { n = h % 45 === 0 ? 1 : 0; kind = 1; }
+      else if (tt === TT.SNOW && Wd.el[i] < 1300) { n = h % 9 === 0 ? 1 : 0; kind = 0; }
+      for (let k = 0; k < n; k++) {
+        const px = tx * T + ((G.hash(i, k, 1) % 1000) / 1000) * T, py = ty * T + ((G.hash(i, k, 2) % 1000) / 1000) * T;
+        const s = (tt === TT.JUNGLE ? 1.3 : 0.75) + (G.hash(i, k, 3) % 100) / 160;
+        (kind ? balls : cones).push([px, py, Wd.ground(px, py), s, tt]);
+      }
+    }
+    const mk = (list, geo) => {
+      if (!list.length) return;
+      const trunk = new THREE.InstancedMesh(treeG.trunk, treeMat.trunk, list.length), leaf = new THREE.InstancedMesh(geo, treeMat.leaf, list.length);
+      list.forEach(([x, y, z, s, tt], k) => {
+        mt.makeScale(s, s, s).setPosition(x, z, y);
+        trunk.setMatrixAt(k, mt); leaf.setMatrixAt(k, mt);
+        if (tt === TT.SNOW || tt === TT.TUNDRA) col.setHSL(0.33, 0.12, 0.35 + (k % 4) * 0.05);
+        else if (tt === TT.JUNGLE) col.setHSL(0.3 + (k % 5) * 0.01, 0.6, 0.18 + (k % 4) * 0.03);
+        else col.setHSL(0.24 + (k % 7) * 0.013, 0.45, 0.2 + (k % 5) * 0.025);
+        leaf.setColorAt(k, col);
+      });
+      leaf.castShadow = true;
+      trunk.computeBoundingSphere(); leaf.computeBoundingSphere();
+      grp.add(trunk, leaf);
+    };
+    mk(cones, treeG.cone); mk(balls, treeG.ball);
+  }
+  grp.userData.detail = detail;
+  return grp;
+}
+function disposeGroup(g) {
+  g.traverse((o) => { if (o.geometry && !Object.values(treeG).includes(o.geometry)) o.geometry.dispose(); if (o.material && o.material.map && o.material !== buildingMat) { o.material.map.dispose(); o.material.dispose(); } });
+}
+// 매 프레임: 카메라 주변 청크 유지 (가까운 것부터 1개씩 생성)
+function updateChunks(px, py) {
+  const Wd = W(), CH = world.CH, NC = Wd.W / CH, cs = CH * Wd.T;
+  const ccx = Math.floor(px / cs), ccy = Math.floor(py / cs);
+  const R = 2, RD = 1;
+  let best = null, bd = 1e9;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const x = ccx + dx, y = ccy + dy;
+    if (x < 0 || y < 0 || x >= NC || y >= NC) continue;
+    const key = x + y * NC, want = Math.max(Math.abs(dx), Math.abs(dy)) <= RD;
+    const ch = world.chunks.get(key);
+    if (ch && ch.userData.detail === want) continue;
+    if (ch && ch.userData.detail && !want) continue; // 상세 → 축소는 생략
+    const d = Math.hypot((x + 0.5) * cs - px, (y + 0.5) * cs - py) - (want ? 1e5 : 0);
+    if (d < bd) { bd = d; best = { key, x, y, want }; }
+  }
+  if (best) {
+    const old = world.chunks.get(best.key);
+    if (old) { scene.remove(old); disposeGroup(old); }
+    const g = buildChunk(best.x, best.y, best.want);
+    scene.add(g); world.chunks.set(best.key, g);
+  }
+  for (const [key, g] of world.chunks) {
+    const x = key % NC, y = Math.floor(key / NC);
+    if (Math.max(Math.abs(x - ccx), Math.abs(y - ccy)) > R + 1) { scene.remove(g); disposeGroup(g); world.chunks.delete(key); }
+  }
 }
 
 function textSprite(text, color, size) {
@@ -224,6 +271,16 @@ function buildCities() {
   const stone = new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.8 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x3e3f42, roughness: 0.7 });
   const hangarMat = new THREE.MeshStandardMaterial({ color: 0x6b7356, roughness: 0.8, metalness: 0.2, side: THREE.DoubleSide });
+  const runwayMat = new THREE.MeshStandardMaterial({ map: tex(1024, 64, (g, w, h) => { g.fillStyle = '#2e2f32'; g.fillRect(0, 0, w, h); g.fillStyle = '#ececec'; for (let x = 60; x < w - 60; x += 48) g.fillRect(x, h / 2 - 1.5, 26, 3); g.fillRect(0, 2, w, 2); g.fillRect(0, h - 4, w, 2); for (let k = 0; k < 8; k++) { g.fillRect(6, 6 + k * 7, 34, 4); g.fillRect(w - 40, 6 + k * 7, 34, 4); } }), roughness: 0.85 });
+  const towerMat = new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 0.9 }), glassMat = new THREE.MeshStandardMaterial({ color: 0x223344, roughness: 0.2, metalness: 0.6 });
+  for (const c of Wd.cities) {
+    const T = Wd.T, L = 20 * T, cx = c.runway.x + L / 2 - T / 2;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(L, 0.3, 2 * T), runwayMat);
+    m.position.set(cx, c.elev + 0.12, c.runway.y); m.receiveShadow = true;
+    const tw = new THREE.Mesh(new THREE.BoxGeometry(6, 24, 6), towerMat); tw.position.set(cx, c.elev + 12, c.runway.y - 2.4 * T); tw.castShadow = true;
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 10), glassMat); cab.position.set(cx, c.elev + 26, c.runway.y - 2.4 * T);
+    world.cityGroup.add(m, tw, cab);
+  }
   for (const c of Wd.cities) {
     const gz = c.elev;
     // 정부 청사
@@ -267,7 +324,7 @@ const cyl = (r1, r2, h, m, seg) => { const x = new THREE.Mesh(new THREE.Cylinder
 const natColor = (fac) => (fac >= 0 && G.S && G.S.nations[fac] ? G.S.nations[fac].color : '#7a7a7a');
 const CIV = ['#d8c3a5', '#8e8d8a', '#e98074', '#e85a4f', '#7395ae', '#557a95', '#b1a296', '#c5cbe3'];
 const CARS = ['#a31d1d', '#1f4e8c', '#d4b106', '#e6e6e6', '#22272e', '#0f7a6a', '#6a2f8a', '#c45a10'];
-const WLEN = [0.35, 0.9, 1.1, 0.6, 0.85, 1.0, 1.3, 1.0];
+const WLEN = [0.35, 0.9, 1.1, 0.6, 0.85, 1.0, 1.3, 1.0, 0.9, 1.4, 1.1];
 
 function mkHuman(role, fac, colorIdx) {
   const g = new THREE.Group();
@@ -306,14 +363,15 @@ function mkVehicle(vt, fac, colorIdx) {
       for (const [x, z] of [[L * 0.32, Wd / 2], [L * 0.32, -Wd / 2], [-L * 0.32, Wd / 2], [-L * 0.32, -Wd / 2]]) { const w = cyl(0.36, 0.36, 0.25, darkM, 12); w.rotation.x = Math.PI / 2; w.position.set(x, 0.36, z); g.add(w); }
       if (vt === 'jeep') { const t = new THREE.Group(); t.position.set(-L * 0.1, H * 1.05, 0); const mg = cyl(0.06, 0.06, 1.4, darkM); mg.rotation.z = Math.PI / 2; mg.position.x = 0.6; const piv = new THREE.Group(); piv.add(mg); t.add(piv); g.add(t); u.turret = t; u.barrel = piv; }
     } else {
-      if (d.tank || vt === 'apc') { for (const z of [Wd / 2 - 0.35, -Wd / 2 + 0.35]) { const tr = box(L, H * 0.38, 0.7, darkM); tr.position.set(0, H * 0.19, z); g.add(tr); } }
+      if (d.hover) { const pad = new THREE.Mesh(new THREE.BoxGeometry(L * 0.9, 0.2, Wd * 0.9), new THREE.MeshBasicMaterial({ color: 0x66ccff })); pad.position.y = 0.05; g.add(pad); u.ab = null; }
+      else if (d.tank || vt === 'apc') { for (const z of [Wd / 2 - 0.35, -Wd / 2 + 0.35]) { const tr = box(L, H * 0.38, 0.7, darkM); tr.position.set(0, H * 0.19, z); g.add(tr); } }
       const hull = box(L * 0.96, H * 0.42, Wd * 0.82, camo); hull.position.y = H * 0.48; g.add(hull);
       const glacis = box(L * 0.25, H * 0.3, Wd * 0.8, camo); glacis.position.set(L * 0.42, H * 0.5, 0); glacis.rotation.z = -0.5; g.add(glacis);
       const t = new THREE.Group(); t.position.set(-L * 0.05, H * 0.69, 0);
       const tur = vt === 'apc' ? box(L * 0.25, H * 0.25, Wd * 0.4, camo) : box(L * 0.42, H * 0.3, Wd * 0.62, camo);
       tur.position.y = H * 0.15; t.add(tur);
       const piv = new THREE.Group(); piv.position.set(L * 0.18, H * 0.15, 0);
-      const bl = d.tank ? L * 0.55 : L * 0.3, br = d.tank ? 0.1 + (vt === 'mbt' || vt === 'mbt3' ? 0.05 : 0) : 0.05;
+      const bl = d.tank ? L * (vt === 'railtank' || vt === 'hover' ? 0.7 : 0.55) : L * 0.3, br = d.tank ? 0.1 + (vt === 'mbt' || vt === 'mbt3' || vt === 'railtank' ? 0.05 : 0) : 0.05;
       const barrel = cyl(br, br * 1.2, bl, mat('#2a2d25')); barrel.rotation.z = -Math.PI / 2; barrel.position.x = bl / 2; piv.add(barrel);
       t.add(piv); g.add(t); u.turret = t; u.barrel = piv;
     }
@@ -330,13 +388,13 @@ function mkVehicle(vt, fac, colorIdx) {
     const tb = box(0.1, 2.2, 0.15, darkM); tr.add(tb); g.add(tr); u.trotor = tr;
   } else {
     // 고정익
-    const gray = mat(new THREE.Color(natColor(fac)).lerp(new THREE.Color('#8a9099'), 0.75).getStyle(), { roughness: 0.45, metalness: 0.35 });
+    const gray = vt === 'grav' ? mat('#2a2d36', { roughness: 0.25, metalness: 0.8 }) : mat(new THREE.Color(natColor(fac)).lerp(new THREE.Color('#8a9099'), 0.75).getStyle(), { roughness: 0.45, metalness: 0.35 });
     const big = vt === 'bomber';
     const fus = cyl(H * (big ? 0.28 : 0.2), H * 0.16, L * 0.75, gray, 14); fus.rotation.z = -Math.PI / 2; fus.position.x = -L * 0.05; g.add(fus);
     const nose = new THREE.Mesh(new THREE.ConeGeometry(H * (big ? 0.28 : 0.2), L * 0.22, 14), gray); nose.rotation.z = -Math.PI / 2; nose.position.x = L * 0.43; nose.castShadow = true; g.add(nose);
     const can = new THREE.Mesh(new THREE.SphereGeometry(H * 0.15, 12, 8), glass); can.scale.set(2.6, 1, 1); can.position.set(L * 0.22, H * 0.18, 0); g.add(can);
     const wingShape = new THREE.Shape();
-    const span = d.W / 2, root = big ? L * 0.18 : L * 0.42, tip = big ? L * 0.08 : L * 0.08, sweep = big ? L * 0.05 : vt === 'prop' ? 0 : L * 0.3;
+    const span = d.W / 2, root = big ? L * 0.18 : vt === 'grav' ? L * 0.7 : L * 0.42, tip = big ? L * 0.08 : vt === 'grav' ? 0.5 : L * 0.08, sweep = big ? L * 0.05 : vt === 'prop' ? 0 : vt === 'grav' ? L * 0.65 : L * 0.3;
     wingShape.moveTo(0, 0); wingShape.lineTo(-sweep, span); wingShape.lineTo(-sweep - tip, span); wingShape.lineTo(-root, 0); wingShape.lineTo(0, 0);
     const wg = new THREE.ExtrudeGeometry(wingShape, { depth: 0.12, bevelEnabled: false });
     wg.rotateX(Math.PI / 2);
@@ -346,6 +404,7 @@ function mkVehicle(vt, fac, colorIdx) {
     const tailShape = new THREE.Shape(); tailShape.moveTo(0, 0); tailShape.lineTo(-L * 0.12, H * 0.9); tailShape.lineTo(-L * 0.2, H * 0.9); tailShape.lineTo(-L * 0.22, 0);
     const finG = new THREE.ExtrudeGeometry(tailShape, { depth: 0.1, bevelEnabled: false });
     const fin = new THREE.Mesh(finG, gray); fin.position.set(-L * 0.25, H * 0.1, vt === 'jet4' || vt === 'stealth' ? 0.9 : -0.05); fin.castShadow = true; g.add(fin);
+    if (vt === 'grav') { const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.25, 8, 24), new THREE.MeshBasicMaterial({ color: 0x66ccff })); ring.rotation.x = Math.PI / 2; ring.position.y = -0.6; g.add(ring); }
     if (vt === 'jet4' || vt === 'stealth') { const f2 = fin.clone(); f2.position.z = -0.9; g.add(f2); fin.rotation.x = -0.25; f2.rotation.x = 0.25; }
     const hs = w1.clone(); hs.scale.set(0.35, 1, 0.35); hs.position.x = -L * 0.32; g.add(hs);
     const hs2 = hs.clone(); hs2.scale.z = -0.35; g.add(hs2);
@@ -357,6 +416,8 @@ function mkVehicle(vt, fac, colorIdx) {
   return g;
 }
 function mkProj(kind) {
+  if (kind === 5) return new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 30), new THREE.MeshBasicMaterial({ color: 0xff3355 }));
+  if (kind === 6) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), new THREE.MeshBasicMaterial({ color: 0x77ddff })); const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x55bbff, blending: THREE.AdditiveBlending, depthWrite: false })); glow.scale.setScalar(6); m.add(glow); return m; }
   if (kind === 0 || kind === 2) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, kind === 2 ? 3 : 5), new THREE.MeshBasicMaterial({ color: kind === 2 ? 0xffaa55 : 0xffe680 }));
     return m;
@@ -369,7 +430,7 @@ function mkProj(kind) {
 }
 
 // ============================================================ 파티클 / 이펙트
-const puffTex = tex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+var puffTex = tex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
 const parts = [];
 function puff(x, y, z, o) {
   if (parts.length > 700) return;
@@ -503,7 +564,7 @@ function updateEntities(now) {
       r.obj.position.set(x, z, y);
       _v.set(x + p[5], z + p[7], y + p[6]);
       r.obj.lookAt(_v);
-      if ((p[1] === 1 || p[1] === 3) && Math.random() < 0.7) puff(x, y, z, { color: 0xcccccc, op: 0.5, size: 1.2, life: 1.5, grow: 2, vz: 0.2 });
+      if ((p[1] === 1 || p[1] === 3 || p[1] === 6) && Math.random() < 0.7) puff(x, y, z, { color: 0xcccccc, op: 0.5, size: 1.2, life: 1.5, grow: 2, vz: 0.2 });
     }
     for (const [id, r] of C.projs) if (!seenP.has(id)) { scene.remove(r.obj); C.projs.delete(id); }
   }
@@ -614,8 +675,8 @@ function sendInput(dt) {
   const sr = G.clamp(C.stick[1] + (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), -1, 1);
   const sy = (k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0);
   G.Net.send({
-    t: 'in', k: { w: !!k.KeyW, a: !!k.KeyA, s: !!k.KeyS, d: !!k.KeyD, shift: !!(k.ShiftLeft || k.ShiftRight), ctrl: !!(k.ControlLeft || k.ControlRight || k.KeyC), space: !!k.Space },
-    f1: C.mouse.l && C.locked, f2: C.mouse.r && C.locked && !!C.me.v, f3: (C.mouse.m || k.KeyX || (inJet && k.Space)) && C.locked,
+    t: 'in', k: { w: !!k.KeyW, a: !!k.KeyA, s: !!k.KeyS, d: !!k.KeyD, shift: !!(k.ShiftLeft || k.ShiftRight), ctrl: !!(k.ControlLeft || k.ControlRight || k.KeyC), space: !!k.Space, z: !!k.KeyZ },
+    f1: C.mouse.l && C.locked, f2: C.mouse.r && C.locked && !!C.me.v, f3: (C.mouse.m || k.KeyX || (inJet && !G.VEHICLES[C.me.vt].vtol && k.Space)) && C.locked,
     aim: C.aim, cy: C.yaw, cp: C.pitch, st: [sp, sr, sy],
   });
 }
@@ -742,6 +803,7 @@ function frame() {
   try {
     updateEntities(now);
     updateCamera(dt);
+    updateChunks(camera.position.x, camera.position.z);
     sendInput(dt);
     // 그림자 카메라 추적
     const tgt = C.me && C.ents.get(C.me.v || C.me.e);
@@ -775,3 +837,83 @@ function addChat(c) {
   while (log.children.length > 12) log.removeChild(log.firstChild);
 }
 C.chatCh = 'all';
+
+// ============================================================ 네트워크 (온라인: WebSocket / 로컬: 브라우저 내 서버 워커)
+const LOCAL = !!window.BIGWAR_LOCAL;
+const LS_W = 'bigwar_local_world', LS_A = 'bigwar_local_acc', LS_NAME = 'bigwar_local_name';
+let sock;
+function onRaw(data) {
+  const m = JSON.parse(data);
+  switch (m.t) {
+    case 'welcome': C.pid = m.pid; if (!C.built) buildWorld(m.seed); if (m.missed) setTimeout(() => G.UI.toast('🕰 자리를 비운 동안 ' + m.missed + '일이 흘렀습니다. 기록(Tab→기록)에서 확인하세요.', 'major'), 4000); break;
+    case 'state': { const sig = m.provinces.map((p) => p.owner).join(','); G.S = m; G.S.player = m.me; if (sig !== C.ownSig) { C.ownSig = sig; G.World.ownerDirty = true; } G.UI.onState(); break; }
+    case 's': onSnap(m); break;
+    case 'toast': G.UI.toast(m.msg, m.type); break;
+    case 'float': G.UI.float(m.msg); break;
+    case 'hq': G.UI.openHQ(m.cid, m.offers); break;
+    case 'chat': addChat(m.c); break;
+    case 'chatlog': m.list.forEach(addChat); break;
+    case 'loginErr':
+      if (LOCAL && C.pendingLogin && /이미 존재/.test(m.msg)) { G.Net.send({ t: 'login', name: C.pendingLogin, pass: 'local-play', mode: 'login' }); C.pendingLogin = null; }
+      else $('lerr').textContent = m.msg;
+      break;
+    case 'kicked': alert('다른 곳에서 접속하여 연결이 종료되었습니다.'); break;
+  }
+}
+if (LOCAL) {
+  let worker;
+  try { worker = new Worker(window.BIGWAR_WORKER_URL || 'worker.js'); } catch (e) { $('lerr').textContent = '워커를 시작할 수 없습니다: ' + e.message; }
+  sock = { readyState: 0, send: (s) => worker.postMessage({ t: '__msg', d: s }) };
+  worker.onmessage = (e) => {
+    const d = e.data;
+    if (typeof d === 'string') return onRaw(d);
+    if (d.t === '__save') { try { localStorage.setItem(LS_W, d.w); localStorage.setItem(LS_A, d.a); } catch (err) { console.warn('save failed', err); } }
+    else if (d.t === '__ready') { sock.readyState = 1; $('loading').classList.add('hidden'); localTitle(); }
+    else if (d.t === '__log') console.log('[server]', d.m);
+  };
+  worker.onerror = (e) => { $('lerr').textContent = '서버 워커 오류: ' + e.message; };
+  let saved = null;
+  try { const w = localStorage.getItem(LS_W), a = localStorage.getItem(LS_A); if (w) saved = { world: JSON.parse(w), accounts: a ? JSON.parse(a) : {} }; } catch (e) { saved = null; }
+  $('loading').textContent = '세계를 준비하는 중... (처음에는 수 초 걸립니다)';
+  $('loading').classList.remove('hidden');
+  worker.postMessage({ t: '__init', saved });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) worker.postMessage({ t: '__savenow' }); });
+  addEventListener('pagehide', () => worker.postMessage({ t: '__savenow' }));
+} else {
+  sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  sock.onmessage = (ev) => onRaw(ev.data);
+  sock.onclose = () => { G.UI && G.UI.toast('서버 연결이 끊겼습니다. 새로고침하세요.', 'bad'); };
+}
+G.Net = {
+  send(o) { if (sock.readyState === 1) sock.send(JSON.stringify(o)); },
+  act(a, o) { G.Net.send(Object.assign({ t: 'act', a }, o || {})); },
+};
+function doLogin(mode, start) {
+  G.Net.send({ t: 'login', name: $('lname').value, pass: $('lpass').value, mode, start });
+  try { localStorage.setItem('bw_name', $('lname').value); } catch (e) { /* */ }
+}
+function localTitle() {
+  let name = '';
+  try { name = localStorage.getItem(LS_NAME) || ''; } catch (e) { /* */ }
+  const has = !!name;
+  $('title').querySelector('.newg').innerHTML = (has ? '<button class="btn big" id="b-cont">▶ 이어하기 (' + G.esc(name) + ')</button><br><br>' : '') +
+    '<input id="lname" placeholder="지휘관 이름" maxlength="16" value="' + G.esc(name || G.genName()) + '"><br>' +
+    '<button class="btn big" id="b-reg-merc">무국적 용병으로 시작</button><button class="btn big" id="b-reg-join">임의 국가 신병으로 시작</button>' +
+    (has ? '<div class="reg"><button class="btn danger" id="b-wipe">세계 초기화</button></div>' : '') + '<div id="lerr" class="warn"></div>';
+  $('title').querySelector('.hint').innerHTML = '싱글 플레이 (브라우저 안에서 서버가 돌아갑니다). 창을 닫아도 다음에 열면 비운 시간만큼 세계가 진행됩니다 (게임 1일 = 실제 1분, 최대 365일).<br>51km × 51km 대륙 · 14개국 · 76개 도시 · 133개 기술 (반중력·레일건·레이저·플라즈마까지)';
+  const start = (mode) => { const n = $('lname').value.trim() || '지휘관'; C.pendingLogin = n; try { localStorage.setItem(LS_NAME, n); } catch (e) { /* */ } G.Net.send({ t: 'login', name: n, pass: 'local-play', mode: 'register', start: mode }); $('loading').textContent = '월드 생성 중...'; $('loading').classList.remove('hidden'); };
+  $('b-reg-merc').onclick = () => start('merc');
+  $('b-reg-join').onclick = () => start('join');
+  if (has) {
+    $('b-cont').onclick = () => { G.Net.send({ t: 'login', name, pass: 'local-play', mode: 'login' }); $('loading').textContent = '월드 생성 중...'; $('loading').classList.remove('hidden'); };
+    $('b-wipe').onclick = () => { if (confirm('저장된 세계와 캐릭터를 모두 삭제하고 새로 시작합니까?')) { localStorage.removeItem(LS_W); localStorage.removeItem(LS_A); localStorage.removeItem(LS_NAME); location.reload(); } };
+  }
+}
+if (!LOCAL) {
+  $('b-login').onclick = () => doLogin('login');
+  $('b-reg-merc').onclick = () => doLogin('register', 'merc');
+  $('b-reg-join').onclick = () => doLogin('register', 'join');
+  try { $('lname').value = localStorage.getItem('bw_name') || ''; } catch (e) { /* */ }
+  $('lpass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin('login'); });
+}
+

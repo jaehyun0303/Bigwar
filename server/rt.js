@@ -1,7 +1,6 @@
 'use strict';
 // 서버 권위 실시간 3D 시뮬레이션. 좌표: x(동), y(남), z(고도) [m]
-process.noDeprecation = true;
-const THREE = require('three');
+const THREE = require('./math.js');
 const RT = (G.RT = { humans: [], vehicles: [], projs: [], fx: [], pickups: [], noise: [], t: 0, idc: 1 });
 const W = () => G.World;
 const Sim = G.Sim;
@@ -74,7 +73,7 @@ RT.shoot = function (src, wkey, ox, oy, oz, dx, dy, dz, aimTarget) {
     let ex = dx + (Math.random() - 0.5) * 2 * s, ey = dy + (Math.random() - 0.5) * 2 * s, ez = dz + (Math.random() - 0.5) * 2 * s;
     const el = Math.hypot(ex, ey, ez); ex /= el; ey /= el; ez /= el;
     const sp = kind === 'bomb' ? 0 : W0.speed;
-    const p = { kind, x: ox, y: oy, z: oz, vx: ex * sp + inherit.x, vy: ey * sp + inherit.y, vz: ez * sp + inherit.z, dmg: W0.dmg, splash: W0.splash || 0, anti: !!W0.anti, life: kind === 'bomb' ? 30 : (W0.range / Math.max(1, W0.speed)) * 1.15, owner: src, fac: src.fac, pside: src.pside, aa: !!W0.airHit, homing: W0.homing, grav: kind === 'missile' ? 0 : kind === 'rocket' ? 0.25 : 1, id: RT.idc++ };
+    const p = { kind, x: ox, y: oy, z: oz, vx: ex * sp + inherit.x, vy: ey * sp + inherit.y, vz: ez * sp + inherit.z, dmg: W0.dmg, splash: W0.splash || 0, anti: !!W0.anti, life: kind === 'bomb' ? 30 : (W0.range / Math.max(1, W0.speed)) * 1.15, owner: src, fac: src.fac, pside: src.pside, aa: !!W0.airHit, homing: W0.homing, grav: kind === 'missile' || kind === 'laser' ? 0 : kind === 'rocket' ? 0.25 : kind === 'plasma' ? 0.1 : 1, id: RT.idc++ };
     if (W0.homing) p.target = aimTarget || RT.seek(p, W0.homing, 3000);
     RT.projs.push(p);
   }
@@ -315,7 +314,12 @@ RT.update = function (dt) {
     if (!h.veh && !h.dead) {
       const g = W().ground(h.x, h.y);
       if (h.chute) { h.z -= 6 * dt; if (h.z <= g) { h.z = g; h.chute = false; } }
-      else h.z = g;
+      else if (h.air) {
+        h.vz = (h.vz || 0) - GRAV * 0.6 * dt;
+        h.z += h.vz * dt;
+        const floor = Math.max(g, W().tileAt(h.x, h.y) === W().TT.BUILD ? W().buildingH(h.x, h.y) : g);
+        if (h.z <= floor) { h.z = floor; h.vz = 0; if (floor <= g + 0.1) h.air = false; }
+      } else h.z = Math.max(g, W().tileAt(h.x, h.y) === W().TT.WATER ? 0 : g);
     }
   }
   for (const v of RT.vehicles) if (!v.dead) RT.updVehicle(v, dt);
@@ -350,13 +354,17 @@ RT.controlPlayer = function (p, h, dt) {
   const cy = inp.cy || 0;
   let mf = (k.w ? 1 : 0) - (k.s ? 1 : 0), ms = (k.d ? 1 : 0) - (k.a ? 1 : 0);
   h.moving = mf || ms ? 1 : 0;
+  const nat = P.nation(p), eff = nat ? Sim.eff(nat) : null;
+  if (k.space && eff && eff.fly) { h.air = true; h.vz = Math.min(14, (h.vz || 0) + 26 * dt); }
   if (mf || ms) {
     const l = Math.hypot(mf, ms);
-    const sp = h.speed * (k.shift ? 1.65 : 1) * (W().tileAt(h.x, h.y) === W().TT.FOREST ? 0.8 : 1);
+    const tile = W().tileAt(h.x, h.y);
+    const sp = h.air ? 16 : h.speed * (k.shift ? 1.65 : 1) * (tile === W().TT.FOREST || tile === W().TT.JUNGLE || tile === W().TT.SNOW ? 0.8 : 1) * (eff && eff.hp >= 0.6 ? 1.25 : 1);
     const ax = (Math.cos(cy) * mf - Math.sin(cy) * ms) / l, ay = (Math.sin(cy) * mf + Math.cos(cy) * ms) / l;
     const nx = h.x + ax * sp * dt, ny = h.y + ay * sp * dt;
-    if (!W().collides(nx, h.y, h.r)) h.x = nx;
-    if (!W().collides(h.x, ny, h.r)) h.y = ny;
+    const blocked = (x, y) => (h.air ? W().blocked3(x, y, h.z + 0.5) || (W().tileAt(x, y) === W().TT.WATER && h.z < 0.5) : W().collides(x, y, h.r));
+    if (!blocked(nx, h.y)) h.x = nx;
+    if (!blocked(h.x, ny)) h.y = ny;
     h.x = G.clamp(h.x, 2, W().PW - 2); h.y = G.clamp(h.y, 2, W().PH - 2);
   }
   h.yaw = cy; h.pitch = inp.cp || 0;
@@ -364,7 +372,7 @@ RT.controlPlayer = function (p, h, dt) {
   const W0 = G.WEAPONS[h.weapon];
   if (inp.f1 && (W0.auto || !p._fired) && inp.aim) { if (RT.humanFire(h, inp.aim[0], inp.aim[1], inp.aim[2])) p._fired = true; }
   if (!inp.f1) p._fired = false;
-  if (h.hp < h.maxHp && RT.t - (h.lastHit || 0) > 6) h.hp = Math.min(h.maxHp, h.hp + dt * 3);
+  if (h.hp < h.maxHp && RT.t - (h.lastHit || 0) > (nat && nat.techs.fut_nano ? 2 : 6)) h.hp = Math.min(h.maxHp, h.hp + dt * (nat && nat.techs.fut_nano ? 15 : 3));
 };
 
 RT.drivePlayer = function (p, v, inp, dt) {
@@ -385,7 +393,7 @@ RT.drivePlayer = function (p, v, inp, dt) {
     if (v.z - W().surface(v.x, v.y) > 3) [inp.f1, inp.f2, inp.f3].forEach((on, i) => { if (on && v.weapons[i]) RT.vehFire(v, i, dx, dy, dz); });
   } else {
     const st = inp.st || [0, 0, 0];
-    v.in = { sp: G.clamp(+st[0] || 0, -1, 1), sr: G.clamp(+st[1] || 0, -1, 1), sy: G.clamp(+st[2] || 0, -1, 1) };
+    v.in = { sp: G.clamp(+st[0] || 0, -1, 1), sr: G.clamp(+st[1] || 0, -1, 1), sy: G.clamp(+st[2] || 0, -1, 1), up: d.vtol ? (k.space ? 1 : 0) - (k.z ? 1 : 0) : 0 };
     if (k.shift) v.thr = Math.min(1, v.thr + dt * 0.6);
     if (k.ctrl) v.thr = Math.max(0, v.thr - dt * 0.6);
     const f = fwd(v);
@@ -432,7 +440,7 @@ RT.updVehicle = function (v, dt) {
 RT.physGround = function (v, inp, dt) {
   const d = v.d, tile = W().tileAt(v.x, v.y), TT = W().TT;
   const onRoad = tile === TT.ROAD || tile === TT.BRIDGE || tile === TT.RUNWAY || tile === TT.PLAZA || tile === TT.BASE;
-  const maxS = d.speed * (tile === TT.FOREST ? 0.45 : onRoad ? 1 : d.tank ? 0.85 : 0.65);
+  const maxS = d.speed * (d.hover ? 1 : onRoad ? 1 : W().slow(tile) * (d.tank ? 1.1 : 0.8));
   const thr = inp.thr || 0;
   if (thr) v.spd += thr * d.accel * dt * (thr * v.spd < 0 ? 2.2 : 1);
   else v.spd *= 1 - dt * 0.8;
@@ -441,6 +449,11 @@ RT.physGround = function (v, inp, dt) {
   v.yaw += st * d.turn * dt * (d.tank ? 1 : G.clamp(v.spd / 6, -1, 1));
   const nx = v.x + Math.cos(v.yaw) * v.spd * dt, ny = v.y + Math.sin(v.yaw) * v.spd * dt;
   const rr = d.W * 0.45;
+  if (d.hover) {
+    if (!W().solidHover(nx, ny) && !W().solidHover(nx + rr, ny + rr) && !W().solidHover(nx - rr, ny - rr)) { v.x = nx; v.y = ny; } else v.spd *= -0.3;
+    v.z = G.lerp(v.z, W().surface(v.x, v.y) + 1.6, Math.min(1, dt * 6));
+    return;
+  }
   // 경사
   const g0 = W().ground(v.x, v.y), g1 = W().ground(nx, ny), slope = (g1 - g0) / Math.max(0.01, Math.hypot(nx - v.x, ny - v.y));
   if (slope > 0.6) v.spd *= 0.9;
@@ -507,19 +520,20 @@ RT.physJet = function (v, inp, dt) {
   let { f, r } = RT.fromQuat(v);
   const eff = G.clamp(v.spd / (d.stall * 1.3), 0.12, 1);
   if (piloted) {
-    const canRotate = !onGround || v.spd > d.stall * 0.85;
+    const canRotate = !onGround || v.spd > d.stall * 0.85 || d.vtol;
     if (canRotate) {
       _q.setFromAxisAngle(AZ, inp.sp * d.pitchRate * eff * dt); v.q.multiply(_q);
-      if (!onGround) { _q.setFromAxisAngle(AX, inp.sr * d.rollRate * dt); v.q.multiply(_q); }
+      if (!onGround || d.vtol) { _q.setFromAxisAngle(AX, inp.sr * d.rollRate * dt); v.q.multiply(_q); }
     }
     _q.setFromAxisAngle(AY, -inp.sy * d.yawRate * dt * (onGround ? 1.5 : 1)); v.q.multiply(_q);
   } else v.thr = Math.max(0, v.thr - dt * 0.2);
   ({ f, r } = RT.fromQuat(v));
   // 뱅크 선회
   if (!onGround) { _q.setFromAxisAngle(AY, r.y * 1.0 * eff * dt * (9.81 / Math.max(40, v.spd)) * 12); v.q.premultiply(_q); }
-  // 실속
+  // 실속 (반중력기는 실속 없음, 수직 이동)
   let sink = 0;
-  if (!onGround && v.spd < d.stall) {
+  if (d.vtol) { const k = (inp.up || 0); v.vtolZ = G.lerp(v.vtolZ || 0, k * 25, dt * 3); sink = -v.vtolZ; }
+  else if (!onGround && v.spd < d.stall) {
     const k = 1 - v.spd / d.stall;
     _q.setFromAxisAngle(AZ, -k * 1.3 * dt); v.q.multiply(_q);
     sink = k * 25;
@@ -535,7 +549,7 @@ RT.physJet = function (v, inp, dt) {
   if (nz <= gN + gear) {
     const tile = W().tileAt(nx, ny), TT = W().TT;
     const flatOk = tile !== TT.BUILD && tile !== TT.FOREST && tile !== TT.WATER;
-    const gentle = v.vel.z > -6 && Math.abs(v.roll) < 0.35 && v.pitch > -0.12;
+    const gentle = d.vtol ? v.vel.z > -15 : v.vel.z > -6 && Math.abs(v.roll) < 0.35 && v.pitch > -0.12;
     if (!flatOk || !gentle) { RT.kill(v, v.lastAtt || null); return; }
     nz = gN + gear;
     if (v.pitch < 0 || v.roll !== 0) { v.pitch = Math.max(0, v.pitch); v.roll = 0; RT.setEuler(v); }
@@ -602,6 +616,7 @@ RT.findTarget = function (e, range, canAir) {
   for (const h of RT.humans) {
     if (h.dead || h.veh || Math.abs(h.x - e.x) > bd || Math.abs(h.y - e.y) > bd) continue;
     const dd = Math.hypot(h.x - e.x, h.y - e.y);
+    if (h.fac >= 0 && dd > 60 && G.S.nations[h.fac] && G.S.nations[h.fac].techs.fut_camo) continue;
     if (dd < bd && RT.hostile(e, h)) { bd = dd; best = h; }
   }
   for (const v of RT.vehicles) {
@@ -807,9 +822,12 @@ RT.pickWeapon = function (n) {
   if (n.techs.inf_lmg) pool.push('lmg');
   if (n.techs.inf_sniper && Math.random() < 0.4) pool.push('sniper');
   if (n.techs.inf_rpg) pool.push('rpg');
+  if (n.techs.fut_laser) pool.push('laser', 'laser');
+  if (n.techs.fut_railgun) pool.push('rail');
+  if (n.techs.fut_plasma) pool.push('plasma');
   return G.pick(pool);
 };
-RT.infStock = (n) => ['u_inf', 'u_assault', 'u_at', 'u_special', 'u_atgm', 'u_motor', 'u_mech'].reduce((s, k) => s + (n.stock[k] || 0), 0);
+RT.infStock = (n) => ['u_inf', 'u_assault', 'u_at', 'u_special', 'u_atgm', 'u_motor', 'u_mech', 'u_exo'].reduce((s, k) => s + (n.stock[k] || 0), 0);
 RT.spawnSoldier = function (n, x, y, o) {
   const h = RT.mkHuman('soldier', x, y, n.id, RT.pickWeapon(n));
   h.maxHp = h.hp = 100 * (1 + Sim.eff(n).hp);

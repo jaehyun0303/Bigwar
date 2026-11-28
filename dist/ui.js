@@ -1,0 +1,569 @@
+'use strict';
+// HUD · 패널 · 대화창 (서버 상태 기반, 모든 행동은 서버로 전송)
+(function () {
+  const UI = (G.UI = { tab: 'career', view: -1, open: false });
+  const $ = (id) => document.getElementById(id);
+  const Sim = () => G.Sim;
+  const S = () => G.S;
+  const me = () => G.S.player;
+  const e = G.esc;
+  const act = (a, o) => G.Net.act(a, o);
+  const myNation = () => { const p = me(); return p && p.nation >= 0 ? S().nations[p.nation] : null; };
+  const isLeader = () => { const n = myNation(); return !!(n && n.leaderPid === me().id); };
+  const pname = (pid) => { const q = S().players.find((x) => x.id === pid); return q ? q.name : '?'; };
+
+  UI.toast = function (msg, type) {
+    const box = $('toasts');
+    const d = document.createElement('div');
+    d.className = 'toast t-' + (type || 'info');
+    d.textContent = msg;
+    box.appendChild(d);
+    while (box.children.length > 7) box.removeChild(box.firstChild);
+    setTimeout(() => d.classList.add('fade'), 6000);
+    setTimeout(() => d.remove(), 7000);
+  };
+  UI.float = function (msg) { const d = document.createElement('div'); d.className = 'floater'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 1600); };
+  UI.nukeFlash = function () { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:45;transition:opacity 3s;pointer-events:none'; document.body.appendChild(d); setTimeout(() => (d.style.opacity = 0), 400); setTimeout(() => d.remove(), 3500); };
+
+  // ------------------------------------------------------------ HUD
+  UI.hud = function () {
+    const C = G.Client, m = C.me, p = me();
+    if (!m || !p || !S().nations) return;
+    const pid = G.World.provAt(m.x, m.y), pr = S().provinces[pid], on = Sim().N(pr.owner), n = myNation();
+    $('hud-date').textContent = G.dateStr(S().day) + ' (D+' + S().day + ')';
+    const wars = on ? Sim().warsOf(on.id).length : 0;
+    $('hud-loc').innerHTML = '<b>' + e(pr.name) + '</b> — ' + (on ? '<span style="color:' + on.color + '">■</span> ' + e(on.name) : '무주지 (무법지대)') + (wars ? ' <span class="warn">⚔ 전쟁 중</span>' : '') + (pr.control < 99 ? ' · 통제력 ' + Math.round(pr.control) + '%' : '') + ' · 접속 ' + S().players.filter((x) => x.on).length + '명';
+    const hp = m.v ? m.vhp / m.vmax : m.hp / m.maxHp;
+    $('hpbar').style.width = Math.max(0, hp) * 100 + '%';
+    $('hpbar').style.background = hp < 0.3 ? '#e33' : m.v ? '#4ab0ff' : '#4c4';
+    $('hud-money').textContent = G.money(m.money);
+    $('hud-rank').innerHTML = (n ? '<span style="color:' + n.color + '">■</span> ' + e(n.name) + ' · ' : '') + '<b>' + e(p.rankName) + '</b>' + (n && n.leaderPid !== p.id && p.rank < G.RANKS.length - 1 ? ' <small>공훈 ' + Math.floor(p.merit) + '/' + G.RANKS[p.rank + 1].merit + '</small>' : '');
+    const wl = Object.keys(m.wanted || {}).filter((k) => m.wanted[k] >= 1).map((k) => '<span class="' + (m.wanted[k] >= 10 ? 'warn' : '') + '">' + e(S().nations[k].name) + ' ' + '★'.repeat(Math.min(5, Math.ceil(m.wanted[k] / 20))) + '</span>');
+    $('hud-wanted').innerHTML = wl.length ? '수배: ' + wl.join(' ') : '';
+    if (m.v) {
+      const d = G.VEHICLES[m.vt];
+      $('hud-weapon').innerHTML = '<b>' + e(d.name) + '</b> ' + Math.round(m.vhp) + '/' + m.vmax + ' · ' + Math.round(m.spd * 3.6) + 'km/h' + (d.kind !== 'ground' ? ' · 고도 ' + Math.round(m.agl) + 'm' : '') + '<br><small>' + m.ws.map((w, i) => ['좌클릭', '우클릭', d.kind === 'jet' ? 'Space' : 'X'][i] + ' ' + G.WEAPONS[w].name + ' ' + (m.vrl[i] ? '재장전' : m.vmag[i])).join(' | ') + (m.fl ? ' · 편대 #' + m.fl : '') + '</small>';
+    } else {
+      const W0 = G.WEAPONS[m.w];
+      $('hud-weapon').innerHTML = '<b>' + e(W0.name) + '</b> ' + (m.rl ? '재장전 중...' : m.mag + '/' + W0.mag) + '<br><small>' + p.weapons.map((w, i) => (i === p.cur ? '[' : '') + (i + 1) + ':' + G.WEAPONS[w].name + (i === p.cur ? ']' : '')).join(' ') + '</small>';
+    }
+    let pr2 = '';
+    if (!m.dead) {
+      if (m.v) pr2 = G.VEHICLES[m.vt].kind === 'jet' ? '[G] 비상 탈출 · [V] 조종석 시점' : '[E] 하차';
+      else {
+        const np = G.Client.nearPoints();
+        let nv = null, bd = 5;
+        for (const [, r] of G.Client.ents) { if (r.type !== 'v' || !r.pos || (r.data[13] & 1) || ((r.data[13] & 2) && !(r.data[13] & 4) && r.data[12] >= 0)) continue; const dd = Math.hypot(r.pos.x - m.x, r.pos.y - m.y) - G.VEHICLES[r.vt].L / 2; if (dd < bd) { bd = dd; nv = r; } }
+        if (nv) pr2 = '[E] ' + G.VEHICLES[nv.vt].name + ' 탑승';
+        if (np.hq) pr2 = '[F] ' + np.hq.name + ' 정부 청사';
+        if (np.armory) pr2 = '[F] 군 병기창 · 활주로';
+        if (np.shop) pr2 = '[F] 암시장';
+      }
+    } else pr2 = '사망 — 곧 부활합니다';
+    $('prompt').textContent = pr2;
+    $('prompt').style.display = pr2 ? 'block' : 'none';
+    $('hud-missions').innerHTML = p.missions.map((x) => '▸ ' + e(x.title) + (x.need ? ' (' + x.have + '/' + x.need + ')' : '')).join('<br>');
+    UI.minimap();
+  };
+
+  // ------------------------------------------------------------ 지도
+  let ownerCanvas = null;
+  const BASE = { 1: [200, 185, 140], 2: [80, 120, 60], 3: [50, 85, 40], 4: [100, 100, 100], 5: [110, 110, 115], 6: [100, 100, 100], 7: [120, 118, 105], 8: [150, 145, 135], 9: [90, 135, 65], 10: [60, 60, 60], 11: [210, 185, 130], 12: [235, 240, 245], 13: [125, 118, 108], 14: [40, 90, 35], 15: [140, 150, 120] };
+  UI.ownerMap = function () {
+    const Wd = G.World;
+    if (ownerCanvas && !Wd.ownerDirty) return ownerCanvas;
+    if (!ownerCanvas) { ownerCanvas = document.createElement('canvas'); ownerCanvas.width = Wd.W; ownerCanvas.height = Wd.H; }
+    const ctx = ownerCanvas.getContext('2d'), img = ctx.createImageData(Wd.W, Wd.H), TT = Wd.TT;
+    const cols = S().nations.map((n) => G.hexRgb(n.color));
+    for (let i = 0; i < Wd.W * Wd.H; i++) {
+      const t = Wd.tiles[i];
+      let c;
+      if (t === TT.WATER) { const d = Math.max(0.45, 1 + Wd.el[i] / 500); c = [22 * d, 52 * d, 88 * d]; }
+      else {
+        const o = S().provinces[Wd.prov[i]].owner;
+        const base = BASE[t] || [70, 110, 60];
+        c = o >= 0 ? base.map((b, k) => b * 0.55 + cols[o][k] * 0.45) : base;
+        const x = i % Wd.W, y = (i / Wd.W) | 0;
+        if (x < Wd.W - 1 && y < Wd.H - 1) { const oo = (j) => S().provinces[Wd.prov[j]].owner; if (oo(i + 1) !== o || oo(i + Wd.W) !== o) c = [20, 20, 20]; }
+      }
+      img.data[i * 4] = c[0]; img.data[i * 4 + 1] = c[1]; img.data[i * 4 + 2] = c[2]; img.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    Wd.ownerDirty = false;
+    return ownerCanvas;
+  };
+  UI.minimap = function () {
+    const cv = $('minimap'), c = cv.getContext('2d'), C = G.Client, m = C.me, Wd = G.World;
+    if (!m) return;
+    const air = m.vt && G.VEHICLES[m.vt].kind !== 'ground', sc = air ? 0.45 : 1.6, cx = m.x / Wd.T, cy = m.y / Wd.T, R = cv.width / 2;
+    c.save();
+    c.fillStyle = '#163450'; c.fillRect(0, 0, cv.width, cv.height);
+    c.beginPath(); c.arc(R, R, R, 0, 7); c.clip();
+    c.imageSmoothingEnabled = false;
+    c.drawImage(UI.ownerMap(), R - cx * sc, R - cy * sc, Wd.W * sc, Wd.H * sc);
+    const myNat = me().nation;
+    for (const [id, r] of C.ents) {
+      if (!r.pos) continue;
+      const x = R + (r.pos.x / Wd.T - cx) * sc, y = R + (r.pos.y / Wd.T - cy) * sc;
+      const fac = r.type === 'h' ? r.data[8] : r.data[12];
+      const enemy = fac === -9 || (fac >= 0 && myNat >= 0 && Sim().atWar(myNat, fac));
+      if (r.type === 'h' && r.data[9] === 1) continue;
+      c.fillStyle = id === m.e || id === m.v ? '#ffd700' : enemy ? '#ff3b3b' : fac === myNat && fac >= 0 ? '#5fc8ff' : '#dddddd';
+      const air = r.type === 'v' && G.VEHICLES[r.vt].kind !== 'ground';
+      c.fillRect(x - (air ? 2.5 : 1.5), y - (air ? 2.5 : 1.5), air ? 5 : 3, air ? 5 : 3);
+    }
+    c.translate(R, R); c.rotate(C.yaw + Math.PI / 2);
+    c.fillStyle = '#ffd700'; c.beginPath(); c.moveTo(0, -8); c.lineTo(5, 6); c.lineTo(-5, 6); c.fill();
+    c.restore();
+    c.font = '10px sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText('N', R, 11);
+  };
+  UI.openBigmap = function () { $('bigmap').classList.remove('hidden'); UI.drawBigmap(); };
+  UI.drawBigmap = function () {
+    const Wd = G.World, cv = $('bigmapc'), c2 = cv.getContext('2d');
+    const size = Math.min(innerWidth - 380, innerHeight - 80);
+    cv.width = cv.height = size;
+    const s = size / Wd.W;
+    UI.bmScale = s;
+    c2.imageSmoothingEnabled = false;
+    c2.drawImage(UI.ownerMap(), 0, 0, size, size);
+    c2.strokeStyle = 'rgba(255,50,50,0.9)'; c2.lineWidth = 3; c2.setLineDash([6, 4]);
+    for (const f of Sim().fronts()) { const a = Wd.cities[f.pa.id], b = Wd.cities[f.pb.id]; c2.beginPath(); c2.moveTo(a.x * s, a.y * s); c2.lineTo(b.x * s, b.y * s); c2.stroke(); }
+    c2.setLineDash([]); c2.textAlign = 'center';
+    for (const o of S().orders) {
+      if (o.status === 'done' || o.target === undefined) continue;
+      const t = Wd.cities[o.target];
+      c2.fillStyle = '#7fe3ff'; c2.font = '16px sans-serif'; c2.fillText('✈', t.x * s + 14, t.y * s - 4);
+    }
+    for (const c of Wd.cities) {
+      const p = S().provinces[c.id], n = Sim().N(p.owner), cap = n && n.capital === c.id;
+      c2.fillStyle = '#fff'; c2.beginPath(); c2.arc(c.x * s, c.y * s, cap ? 5 : 3, 0, 7); c2.fill();
+      if (cap) { c2.strokeStyle = '#ffd700'; c2.lineWidth = 2; c2.stroke(); }
+      if (UI.bmHover === c.id) { c2.strokeStyle = '#fff'; c2.lineWidth = 3; c2.beginPath(); c2.arc(c.x * s, c.y * s, 14, 0, 7); c2.stroke(); }
+      if (cap || UI.bmHover === c.id) { c2.font = 'bold 12px sans-serif'; c2.fillStyle = '#000'; c2.fillText(c.name, c.x * s + 1, c.y * s - 7); c2.fillStyle = '#fff'; c2.fillText(c.name, c.x * s, c.y * s - 8); }
+      if (p.control < 99 && n) { c2.fillStyle = '#300'; c2.fillRect(c.x * s - 15, c.y * s + 20, 30, 4); c2.fillStyle = p.control < 40 ? '#f44' : '#fc4'; c2.fillRect(c.x * s - 15, c.y * s + 20, (30 * p.control) / 100, 4); }
+    }
+    for (const n of Sim().alive()) {
+      const ps = Sim().provsOf(n.id);
+      if (!ps.length) continue;
+      const mx = ps.reduce((a, p) => a + Wd.cities[p.id].x, 0) / ps.length, my = ps.reduce((a, p) => a + Wd.cities[p.id].y, 0) / ps.length;
+      c2.font = 'bold ' + (12 + Math.min(8, ps.length)) + 'px sans-serif'; c2.lineWidth = 3; c2.strokeStyle = 'rgba(0,0,0,0.7)'; c2.strokeText(n.name, mx * s, my * s + 22); c2.fillStyle = n.color; c2.fillText(n.name, mx * s, my * s + 22);
+    }
+    const m = G.Client.me;
+    if (m) { c2.fillStyle = '#ffd700'; c2.beginPath(); c2.arc((m.x / Wd.T) * s, (m.y / Wd.T) * s, 6, 0, 7); c2.fill(); c2.strokeStyle = '#000'; c2.lineWidth = 2; c2.stroke(); }
+    const id = UI.bmHover, info = $('bigmapinfo');
+    if (id === undefined || id === null) { info.innerHTML = '<h3>전략 지도</h3><p class="hint">빨간 점선 = 교전 전선<br>금색 테두리 = 수도<br>✈ = 작전 중인 편대 목표<br>막대 = 지역 통제력</p>' + UI.legend(); return; }
+    const p = S().provinces[id], n = Sim().N(p.owner);
+    let h = '<h3>' + e(p.name) + '</h3>' + stat('소유', n ? '<span style="color:' + n.color + '">' + e(n.name) + '</span>' : '무주지') + stat('인구', G.fmt(p.pop * 1000)) + stat('인프라', p.infra.toFixed(2)) + stat('통제력', Math.round(p.control) + '%') + stat('점령지 저항', Math.round(p.unrest || 0));
+    if (n) h += stat('국가 전투력', G.fmt(Sim().power(n).total)) + stat('정체', G.GOVS[n.gov].name) + stat('안정도', Math.round(n.stability) + '%');
+    info.innerHTML = h + UI.legend();
+  };
+  UI.legend = () => '<h3>국가</h3>' + Sim().alive().map((n) => '<div><span style="color:' + n.color + '">■</span> ' + e(n.name) + ' (' + Sim().provsOf(n.id).length + ')' + (n.leaderPid ? ' 👑 ' + e(n.leader) : '') + '</div>').join('');
+
+  // ------------------------------------------------------------ 패널
+  const TABS = [['career', '내 정보'], ['nation', '국가 현황'], ['policy', '정책'], ['command', '작전 지휘'], ['tech', '테크트리'], ['military', '군수·생산'], ['diplo', '외교·전쟁'], ['world', '세계 정세'], ['missions', '임무'], ['revolution', '혁명'], ['log', '기록'], ['settings', '설정']];
+  UI.viewN = function () {
+    let id = UI.view;
+    const p = me();
+    if (id < 0 || !S().nations[id] || S().nations[id].dead) id = p.nation >= 0 ? p.nation : S().provinces[G.World.provAt(G.Client.me.x, G.Client.me.y)].owner;
+    if (id < 0 || S().nations[id].dead) id = Sim().alive()[0] ? Sim().alive()[0].id : -1;
+    return S().nations[id];
+  };
+  UI.canEdit = function () { const n = UI.viewN(); return n && n.leaderPid === me().id; };
+  UI.openPanel = function (tab, view) {
+    if (tab) UI.tab = tab;
+    if (view !== undefined) UI.view = view;
+    UI.open = true;
+    $('panel').classList.remove('hidden');
+    UI.renderPanel();
+  };
+  UI.closeAll = function () { UI.open = false; $('panel').classList.add('hidden'); $('modal').classList.add('hidden'); $('bigmap').classList.add('hidden'); };
+  UI.anyOpen = () => UI.open || !$('modal').classList.contains('hidden') || !$('bigmap').classList.contains('hidden');
+  UI.onState = function () {
+    if (UI.open && !UI.editing) UI.renderPanel(true);
+    if (!$('bigmap').classList.contains('hidden')) UI.drawBigmap();
+    if (UI.modalKind === 'armory' && !$('modal').classList.contains('hidden')) UI.openArmory(UI.ctxCity);
+    if (UI.modalKind === 'shop' && !$('modal').classList.contains('hidden')) UI.openShop(UI.ctxCity);
+  };
+  UI.renderPanel = function (keep) {
+    const n = UI.viewN(), body = $('panel-body'), sc = keep ? body.scrollTop : 0;
+    const sel = Sim().alive().map((x) => '<option value="' + x.id + '"' + (n && x.id === n.id ? ' selected' : '') + '>' + e(x.name) + (x.leaderPid === me().id ? ' (나)' : '') + '</option>').join('');
+    $('panel-tabs').innerHTML = TABS.map(([k, v]) => '<button class="tab' + (UI.tab === k ? ' on' : '') + '" data-a="tab" data-v="' + k + '">' + v + '</button>').join('') + '<span class="spacer"></span><label class="viewsel">보기: <select data-c="view">' + sel + '</select></label><button class="close" data-a="close">✕</button>';
+    body.innerHTML = UI.tabs[UI.tab] ? UI.tabs[UI.tab](n) : '';
+    body.scrollTop = sc;
+    if (UI.tab === 'tech') UI.drawTechLines();
+  };
+  const stat = (k, v, cls) => '<div class="stat"><span>' + k + '</span><b class="' + (cls || '') + '">' + v + '</b></div>';
+  const bar = (v, max, col) => '<div class="pbar"><div style="width:' + G.clamp((v / max) * 100, 0, 100) + '%;background:' + (col || '#4a90d9') + '"></div></div>';
+  const btn = (a, v, label, dis, cls, extra) => '<button class="btn ' + (cls || '') + '" data-a="' + a + '" data-v="' + e(v) + '"' + (extra || '') + (dis ? ' disabled' : '') + '>' + label + '</button>';
+  const selOpts = (obj, cur, nk) => Object.keys(obj).map((k) => '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + e(nk ? obj[k][nk] : obj[k]) + '</option>').join('');
+  UI.tabs = {};
+
+  UI.tabs.career = function () {
+    const p = me(), n = myNation(), r = G.RANKS[p.rank], leader = isLeader();
+    let h = '<h2>' + e(p.name) + '</h2><div class="grid2"><div class="card">';
+    h += stat('소속', n ? '<span style="color:' + n.color + '">' + e(n.name) + '</span>' : '무국적') + stat('직위', e(p.rankName));
+    if (n && !leader) {
+      const nx = G.RANKS[p.rank + 1];
+      h += stat('공훈', Math.floor(p.merit) + (nx ? ' / ' + nx.merit + ' (다음: ' + nx.name + ')' : '')) + (nx ? bar(p.merit - r.merit, nx.merit - r.merit, '#d4a017') : '');
+      h += stat('일급', G.money(r.salary)) + stat('분대 지휘', r.squad ? r.squad + '명' : '없음 (하사 이상)') + stat('항공 지휘권', p.airLimit ? p.airLimit + '기' : '없음 (소령 이상)') + stat('지상군 지휘권', p.canArmy ? '있음' : '없음 (준장 이상)') + stat('복무일', S().day - p.joined + '일');
+    }
+    h += stat('보유 자금', G.money(p.money)) + stat('사살 / 사망', p.kills + ' / ' + p.deaths) + stat('대중 인지도', Math.round(p.popularity || 0));
+    h += '</div><div class="card"><h3>미접속 시 복무 정책</h3><p class="hint">로그아웃한 동안 당신의 캐릭터가 따를 방침입니다.</p><select data-c="duty">' + Object.keys(G.DUTY).map((k) => '<option value="' + k + '"' + (p.duty === k ? ' selected' : '') + '>' + G.DUTY[k].name + ' — ' + G.DUTY[k].desc + '</option>').join('') + '</select>';
+    h += '<h3>장비 접근 권한</h3><p class="hint">' + G.MIL_VEHICLES.map((k) => { const d = G.VEHICLES[k]; return (n && (leader || p.rank >= d.rank) ? '✅' : '🔒') + ' ' + d.name + ' (' + G.RANKS[d.rank].name + ')'; }).join('<br>') + '</p></div></div><div class="card"><h3>경력 행동</h3>';
+    if (n && !leader) {
+      const gov = G.GOVS[n.gov];
+      h += btn('leave', '', '전역 (국적 이탈)');
+      if (gov.succession === 'election') h += btn('runElection', '', '선거 출마 ($10,000, 소령 이상)' + (p.candidate ? ' — 등록됨' : ''), p.candidate || p.rank < 10);
+      h += btn('coup', '', '쿠데타 (소장 이상, 성공률 ' + Math.round(p.coupChance) + '%)', p.rank < 14, 'danger');
+    } else if (leader) h += '<p>당신은 국가 원수입니다. 정책·작전 지휘 탭에서 국가를 운영하세요. 접속하지 않아도 국가는 정책대로 운영됩니다.</p>';
+    else h += '<p>무국적 용병입니다. 정부 청사에서 입대하거나, 무주지에서 건국($20,000)하거나, 혁명을 준비할 수 있습니다.</p>';
+    h += '</div><div class="card"><h3>경력 기록</h3><div class="loglist">' + p.history.slice().reverse().map((x) => '<div>D+' + x.day + ' ' + e(x.msg) + '</div>').join('') + '</div></div>';
+    return h;
+  };
+
+  UI.tabs.nation = function (n) {
+    if (!n) return '<p>국가 없음</p>';
+    const st = n.stats || {}, pw = Sim().power(n), provs = Sim().provsOf(n.id), gov = G.GOVS[n.gov], eff = Sim().eff(n);
+    let h = '<h2><span style="color:' + n.color + '">■</span> ' + e(n.name) + '</h2><p class="hint">' + e(gov.name) + ' · ' + Sim().title(n) + ' ' + e(n.leader) + (n.leaderPid ? ' (플레이어)' : '') + ' · 건국 D+' + n.founded + '</p>';
+    const posts = Object.keys(G.POSTS).map((k) => G.POSTS[k].name + ': ' + (n.posts && n.posts[k] ? e(pname(n.posts[k])) : 'AI')).join(' · ');
+    h += '<p class="hint">' + posts + ' · 소속 플레이어 ' + S().players.filter((q) => q.nation === n.id).length + '명</p>';
+    h += '<div class="grid3"><div class="card"><h3>경제</h3>' + stat('국고', G.money(n.treasury), n.treasury < 0 ? 'bad' : '') + stat('GDP/일', G.money(st.gdp)) + stat('세입/일', G.money(st.revenue)) + stat('군 유지비/일', G.money(st.upkeep)) + stat('공업력(IC)/일', Math.round(st.ic || 0)) + stat('연구력(RP)/일', Math.round(st.rp || 0)) + stat('인구', G.fmt((st.pop || 0) * 1000)) + stat('병력 자원', G.fmt(n.manpower));
+    h += '</div><div class="card"><h3>정치</h3>' + stat('안정도', Math.round(n.stability) + '%', n.stability < 30 ? 'bad' : '') + bar(n.stability, 100, n.stability < 30 ? '#e33' : '#4c4') + stat('전쟁 피로도', Math.round(n.weariness)) + stat('세율', G.pct(n.policy.tax) + ' (한계 ' + G.pct(gov.maxTax) + ')') + stat('징병', G.CONSCRIPT[n.policy.conscription].name) + stat('외교 성향', G.STANCES[n.policy.stance].name);
+    if (gov.succession === 'election') h += stat('다음 선거', Math.max(0, 180 - (S().day - n.lastElection)) + '일 후');
+    h += '</div><div class="card"><h3>군사력</h3>' + stat('종합 전투력', G.fmt(pw.total)) + stat('지상 공격/방어', G.fmt(pw.atk) + ' / ' + G.fmt(pw.def)) + stat('공군 / 방공', G.fmt(pw.air) + ' / ' + G.fmt(pw.aa)) + stat('해군', G.fmt(pw.nav)) + stat('미사일 / 핵', pw.msl + ' / ' + pw.nukes) + stat('연구 완료 기술', Object.keys(n.techs).length + ' / ' + G.TECHS.length);
+    h += '</div></div><div class="card"><h3>영토 (' + provs.length + ')</h3><table><tr><th>지역</th><th>인구</th><th>인프라</th><th>통제력</th><th>저항</th><th>해안</th></tr>';
+    provs.forEach((p) => (h += '<tr><td>' + (n.capital === p.id ? '★ ' : '') + e(p.name) + '</td><td>' + G.fmt(p.pop * 1000) + '</td><td>' + p.infra.toFixed(2) + '</td><td>' + Math.round(p.control) + '%</td><td>' + Math.round(p.unrest || 0) + '</td><td>' + (p.coastal ? '⚓' : '') + '</td></tr>'));
+    h += '</table></div><div class="card"><h3>기술 보정</h3><p class="hint">' + (G.effText(Object.fromEntries(Object.entries(eff).filter(([, v]) => v))) || '없음') + '</p></div>';
+    return h;
+  };
+
+  UI.tabs.policy = function (n) {
+    if (!n) return '';
+    const ed = UI.canEdit(), pol = n.policy, b = pol.budget, dis = ed ? '' : ' disabled';
+    const sum = b.mil + b.res + b.infra + b.welfare + b.security;
+    let h = '<h2>국가 정책 — ' + e(n.name) + '</h2>' + (ed ? '<p class="hint">설정한 정책은 접속 여부와 관계없이 서버에서 계속 적용됩니다.</p>' : '<p class="warn">국가 원수만 정책을 변경할 수 있습니다. (열람 전용)</p>');
+    h += '<div class="grid2"><div class="card"><h3>재정</h3><label>세율: <b>' + G.pct(pol.tax) + '</b> (한계 ' + G.pct(G.GOVS[n.gov].maxTax) + ')<input type="range" min="0" max="60" value="' + Math.round(pol.tax * 100) + '" data-c="tax"' + dis + '></label>';
+    h += '<h3>예산 배분 (합계 ' + sum + '%' + (sum > 100 ? ' → 비례 축소' : sum < 100 ? ' · 잔여는 국고 적립' : '') + ')</h3>';
+    for (const [k, l] of [['mil', '국방 (생산)'], ['res', '연구 개발'], ['infra', '인프라'], ['welfare', '복지'], ['security', '치안·정보']]) h += '<label>' + l + ': <b>' + b[k] + '%</b><input type="range" min="0" max="80" value="' + b[k] + '" data-c="budget" data-k="' + k + '"' + dis + '></label>';
+    h += '</div><div class="card"><h3>국가 방침</h3>';
+    h += '<label>징병 제도<select data-c="pol" data-k="conscription"' + dis + '>' + selOpts(G.CONSCRIPT, pol.conscription, 'name') + '</select></label>';
+    h += '<label>외교 성향<select data-c="pol" data-k="stance"' + dis + '>' + selOpts(G.STANCES, pol.stance, 'name') + '</select></label>';
+    h += '<label>연구 방향<select data-c="pol" data-k="focus"' + dis + '>' + selOpts(G.FOCUS, pol.focus, 'name') + '</select></label>';
+    h += '<label>군 편제 교리<select data-c="pol" data-k="doctrine"' + dis + '>' + selOpts(G.DOCTRINES, pol.doctrine, 'name') + '</select></label>';
+    h += '<label>핵 사용 정책<select data-c="pol" data-k="nukePolicy"' + dis + '>' + selOpts(G.NUKE_POLICY, pol.nukePolicy) + '</select></label><h3>자동 운영</h3>';
+    for (const [k, l] of [['autoResearch', '자동 연구'], ['autoProduction', '자동 생산 (교리 기반)'], ['autoDiplomacy', '자동 외교 (성향 기반 선전포고·강화)'], ['autoAir', '자동 공군 운용 (AI가 편대 출격)']]) h += '<label class="chk"><input type="checkbox" data-c="auto" data-k="' + k + '"' + (pol[k] !== false ? ' checked' : '') + dis + '> ' + l + '</label>';
+    h += '</div></div>';
+    if (ed) {
+      h += '<div class="grid2"><div class="card"><h3>정체 변경</h3><select id="govsel">' + selOpts(G.GOVS, n.gov, 'name') + '</select> ' + btn('changeGov', '', '정체 변경 (안정도 -28)', false, 'danger') + '<div class="hint">' + Object.keys(G.GOVS).map((k) => '<b>' + G.GOVS[k].name + '</b>: ' + G.GOVS[k].desc).join('<br>') + '</div></div>';
+      h += '<div class="card"><h3>국고 ↔ 개인 자금</h3><input type="number" id="amt" value="5000" min="0" step="1000"> ' + btn('withdraw', '', '국고에서 인출 (부패)') + btn('deposit', '', '사재 헌납') + '</div></div>';
+    }
+    return h;
+  };
+
+  // ------------------------------------------------------------ 작전 지휘
+  const formDiagram = (f, count) => {
+    const off = G.FORMATIONS[f].off.slice(0, Math.max(1, count));
+    const xs = off.map((o) => o[1]), ys = off.map((o) => -o[0]);
+    const minx = Math.min(...xs, -60), maxx = Math.max(...xs, 60), miny = Math.min(...ys, -20), maxy = Math.max(...ys, 60);
+    const sw = 220, sh = 150, sc = Math.min((sw - 30) / (maxx - minx || 1), (sh - 30) / (maxy - miny || 1));
+    let s = '<svg class="fdiag" width="' + sw + '" height="' + sh + '"><text x="6" y="14" fill="#9aa4b1" font-size="10">▲ 진행 방향</text>';
+    off.forEach((o, i) => { const x = 15 + (o[1] - minx) * sc, y = 15 + (-o[0] - miny) * sc; s += '<path d="M' + x + ',' + (y - 7) + ' L' + (x + 6) + ',' + (y + 5) + ' L' + (x - 6) + ',' + (y + 5) + 'Z" fill="' + (i === 0 ? '#ffd36b' : '#7fe3ff') + '"/>'; });
+    return s + '</svg>';
+  };
+  UI.cmdForm = UI.cmdForm || { vt: null, count: 2, formation: 'finger4', mission: 'cap', lo: 'aa', target: null, lead: false };
+  UI.tabs.command = function () {
+    const p = me(), n = myNation(), f = UI.cmdForm;
+    if (!n) return '<h2>작전 지휘</h2><p>소속 국가가 없습니다.</p>';
+    let h = '<h2>작전 지휘 — ' + e(n.name) + '</h2><p class="hint">항공 지휘권: <b>' + (p.airLimit || 0) + '기</b> (소령 2 · 중령 4 · 대령 6 · 준장 8 · 중장 12 · 공군참모총장/국방장관/원수 24) · 지상군 지휘권: <b>' + (p.canArmy ? '있음' : '없음') + '</b></p>';
+    // 항공 작전
+    const types = G.AIRCRAFT.filter((vt) => Sim().unitAvail(n, G.VEHICLES[vt].units[0]));
+    if (!f.vt || !types.includes(f.vt)) f.vt = types[types.length - 1] || null;
+    const myOrders = S().orders.filter((o) => o.nid === n.id && o.status !== 'done');
+    const used = myOrders.filter((o) => o.issuer === p.id).reduce((s, o) => s + o.count, 0);
+    h += '<div class="grid2"><div class="card"><h3>✈ 항공 작전 명령</h3>';
+    if (!p.airLimit) h += '<p class="warn">항공 지휘권이 없습니다. 소령으로 진급하거나 공군참모총장으로 임명되어야 합니다.</p>';
+    if (!types.length) h += '<p class="warn">항공기 기술이 없습니다. (테크트리: 항공 → 프로펠러 전투기)</p>';
+    else {
+      const d = G.VEHICLES[f.vt], stock = Math.floor(n.stock[d.units[0]] || 0);
+      const maxC = Math.max(1, Math.min(24, (p.airLimit || 0) - used, stock));
+      f.count = G.clamp(f.count, 1, maxC);
+      if (!d.loadouts[f.lo]) f.lo = Object.keys(d.loadouts)[0];
+      h += '<label>기종<select data-c="cf" data-k="vt">' + types.map((vt) => { const dd = G.VEHICLES[vt]; return '<option value="' + vt + '"' + (vt === f.vt ? ' selected' : '') + '>' + dd.name + ' (재고 ' + Math.floor(n.stock[dd.units[0]] || 0) + ')</option>'; }).join('') + '</select></label>';
+      h += '<label>편대 규모: <b>' + f.count + '기</b> (운용 중 ' + used + '/' + (p.airLimit || 0) + ')<input type="range" min="1" max="' + maxC + '" value="' + f.count + '" data-c="cf" data-k="count"></label>';
+      h += '<label>대형<select data-c="cf" data-k="formation">' + selOpts(G.FORMATIONS, f.formation, 'name') + '</select></label><div class="hint">' + G.FORMATIONS[f.formation].desc + '</div>' + formDiagram(f.formation, f.count + (f.lead ? 1 : 0));
+      h += '<label>임무<select data-c="cf" data-k="mission">' + selOpts(G.MISSIONS, f.mission, 'name') + '</select></label><div class="hint">' + G.MISSIONS[f.mission].desc + '</div>';
+      h += '<label>무장 구성<select data-c="cf" data-k="lo">' + Object.keys(d.loadouts).map((k) => '<option value="' + k + '"' + (k === f.lo ? ' selected' : '') + '>' + G.LOADOUT_NAMES[k] + ' — ' + G.loadoutFor(f.vt, k, n).map((w) => G.WEAPONS[w].name).join(', ') + '</option>').join('') + '</select></label>';
+      const targets = S().provinces.filter((q) => {
+        if (f.mission === 'strike') return q.owner >= 0 && Sim().atWar(n.id, q.owner);
+        if (f.mission === 'intercept') return q.owner === n.id;
+        return q.owner === n.id || (q.owner >= 0 && Sim().atWar(n.id, q.owner));
+      });
+      if (!targets.some((q) => q.id === +f.target)) f.target = targets[0] ? targets[0].id : null;
+      h += '<label>목표 지역<select data-c="cf" data-k="target">' + targets.map((q) => '<option value="' + q.id + '"' + (q.id === +f.target ? ' selected' : '') + '>' + e(q.name) + ' (' + e(Sim().nname(q.owner)) + ')</option>').join('') + '</select></label>';
+      h += '<label class="chk"><input type="checkbox" data-c="cf" data-k="lead"' + (f.lead ? ' checked' : '') + '> 편대장으로 직접 출격 (자국 병기창·활주로에서, ' + G.RANKS[d.rank].name + ' 이상)</label>';
+      h += btn('airOrder', '', '출격 명령', !p.airLimit || f.target === null || stock < f.count, 'big');
+    }
+    h += '</div><div class="card"><h3>작전 중인 편대 (' + myOrders.length + ')</h3>';
+    h += myOrders.map((o) => {
+      const own = o.issuer === p.id || isLeader() || p.airLimit >= 24;
+      return '<div class="card"><b>#' + o.id + ' ' + G.VEHICLES[o.vt].name + ' ' + o.alive + '/' + o.count + '기</b> · ' + G.FORMATIONS[o.formation].name + ' · ' + G.MISSIONS[o.mission].name + ' → ' + e(S().provinces[o.target].name) + '<br><small>지휘: ' + e(o.issuerName) + ' · ' + G.LOADOUT_NAMES[o.lo] + ' · 상태 ' + (o.status === 'rtb' ? '귀환 중' : o.onStation ? '작전 구역 도착' : '이동 중') + ' · 교전규칙 ' + (o.roe === 'free' ? '자유 교전' : '대형 유지') + ' · 격추 ' + o.kills + '</small><br>' +
+        (own ? btn('flightCmd', o.id + ':rtb', '귀환') + btn('flightCmd', o.id + ':' + (o.roe === 'free' ? 'hold' : 'free'), o.roe === 'free' ? '대형 유지' : '자유 교전') + '<select data-c="fcmd" data-oid="' + o.id + '"><option value="">대형 변경…</option>' + selOpts(G.FORMATIONS, '', 'name') + '</select>' : '') +
+        (o.status === 'active' ? btn('joinFlight', o.id, '편대 합류 (조종)') : '') + '</div>';
+    }).join('') || '<p class="hint">없음</p>';
+    h += '</div></div>';
+    // 지상 전선
+    const fronts = [];
+    Sim().provsOf(n.id).forEach((q) => G.World.adj[q.id].forEach((a) => { const o = S().provinces[a].owner; if (o >= 0 && Sim().atWar(n.id, o) && !fronts.includes(q)) fronts.push(q); }));
+    h += '<div class="card"><h3>🎖 지상 전선 지휘</h3><p class="hint">우선순위가 높을수록 해당 전선에 병력이 집중됩니다. 총공세: 공격력 +35% / 방어 -10%. 방어 고수: 공격 중지 / 방어 +25%.</p>';
+    if (!fronts.length) h += '<p class="hint">교전 중인 전선이 없습니다.</p>';
+    h += '<table><tr><th>전선 (자국 지역)</th><th>통제력</th><th>우선순위</th><th>태세</th></tr>' + fronts.map((q) => {
+      const pri = n.frontPri[q.id] || 1, po = n.frontPosture[q.id] || 'normal', dis = p.canArmy ? '' : ' disabled';
+      return '<tr><td>' + e(q.name) + ' ↔ ' + G.World.adj[q.id].filter((a) => Sim().atWar(n.id, S().provinces[a].owner)).map((a) => e(S().provinces[a].name)).join(', ') + '</td><td>' + Math.round(q.control) + '%</td><td><input type="range" min="0.2" max="3" step="0.2" value="' + pri + '" data-c="fpri" data-k="' + q.id + '"' + dis + '> ' + pri + '</td><td><select data-c="fpos" data-k="' + q.id + '"' + dis + '>' + [['normal', '일반'], ['attack', '총공세'], ['hold', '방어 고수']].map(([k, l]) => '<option value="' + k + '"' + (k === po ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></td></tr>';
+    }).join('') + '</table></div>';
+    // 보직 임명
+    if (isLeader()) {
+      const cands = S().players.filter((q) => q.nation === n.id && q.id !== p.id && q.rank >= 10);
+      h += '<div class="card"><h3>📜 보직 임명 (소령 이상 플레이어)</h3>' + Object.keys(G.POSTS).map((k) => '<label>' + G.POSTS[k].name + ' <select data-c="appoint" data-k="' + k + '"><option value="">(공석 — AI)</option>' + cands.map((q) => '<option value="' + q.id + '"' + (n.posts[k] === q.id ? ' selected' : '') + '>' + e(q.name) + ' (' + G.RANKS[q.rank].name + (q.on ? ', 접속' : '') + ')</option>').join('') + '</select></label>').join('') + '</div>';
+    }
+    return h;
+  };
+
+  UI.tabs.tech = function (n) {
+    if (!n) return '';
+    const ed = UI.canEdit();
+    let h = '<div class="techtop"><div><h2>테크트리 — ' + e(n.name) + '</h2><p class="hint">연구력 ' + Math.round((n.stats || {}).rp || 0) + ' RP/일 · ' + (ed ? '클릭: 대기열 추가/제거 (선행 기술 자동 포함)' : '열람 전용') + '</p>';
+    h += '<div class="queue">대기열: ' + (n.rq.length ? n.rq.map((t, i) => '<span class="qitem">' + (i + 1) + '. ' + e(G.TECH[t].name) + ' ' + Math.floor(((n.rprog[t] || 0) / G.TECH[t].cost) * 100) + '%' + (ed ? ' <a data-a="unq" data-v="' + t + '">✕</a>' : '') + '</span>').join('') : '<i>비어 있음 (자동 연구)</i>') + '</div></div><div id="techdetail" class="card">기술 위에 마우스를 올리면 상세 정보가 표시됩니다.</div></div>';
+    h += '<div class="techwrap"><svg id="techsvg"></svg><table class="techtree"><tr><th></th>';
+    for (let t = 0; t <= G.MAX_TIER; t++) h += '<th>' + (t === 0 ? '기초' : t + '단계') + '</th>';
+    h += '</tr>';
+    for (const br of Object.keys(G.BRANCHES)) {
+      h += '<tr><th class="brname" style="color:' + G.BRANCHES[br].color + '">' + G.BRANCHES[br].name + '</th>';
+      for (let t = 0; t <= G.MAX_TIER; t++) {
+        h += '<td>';
+        for (const x of G.TECHS) {
+          if (x.br !== br || x.tier !== t) continue;
+          const done = n.techs[x.id], avail = Sim().techAvail(n, x.id), qi = n.rq.indexOf(x.id), prog = n.rprog[x.id] || 0;
+          const cls = done ? 'done' : qi >= 0 && avail ? 'cur' : avail ? 'avail' : 'lock';
+          h += '<div class="tnode ' + cls + '" id="tn_' + x.id + '" data-a="tech" data-v="' + x.id + '" data-h="' + x.id + '" style="border-color:' + G.BRANCHES[br].color + '">' + e(x.name) + (qi >= 0 ? '<span class="qn">' + (qi + 1) + '</span>' : '') + '<small>' + (done ? '완료' : x.cost + ' RP') + '</small>' + (!done && prog ? bar(prog, x.cost, '#fc4') : '') + '</div>';
+        }
+        h += '</td>';
+      }
+      h += '</tr>';
+    }
+    return h + '</table></div>';
+  };
+  UI.techDetail = function (id) {
+    const x = G.TECH[id], n = UI.viewN(), d = $('techdetail');
+    if (!d || !x) return;
+    const unl = x.unl.map((u) => (G.UNITS[u] ? '🛡 ' + G.UNITS[u].name : G.WEAPONS[u.slice(2)] ? '🔫 ' + G.WEAPONS[u.slice(2)].name : u));
+    const veh = G.MIL_VEHICLES.filter((k) => G.VEHICLES[k].units.some((u) => x.unl.includes(u))).map((k) => '🚙 ' + G.VEHICLES[k].name + ' 탑승');
+    d.innerHTML = '<b style="color:' + G.BRANCHES[x.br].color + '">[' + G.BRANCHES[x.br].name + '] ' + e(x.name) + '</b> — ' + x.cost + ' RP' + (n.techs[id] ? ' ✅' : '') + '<br>' + e(x.desc) + (x.req.length ? '<br>선행: ' + x.req.map((r) => (n.techs[r] ? '✅' : '❌') + e(G.TECH[r].name)).join(', ') : '') + (Object.keys(x.eff).length ? '<br>효과: ' + G.effText(x.eff) : '') + (unl.length || veh.length ? '<br>해금: ' + unl.concat(veh).join(', ') : '');
+  };
+  UI.drawTechLines = function () {
+    const svg = $('techsvg');
+    if (!svg) return;
+    const wrap = svg.parentElement, tbl = wrap.querySelector('table'), n = UI.viewN(), wr = wrap.getBoundingClientRect();
+    svg.setAttribute('width', tbl.offsetWidth); svg.setAttribute('height', tbl.offsetHeight);
+    const rp = (id) => { const el = $('tn_' + id); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left - wr.left + wrap.scrollLeft, y: r.top - wr.top + wrap.scrollTop, w: r.width, h: r.height }; };
+    let s = '';
+    for (const x of G.TECHS) {
+      const b = rp(x.id);
+      if (!b) continue;
+      for (const r of x.req) {
+        const a = rp(r);
+        if (!a) continue;
+        const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2, mx = (x1 + x2) / 2;
+        s += '<path d="M' + x1 + ',' + y1 + ' C' + mx + ',' + y1 + ' ' + mx + ',' + y2 + ' ' + x2 + ',' + y2 + '" stroke="' + (n.techs[r] ? (n.techs[x.id] ? '#3c6' : '#58a') : '#555') + '" fill="none" stroke-width="1.5" opacity="0.6"/>';
+      }
+    }
+    svg.innerHTML = s;
+  };
+
+  UI.tabs.military = function (n) {
+    if (!n) return '';
+    const ed = UI.canEdit(), pw = Sim().power(n), st = n.stats || {};
+    let h = '<h2>군수·생산 — ' + e(n.name) + '</h2><p class="hint">공업력 ' + Math.round(st.ic || 0) + ' IC/일 · 국방 예산 ' + G.money(st.mil) + '/일 · 병력 자원 ' + G.fmt(n.manpower) + (ed && n.policy.autoProduction ? ' · <span class="warn">자동 생산이 켜져 있어 10일마다 재설정됩니다.</span>' : '') + '</p>';
+    h += '<table><tr><th>부대/장비</th><th>분류</th><th>보유</th><th>비용</th><th>IC</th><th>병력</th><th>공/방/공군/방공/해군</th><th>생산</th><th>비중</th></tr>';
+    for (const u of G.UNIT_ORDER) {
+      const U = G.UNITS[u], av = Sim().unitAvail(n, u), cnt = n.stock[u] || 0;
+      if (!av && cnt < 0.01) continue;
+      const w = n.prodW[u] || 0;
+      h += '<tr><td>' + e(U.name) + '</td><td>' + G.CAT_NAMES[U.cat] + '</td><td><b>' + (cnt >= 10 ? Math.floor(cnt) : cnt.toFixed(1)) + '</b></td><td>' + G.money(U.cost) + '</td><td>' + U.ic + '</td><td>' + U.man + '</td><td>' + [U.atk, U.def, U.air, U.aa, U.nav].join('/') + '</td><td>' + (av ? bar(n.pprog[u] || 0, U.ic, '#fc4') : '-') + '</td><td>' + (av ? (ed ? btn('pw', u + ':-1', '−') + ' <b>' + (+w).toFixed(1) + '</b> ' + btn('pw', u + ':1', '+') : (+w).toFixed(1)) : '미개발') + '</td></tr>';
+    }
+    return h + '</table><div class="card"><h3>전투력 요약</h3>' + stat('지상 공격', G.fmt(pw.atk)) + stat('지상 방어', G.fmt(pw.def)) + stat('제공력', G.fmt(pw.air)) + stat('항공 타격', G.fmt(pw.airAtk)) + stat('방공', G.fmt(pw.aa)) + stat('해군', G.fmt(pw.nav)) + '</div>';
+  };
+
+  UI.tabs.diplo = function (n) {
+    if (!n) return '';
+    const ed = UI.canEdit(), S0 = S(), myP = Sim().power(n).total;
+    let h = '<h2>외교·전쟁 — ' + e(n.name) + '</h2>';
+    const offers = S0.peaceOffers.filter((o) => o.to === n.id);
+    if (offers.length) h += '<div class="card"><h3>📜 강화 제안</h3>' + offers.map((o) => e(S0.nations[o.from].name) + ' ' + (ed ? btn('acceptPeace', o.from, '수락') : '')).join('<br>') + '</div>';
+    h += '<table><tr><th>국가</th><th>정체</th><th>관계</th><th>전투력</th><th>상태</th>' + (ed ? '<th>행동</th>' : '') + '</tr>';
+    for (const o of Sim().alive()) {
+      if (o === n) continue;
+      const war = Sim().atWar(n.id, o.id), rel = Math.round(n.rel[o.id] || 0), w = war ? Sim().warsOf(n.id).find((x) => x.a === o.id || x.b === o.id) : null;
+      h += '<tr><td><span style="color:' + o.color + '">■</span> ' + e(o.name) + (o.leaderPid ? ' 👑' : '') + '</td><td>' + G.GOVS[o.gov].name + '</td><td class="' + (rel < -30 ? 'bad' : rel > 30 ? 'good' : '') + '">' + rel + '</td><td>' + G.fmt(Sim().power(o).total) + ' (' + Math.round((Sim().power(o).total / (myP + 1)) * 100) + '%)</td><td>' + (war ? '<span class="bad">⚔ 전쟁 (' + (S0.day - w.start) + '일)</span>' : '') + '</td>';
+      if (ed) h += '<td>' + (war ? btn('peace', o.id, '강화 제안') : btn('war', o.id, '선전포고', false, 'danger') + btn('gift', o.id, '원조 $2000')) + '</td>';
+      h += '</tr>';
+    }
+    h += '</table>';
+    if (ed) {
+      const ann = [];
+      Sim().provsOf(n.id).forEach((p) => G.World.adj[p.id].forEach((q) => { if (S0.provinces[q].owner === -1 && !ann.includes(q)) ann.push(q); }));
+      const pw = Sim().power(n);
+      h += '<div class="grid2"><div class="card"><h3>무주지 병합 ($6,000)</h3>' + (ann.length ? ann.map((q) => btn('annex', q, e(S0.provinces[q].name) + ' 병합')).join('') : '<p class="hint">인접 무주지 없음</p>') + '</div><div class="card"><h3>☢ 핵 공격 (보유 ' + pw.nukes + ')</h3>';
+      if (pw.nukes > 0) h += S0.provinces.filter((p) => p.owner >= 0 && Sim().atWar(n.id, p.owner)).map((p) => btn('nuke', p.id, '☢ ' + e(p.name), false, 'danger')).join('') + '<p class="warn">전 세계 관계 악화 · 안정도 하락</p>';
+      else h += '<p class="hint">핵무기 없음</p>';
+      h += '</div></div>';
+    }
+    return h + '<div class="card"><h3>세계의 전쟁 (' + S0.wars.length + ')</h3>' + (S0.wars.map((w) => e(S0.nations[w.a].name) + ' ⚔ ' + e(S0.nations[w.b].name) + ' — ' + (S0.day - w.start) + '일째').join('<br>') || '평화') + '</div>';
+  };
+
+  UI.tabs.world = function () {
+    let h = '<h2>세계 정세</h2><table><tr><th>국가</th><th>정체</th><th>지도자</th><th>영토</th><th>GDP/일</th><th>전투력</th><th>안정도</th><th>기술</th><th>플레이어</th></tr>';
+    for (const n of Sim().alive().sort((a, b) => Sim().power(b).total - Sim().power(a).total)) h += '<tr><td><a data-a="viewN" data-v="' + n.id + '"><span style="color:' + n.color + '">■</span> ' + e(n.name) + '</a></td><td>' + G.GOVS[n.gov].name + '</td><td>' + e(n.leader) + (n.leaderPid ? ' 👑' : '') + '</td><td>' + Sim().provsOf(n.id).length + '</td><td>' + G.money((n.stats || {}).gdp) + '</td><td>' + G.fmt(Sim().power(n).total) + '</td><td class="' + (n.stability < 30 ? 'bad' : '') + '">' + Math.round(n.stability) + '%</td><td>' + Object.keys(n.techs).length + '</td><td>' + S().players.filter((q) => q.nation === n.id).length + '</td></tr>';
+    h += '</table><div class="card"><h3>플레이어 (' + S().players.length + ')</h3><table><tr><th>이름</th><th>소속</th><th>계급</th><th>상태</th></tr>';
+    for (const q of S().players.slice().sort((a, b) => b.on - a.on || b.rank - a.rank)) h += '<tr><td>' + e(q.name) + '</td><td>' + e(Sim().nname(q.nation)) + '</td><td>' + (S().nations[q.nation] && S().nations[q.nation].leaderPid === q.id ? '👑 ' + Sim().title(S().nations[q.nation]) : G.RANKS[q.rank].name) + (q.post ? ' · ' + G.POSTS[q.post].name : '') + '</td><td>' + (q.on ? '🟢 접속' : '⚪') + '</td></tr>';
+    return h + '</table></div>';
+  };
+
+  UI.tabs.missions = function () {
+    const p = me();
+    return '<h2>진행 중인 임무 (' + p.missions.length + '/4)</h2><p class="hint">새 임무는 정부 청사(F)에서 받습니다.</p>' + (p.missions.map((m, i) => '<div class="card">' + e(m.title) + (m.need ? ' — ' + m.have + '/' + m.need : '') + '<br><small>보상 ' + G.money(m.reward) + (m.merit ? ' · 공훈 ' + m.merit : '') + (m.expires ? ' · 기한 D+' + m.expires : '') + '</small> ' + btn('dropM', i, '포기') + '</div>').join('') || '<p>없음</p>');
+  };
+
+  UI.tabs.revolution = function () {
+    const p = me(), rv = p.rev, m = G.Client.me, pid = G.World.provAt(m.x, m.y), pr = S().provinces[pid], here = Sim().N(pr.owner);
+    let h = '<h2>혁명</h2><p class="hint">정권이 불안정할수록 지지를 모으기 쉽습니다. 정보기관 기술과 치안 예산은 적발 확률을 높입니다. 지지율 50% 이상 지역은 혁명 시 독립하며, 전 지역이 넘으면 정권을 전복합니다.</p>';
+    if (!here) h += '<p class="warn">현재 위치는 무주지입니다.</p>';
+    else if (here.leaderPid === p.id) h += '<p class="warn">자신의 국가입니다.</p>';
+    else {
+      const sup = rv.target === here.id ? rv.support[pid] || 0 : 0;
+      h += '<div class="card"><h3>현재 위치: ' + e(pr.name) + ' (' + e(here.name) + ', 안정도 ' + Math.round(here.stability) + '%)</h3>지지율: <b>' + Math.round(sup) + '%</b>' + bar(sup, 100, '#e33') + btn('rev', 'cell', '지하 조직 확장 ($1,500)') + btn('rev', 'prop', '선전물 배포 ($300)') + btn('rev', 'bribe', '관료 매수 ($5,000)') + btn('rev', 'arms', '무기 밀반입 ($3,000)') + '</div>';
+    }
+    if (rv.target >= 0 && S().nations[rv.target]) {
+      const t = S().nations[rv.target];
+      h += '<div class="card"><h3>대상: ' + e(t.name) + '</h3><table>' + Sim().provsOf(t.id).map((q) => '<tr><td>' + e(q.name) + '</td><td>' + Math.round(rv.support[q.id] || 0) + '% ' + bar(rv.support[q.id] || 0, 100, '#e33') + '</td></tr>').join('') + '</table>무기 비축: ' + Math.round(rv.arms * 100) + '%<h3>혁명 개시</h3>국명: <input id="revname" value="' + e(pr.name) + ' 혁명 공화국"> 정체: <select id="revgov">' + selOpts(G.GOVS, 'democracy', 'name') + '</select> ' + btn('revolution', '', '🔥 혁명 개시 (' + p.revProvinces.length + '개 지역)', !p.revProvinces.length, 'danger') + '</div>';
+    }
+    return h;
+  };
+  UI.tabs.log = () => '<h2>기록</h2><div class="loglist">' + S().log.slice().reverse().map((x) => '<div class="l-' + x.type + '">D+' + x.day + ' ' + e(x.msg) + '</div>').join('') + '</div>';
+  UI.tabs.settings = function () {
+    const C = G.Client;
+    return '<h2>설정</h2><div class="grid2"><div class="card"><h3>조작</h3><label>마우스 감도 <input type="range" min="0.0005" max="0.006" step="0.0005" value="' + C.sens + '" data-c="sens"></label><label class="chk"><input type="checkbox" data-c="invert"' + (C.invert ? ' checked' : '') + '> 마우스 상하 반전</label><p class="hint">서버 하루 = ' + S().daySec + '초 · 다음 날까지 ' + Math.round(S().dayLeft || 0) + '초</p></div>' +
+      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 장비 보유 국가 보병</b>: Space로 비행<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅(Tab 채널 전환) · 휠 카메라 거리</p></div></div>';
+  };
+
+  // ------------------------------------------------------------ 대화창
+  UI.modal = function (html, kind) { UI.modalKind = kind || ''; $('modal-body').innerHTML = html + '<div class="mfoot"><button class="btn" data-a="closeModal">닫기 (Esc)</button></div>'; $('modal').classList.remove('hidden'); };
+  UI.openHQ = function (cid, offers) {
+    UI.ctxCity = cid; UI.offers = offers || [];
+    const p = me(), pr = S().provinces[cid], o = Sim().N(pr.owner), my = myNation();
+    let h = '<h2>' + e(pr.name) + ' ' + (o ? '정부 청사' : '시청') + '</h2>';
+    if (!o) {
+      h += '<p>이 지역은 <b>무주지</b>입니다. 무장 강도단이 활개칩니다.</p>';
+      if (!isLeader()) h += '<div class="card"><h3>🏛 건국 ($20,000)</h3>국명: <input id="fname" value="' + e(pr.name) + ' 공화국"> 정체: <select id="fgov">' + selOpts(G.GOVS, 'democracy', 'name') + '</select> ' + btn('found', '', '건국 선포', p.money < 20000) + '</div>';
+    } else {
+      h += '<p><span style="color:' + o.color + '">■</span> <b>' + e(o.name) + '</b> · ' + G.GOVS[o.gov].name + ' · ' + Sim().title(o) + ' ' + e(o.leader) + ' · 안정도 ' + Math.round(o.stability) + '%</p>';
+      if (my && my.id === o.id) h += btn('heal', '', '의무실 치료') + btn('openPanel', 'command', '작전 지휘') + btn('openPanel', 'nation', '국가 패널');
+      else if (!my) h += '<div class="card"><h3>🎖 입대</h3>' + btn('join', o.id, o.name + ' 군 입대 (이병)') + '</div>';
+    }
+    if (UI.offers.length) h += '<div class="card"><h3>📋 ' + (my && o && my.id === o.id ? '군 임무' : '용병 계약') + '</h3>' + UI.offers.map((m, i) => '<div>' + e(m.title) + ' — ' + G.money(m.reward) + (m.merit && my && o && my.id === o.id ? ' · 공훈 ' + m.merit : '') + ' ' + btn('acceptM', i, '수락') + '</div>').join('') + '</div>';
+    UI.modal(h, 'hq');
+  };
+  UI.openArmory = function (cid) {
+    UI.ctxCity = cid;
+    const p = me(), pr = S().provinces[cid], n = myNation();
+    let h = '<h2>' + e(pr.name) + ' 군 병기창 · 비행장</h2>';
+    if (!n || pr.owner !== n.id) return UI.modal(h + '<p class="warn">소속 국가의 병기창이 아닙니다.</p>', 'armory');
+    const rk = n.leaderPid === p.id ? 99 : p.rank;
+    const wr = G.WEAPON_RANK;
+    h += '<div class="card"><h3>개인 화기 지급</h3>' + G.PERSONAL_WEAPONS.map((w) => '<div>' + e(G.WEAPONS[w].name) + ' (' + G.RANKS[wr[w]].name + '+) ' + (p.weapons.includes(w) ? '✅ 보유' : !Sim().weaponAvail(n, w) ? '🔒 미개발' : btn('getW', w, '수령', rk < wr[w])) + '</div>').join('') + '</div>';
+    h += '<div class="card"><h3>장비 출고 (국가 재고 차감) — 전투기는 활주로에 배치됩니다</h3>' + G.MIL_VEHICLES.map((k) => {
+      const d = G.VEHICLES[k], st = d.units.reduce((s, u) => s + (n.stock[u] || 0), 0);
+      const lo = d.loadouts ? ' <select id="lo_' + k + '">' + Object.keys(d.loadouts).map((x) => '<option value="' + x + '">' + G.LOADOUT_NAMES[x] + '</option>').join('') + '</select>' : '';
+      return '<div>' + e(d.name) + ' — 재고 ' + Math.floor(st) + ' · ' + G.RANKS[d.rank].name + '+' + lo + ' ' + btn('reqV', k, '출고', st < 1 || rk < d.rank) + '</div>';
+    }).join('') + '</div>' + btn('heal', '', '탄약 보급 및 치료');
+    const fl = S().orders.filter((o) => o.nid === n.id && o.status === 'active');
+    if (fl.length) h += '<div class="card"><h3>작전 중인 편대 — 합류</h3>' + fl.map((o) => '#' + o.id + ' ' + G.VEHICLES[o.vt].name + ' ' + o.alive + '기 → ' + e(S().provinces[o.target].name) + ' ' + btn('joinFlight', o.id, '합류')).join('<br>') + '</div>';
+    UI.modal(h, 'armory');
+  };
+  UI.openShop = function (cid) {
+    UI.ctxCity = cid;
+    const p = me(), known = (w) => !G.WEAPONS[w].tech || Sim().alive().some((n) => n.techs[G.WEAPONS[w].tech]);
+    let h = '<h2>암시장</h2><p>국적 불문. 보유 ' + G.money(p.money) + '</p><div class="card">';
+    h += G.PERSONAL_WEAPONS.filter((w) => w !== 'pistol').map((w) => { const pr = Math.round(G.WEAPONS[w].price * 1.5); return '<div>' + e(G.WEAPONS[w].name) + ' — ' + G.money(pr) + ' ' + (p.weapons.includes(w) ? '✅' : !known(w) ? '🔒' : btn('buyW', w, '구매', p.money < pr)) + '</div>'; }).join('');
+    h += '<div>구급 상자 — $200 ' + btn('buyHeal', '', '구매', p.money < 200) + '</div><div>중고 승용차 — $800 ' + btn('buyCar', '', '구매', p.money < 800) + '</div></div>';
+    UI.modal(h, 'shop');
+  };
+
+  // ------------------------------------------------------------ 이벤트
+  UI.acts = {
+    tab(v) { UI.tab = v; UI.renderPanel(); },
+    close() { UI.closeAll(); },
+    closeModal() { $('modal').classList.add('hidden'); },
+    viewN(v) { UI.view = +v; UI.tab = 'nation'; UI.renderPanel(); },
+    openPanel(v) { $('modal').classList.add('hidden'); UI.openPanel(v, -1); },
+    tech(v) { if (UI.canEdit()) act('tech', { v }); },
+    unq(v) { act('unq', { v }); },
+    pw(v) { const [u, d] = v.split(':'); act('pw', { u, d: +d }); },
+    changeGov() { act('changeGov', { v: $('govsel').value }); },
+    withdraw() { act('withdraw', { v: +$('amt').value }); },
+    deposit() { act('deposit', { v: +$('amt').value }); },
+    war(v) { if (confirm(S().nations[v].name + '에 선전포고하시겠습니까?')) act('war', { v: +v }); },
+    peace(v) { act('peace', { v: +v }); },
+    acceptPeace(v) { act('acceptPeace', { v: +v }); },
+    gift(v) { act('gift', { v: +v }); },
+    annex(v) { act('annex', { v: +v }); },
+    nuke(v) { if (confirm('정말로 ' + S().provinces[v].name + '에 핵공격을 하시겠습니까?')) act('nuke', { v: +v }); },
+    leave() { if (confirm('전역하시겠습니까?')) act('leave'); },
+    runElection() { act('runElection'); },
+    coup() { if (confirm('쿠데타를 일으키시겠습니까? 실패하면 반역자가 됩니다.')) act('coup', { v: 'junta' }); },
+    rev(v) { act('rev', { v }); },
+    revolution() { act('revolution', { name: $('revname').value, gov: $('revgov').value }); },
+    dropM(v) { act('dropM', { v: +v }); },
+    acceptM(v) { act('acceptM', { v: +v }); UI.offers.splice(+v, 1); UI.openHQ(UI.ctxCity, UI.offers); },
+    join(v) { act('join', { v: +v }); $('modal').classList.add('hidden'); },
+    found() { act('found', { name: $('fname').value, gov: $('fgov').value }); $('modal').classList.add('hidden'); },
+    heal() { act('heal'); },
+    getW(v) { act('getW', { v }); },
+    reqV(v) { const lo = $('lo_' + v); act('reqV', { v, lo: lo ? lo.value : undefined }); UI.closeAll(); },
+    buyW(v) { act('buyW', { v }); },
+    buyHeal() { act('buyHeal'); },
+    buyCar() { act('buyCar'); UI.closeAll(); },
+    airOrder() { const f = UI.cmdForm; act('airOrder', { vt: f.vt, count: f.count, formation: f.formation, mission: f.mission, lo: f.lo, target: f.target, lead: f.lead }); if (f.lead) UI.closeAll(); },
+    flightCmd(v) { const [oid, w] = v.split(':'); act('flightCmd', { oid: +oid, v: w }); },
+    joinFlight(v) { act('joinFlight', { oid: +v }); UI.closeAll(); },
+  };
+  UI.changes = {
+    view(el) { UI.view = +el.value; UI.renderPanel(); },
+    duty(el) { act('duty', { v: el.value }); },
+    tax(el) { act('tax', { v: +el.value / 100 }); },
+    budget(el) { act('budget', { k: el.dataset.k, v: +el.value }); },
+    pol(el) { act('pol', { k: el.dataset.k, v: el.value }); },
+    auto(el) { act('auto', { k: el.dataset.k, v: el.checked }); },
+    cf(el) { const f = UI.cmdForm, k = el.dataset.k; f[k] = k === 'lead' ? el.checked : k === 'count' || k === 'target' ? +el.value : el.value; if (k === 'mission') f.lo = G.MISSIONS[f.mission].lo; UI.renderPanel(true); },
+    fcmd(el) { if (el.value) act('flightCmd', { oid: +el.dataset.oid, v: el.value }); },
+    fpri(el) { act('frontPri', { prov: +el.dataset.k, v: +el.value }); },
+    fpos(el) { act('posture', { prov: +el.dataset.k, v: el.value }); },
+    appoint(el) { act('appoint', { post: el.dataset.k, v: el.value || null }); },
+    sens(el) { G.Client.sens = +el.value; },
+    invert(el) { G.Client.invert = el.checked; },
+  };
+  document.addEventListener('click', (ev) => { const t = ev.target.closest('[data-a]'); if (!t || t.disabled) return; const f = UI.acts[t.dataset.a]; if (f) { ev.preventDefault(); f(t.dataset.v); } });
+  document.addEventListener('change', (ev) => { const t = ev.target.closest('[data-c]'); if (t && UI.changes[t.dataset.c]) UI.changes[t.dataset.c](t); });
+  document.addEventListener('mouseover', (ev) => { const t = ev.target.closest('[data-h]'); if (t) UI.techDetail(t.dataset.h); });
+  document.addEventListener('focusin', (ev) => { if (ev.target.closest && ev.target.closest('#panel')) UI.editing = true; });
+  document.addEventListener('focusout', () => { UI.editing = false; });
+  addEventListener('load', () => {
+    const bm = $('bigmapc');
+    bm.addEventListener('mousemove', (ev) => {
+      const r = bm.getBoundingClientRect(), s = UI.bmScale || 1;
+      const tx = Math.floor((ev.clientX - r.left) / s), ty = Math.floor((ev.clientY - r.top) / s);
+      if (tx < 0 || ty < 0 || tx >= G.World.W || ty >= G.World.H) return;
+      const id = G.World.prov[ty * G.World.W + tx];
+      if (id !== UI.bmHover) { UI.bmHover = id; UI.drawBigmap(); }
+    });
+  });
+})();

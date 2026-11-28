@@ -28,7 +28,7 @@
 
   Sim.eff = function (n) {
     if (n._eff) return n._eff;
-    const e = { ind: 0, gdp: 0, tax: 0, res: 0, stab: 0, man: 0, pow: 0, powInf: 0, powArm: 0, powArt: 0, powAir: 0, powNav: 0, aa: 0, revRes: 0, nukeDef: 0, nukePow: 0, hp: 0 };
+    const e = { ind: 0, gdp: 0, tax: 0, res: 0, stab: 0, man: 0, pow: 0, powInf: 0, powArm: 0, powArt: 0, powAir: 0, powNav: 0, aa: 0, revRes: 0, nukeDef: 0, nukePow: 0, hp: 0, fly: 0, camo: 0 };
     for (const id in n.techs) { const t = G.TECH[id]; if (t) for (const k in t.eff) e[k] += t.eff[k]; }
     n._eff = e;
     return e;
@@ -75,9 +75,9 @@
     G.World.gen(seed);
     const r = G.rng(seed + 77);
     S.provinces = G.World.cities.map((c) => ({ id: c.id, name: c.name, owner: -1, control: 100, pop: Math.round(300 + r() * 1100), infra: 1 + r() * 0.5, coastal: G.World.coastal[c.id] }));
-    const govs = ['democracy', 'constmon', 'absmon', 'junta', 'communist', 'fascist', 'theocracy'];
-    const stances = ['defensive', 'opportunist', 'aggressive', 'opportunist', 'aggressive', 'defensive', 'opportunist'];
-    const nNat = 7, caps = [];
+    const govs = ['democracy', 'constmon', 'absmon', 'junta', 'communist', 'fascist', 'theocracy', 'democracy', 'constmon', 'communist', 'junta', 'democracy', 'absmon', 'fascist'];
+    const stances = ['defensive', 'opportunist', 'aggressive', 'opportunist', 'aggressive', 'defensive', 'opportunist', 'defensive', 'opportunist', 'aggressive', 'defensive', 'opportunist', 'pacifist', 'aggressive'];
+    const nNat = 14, caps = [];
     const cities = G.World.cities;
     // 서로 멀리 떨어진 수도
     caps.push(Math.floor(r() * cities.length));
@@ -86,18 +86,19 @@
       cities.forEach((c) => { if (caps.includes(c.id)) return; const d = Math.min(...caps.map((k) => Math.hypot(cities[k].x - c.x, cities[k].y - c.y))); if (d > bd) { bd = d; best = c.id; } });
       caps.push(best);
     }
-    const names = G.NATION_NAMES.slice();
+    const used = new Set(), TYPES = { democracy: ['공화국', '연방', '합중국'], constmon: ['왕국', '연합왕국'], absmon: ['왕국', '대공국', '제국'], junta: ['국', '군정 공화국'], communist: ['인민공화국', '사회주의 연방'], fascist: ['제국', '국가'], theocracy: ['신성국', '교국'] };
     const owned = {};
     caps.forEach((c, i) => (owned[c] = i));
     // 인접 지역 하나씩 확장
-    for (let round = 0; round < 1; round++) caps.forEach((c, i) => {
-      const cand = G.World.adj[c].filter((a) => owned[a] === undefined);
-      if (cand.length) owned[G.pick(cand, r)] = i;
+    for (let round = 0; round < 2; round++) caps.forEach((c, i) => {
+      const mine = Object.keys(owned).filter((k) => owned[k] === i).map(Number);
+      const cand = [...new Set(mine.flatMap((m) => G.World.adj[m]))].filter((a) => owned[a] === undefined);
+      if (cand.length && r() < 0.8) owned[G.pick(cand, r)] = i;
     });
     for (let i = 0; i < nNat; i++) {
       const gov = govs.splice(Math.floor(r() * govs.length), 1)[0];
       const provs = Object.keys(owned).filter((k) => owned[k] === i).map(Number);
-      const n = Sim.createNation({ name: names.splice(Math.floor(r() * names.length), 1)[0], gov, provinces: provs, capital: caps[i], stance: stances[i], treasury: 6000 + r() * 4000, stock: { u_inf: 22 + Math.floor(r() * 10) } });
+      const n = Sim.createNation({ name: G.World.placeName(r, used) + ' ' + G.pick(TYPES[gov], r), gov, provinces: provs, capital: caps[i], stance: stances[i], treasury: 6000 + r() * 4000, stock: { u_inf: 22 + Math.floor(r() * 10) } });
       n.policy.nukePolicy = gov === 'fascist' || gov === 'junta' ? 'firstStrike' : 'retaliation';
       n.policy.focus = G.pick(Object.keys(G.FOCUS), r);
       n.policy.doctrine = G.pick(Object.keys(G.DOCTRINES), r);
@@ -420,16 +421,17 @@
     if ((S.day + n.id) % 5 === 0) {
       const all = Sim.alive(), hg = all.reduce((a, b) => (Sim.power(a).total > Sim.power(b).total ? a : b));
       const share = Sim.provsOf(hg.id).length / S.provinces.length;
-      if (hg !== n && share > 0.33) {
+      if (hg !== n && share > 0.22) {
         n.rel[hg.id] = Math.max(-100, (n.rel[hg.id] || 0) - 2);
-        if (Sim.auto(n, 'autoDiplomacy') && !Sim.atWar(n.id, hg.id) && Sim.warsOf(hg.id).length && n.policy.stance !== 'pacifist' && n.peaceCd <= 0 && Math.random() < 0.06) Sim.declareWar(n, hg, '(패권국 견제 동맹 참전)');
+        if (Sim.auto(n, 'autoDiplomacy') && !Sim.atWar(n.id, hg.id) && Sim.warsOf(hg.id).length && n.policy.stance !== 'pacifist' && n.peaceCd <= 0 && Math.random() < 0.15) Sim.declareWar(n, hg, '(패권국 견제 동맹 참전)');
       }
     }
     if (!n.leaderPid && (S.day + n.id * 3) % 15 === 0) Sim.aiPolicy(n);
     if (!Sim.auto(n, 'autoDiplomacy')) return;
     const st = G.STANCES[n.policy.stance], my = Sim.power(n), wars = Sim.warsOf(n.id);
     // 선전포고
-    if (st.war > 0 && wars.length < 2 && n.peaceCd <= 0 && Math.random() < st.war) {
+    const sprawl = Sim.provsOf(n.id).length;
+    if (st.war > 0 && wars.length < 2 && n.peaceCd <= 0 && Math.random() < st.war * (sprawl > 12 ? 0.25 : 1) && !(sprawl > 18 && n.stability < 60)) {
       const nb = new Set();
       Sim.provsOf(n.id).forEach((p) => W().adj[p.id].forEach((q) => { const o = S.provinces[q].owner; if (o >= 0 && o !== n.id) nb.add(o); }));
       const ratio = n.policy.stance === 'aggressive' ? 0.95 : 0.6;
@@ -477,6 +479,15 @@
       if (n.stability < 20 && provs.length >= 2 && Math.random() < (20 - n.stability) * 0.0022 * (1 - Math.min(0.8, eff.revRes))) {
         const cand = provs.filter((p) => p.id !== n.capital);
         if (cand.length) Sim.rebellion(n, G.pick(cand));
+      }
+      // 거대 제국 분리주의: 수도에서 먼 지역일수록 독립 위험
+      if (provs.length > 7 && Math.random() < (provs.length - 7) * 0.0016 * (1 - Math.min(0.7, eff.revRes)) * (n.stability < 50 ? 1 : 0.35)) {
+        const cap = G.World.cities[n.capital] || G.World.cities[provs[0].id];
+        const far = provs.filter((p) => p.id !== n.capital).sort((a, b) => { const A = G.World.cities[a.id], B = G.World.cities[b.id]; return Math.hypot(B.x - cap.x, B.y - cap.y) - Math.hypot(A.x - cap.x, A.y - cap.y); });
+        const p0 = far[Math.floor(Math.random() * Math.min(4, far.length))];
+        const group = [p0.id].concat(G.World.adj[p0.id].filter((q) => S.provinces[q].owner === n.id && q !== n.capital && Math.random() < 0.5));
+        Sim.rebellion(n, p0, { provIds: group, name: p0.name + ' ' + G.pick(['독립국', '자유연방', '공화국', '해방전선']), frac: 0.16 });
+        continue;
       }
       // 점령지 독립 운동
       for (const p of provs) {

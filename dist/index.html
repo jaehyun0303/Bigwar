@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>BIGWAR — 3D 오픈월드 전쟁 시뮬레이터</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+</head>
+<body>
+  <div id="view"></div>
+
+  <div id="hud" class="hidden">
+    <div id="hud-tl"><div id="hud-date"></div><div id="hud-loc"></div><div id="hud-missions"></div></div>
+    <canvas id="minimap" width="220" height="220"></canvas>
+    <div id="hud-bl">
+      <div class="hpwrap"><div id="hpbar"></div></div>
+      <div id="hud-money"></div>
+      <div id="hud-rank"></div>
+      <div id="hud-wanted"></div>
+    </div>
+    <div id="hud-br"><div id="hud-weapon"></div></div>
+    <div id="crosshair"></div>
+    <div id="flighthud" class="hidden">
+      <div id="fh-spd"></div><div id="fh-alt"></div><div id="fh-hdg"></div><div id="fh-thr"></div><div id="fh-wpn"></div>
+      <div id="fh-pipper"></div><div id="fh-horizon"></div>
+    </div>
+    <div id="labels"></div>
+    <div id="hud-help">Tab 국가 · K 작전지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅 · E 탑승 · F 상호작용 · V 시점</div>
+    <div id="prompt"></div>
+    <div id="clickhint">클릭하여 조작 시작 (마우스 잠금)</div>
+    <div id="chat"><div id="chatlog"></div><input id="chatin" maxlength="200" placeholder="Enter: 전체 / Tab: 국가 채널 전환" class="hidden"></div>
+  </div>
+  <div id="toasts"></div>
+
+  <div id="panel" class="hidden"><div id="panel-tabs"></div><div id="panel-body"></div></div>
+  <div id="modal" class="hidden"><div id="modal-body"></div></div>
+  <div id="bigmap" class="hidden"><canvas id="bigmapc"></canvas><div id="bigmapinfo"></div><button class="close" data-a="close">✕</button></div>
+
+  <div id="title">
+    <div class="tbox">
+      <h1>BIGWAR</h1>
+      <p class="sub">3D 오픈월드 전쟁 · 국가 경영 · 멀티플레이</p>
+      <div class="newg">
+        <input id="lname" placeholder="이름" maxlength="16"><input id="lpass" type="password" placeholder="비밀번호"><br>
+        <button class="btn big" id="b-login">로그인</button>
+        <div class="reg">신규 가입: <button class="btn" id="b-reg-merc">무국적 용병으로 시작</button><button class="btn" id="b-reg-join">임의 국가 신병으로 시작</button></div>
+        <div id="lerr" class="warn"></div>
+      </div>
+      <p class="hint">서버는 24시간 돌아갑니다. 접속하지 않은 동안에도 세계는 진행되며, 당신의 국가와 캐릭터는 설정한 정책대로 행동합니다.</p>
+    </div>
+  </div>
+  <div id="loading" class="hidden">월드 생성 중...</div>
+
+  <script>window.BIGWAR_LOCAL = true;</script>
+  <script src="shared/util.js"></script>
+  <script src="shared/data.js"></script>
+  <script src="shared/world.js"></script>
+  <script src="shared/sim.js"></script>
+  <script src="ui.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

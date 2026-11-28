@@ -14,6 +14,7 @@
     rkt: { name: '미사일', color: '#e07b39' },
     ele: { name: '전자·정보', color: '#41c4b0' },
     nuc: { name: '핵', color: '#e5e04a' },
+    fut: { name: '미래 과학', color: '#ff5fd2' },
   };
 
   const T = [];
@@ -157,6 +158,27 @@
   t('nuc_warhead', 'nuc', '핵탄두 소형화', ['nuc_bomb', 'rkt_ballistic'], {}, ['u_nukem'], '미사일 탑재 핵탄두.');
   t('nuc_hbomb', 'nuc', '수소폭탄', ['nuc_warhead'], { nukePow: 1 }, [], '열핵무기. 핵 피해 대폭 증가.');
 
+  // --- 미래 과학 (후반부 · 공상과학 영역)
+  t('fut_fusion', 'fut', '핵융합 발전', ['ind_nucpower', 'ele_ai'], { ind: 0.35, gdp: 0.15 }, [], '토카막 핵융합로. 사실상 무한한 에너지.');
+  t('fut_supercond', 'fut', '상온 초전도체', ['ind_semicon', 'ele_quantum'], { ind: 0.1, pow: 0.05 }, [], '저항 0의 송전·강력한 전자기장.');
+  t('fut_megastruct', 'fut', '우주 엘리베이터', ['fut_supercond', 'rkt_space'], { gdp: 0.2, ind: 0.1 }, [], '궤도까지 이어진 탄소나노튜브 케이블.');
+  t('fut_railgun', 'fut', '레일건', ['fut_supercond', 'arm_mbt3'], { powArm: 0.15 }, ['u_railtank', 'w_rail'], '전자기 가속포. 마하 15의 탄자. 레일건 전차·휴대용 레일건 해금.');
+  t('fut_laser', 'fut', '지향성 에너지 무기', ['ele_ew', 'fut_fusion'], { aa: 0.5 }, ['u_laseraa', 'w_laser'], '고출력 레이저. 탄도 낙하 없음. 레이저 방공·레이저 소총 해금.');
+  t('fut_plasma', 'fut', '플라즈마 무기', ['fut_laser', 'fut_supercond'], { pow: 0.1 }, ['w_plasma'], '자기장에 가둔 플라즈마 탄. 장갑을 녹인다.');
+  t('fut_nano', 'fut', '나노 의료', ['ele_ai', 'doc_university'], { hp: 0.3, stab: 5, man: 0.2 }, [], '체내 나노봇이 상처를 즉시 봉합. 병사 체력 재생.');
+  t('fut_exo', 'fut', '강화 외골격', ['inf_future', 'ind_robot'], { hp: 0.6, powInf: 0.25 }, ['u_exo'], '파워 아머. 병사 체력 +60%, 강화 외골격 보병 해금.');
+  t('fut_camo', 'fut', '메타물질 광학위장', ['air_stealth', 'fut_nano'], { powInf: 0.1, camo: 1 }, [], '빛을 우회시키는 위장막. 적이 아군 보병을 발견하기 어렵다.');
+  t('fut_antigrav', 'fut', '반중력 장치', ['fut_supercond', 'fut_fusion', 'rkt_space'], { gdp: 0.1 }, [], '중력장을 상쇄하는 장치. 인류의 이동 방식을 바꾼다.');
+  t('fut_hover', 'fut', '반중력 호버탱크', ['fut_antigrav', 'fut_railgun'], { powArm: 0.2 }, ['u_hover'], '지면·수면 위를 떠서 고속 기동하는 전차.');
+  t('fut_gravfighter', 'fut', '반중력 전투기', ['fut_antigrav', 'air_stealth'], { powAir: 0.2 }, ['u_grav'], '실속이 없는 전투기. 공중 정지·수직 이착륙 가능.');
+  t('fut_gravpack', 'fut', '개인 반중력 장비', ['fut_antigrav', 'fut_exo'], { fly: 1 }, [], '병사가 하늘을 난다. (Space 상승)');
+  t('fut_orbital', 'fut', '궤도 폭격 (신의 지팡이)', ['ele_satellite', 'fut_railgun', 'fut_megastruct'], {}, ['u_orbital'], '궤도에서 텅스텐 봉을 떨어뜨리는 비핵 전략 무기.');
+  t('fut_shield', 'fut', '에너지 방어막', ['fut_plasma', 'fut_antigrav'], { powArm: 0.3, aa: 0.3, nukeDef: 0.4 }, [], '도시와 차량을 감싸는 역장.');
+  t('fut_qnet', 'fut', '양자 지휘망', ['ele_quantum', 'doc_multidomain'], { pow: 0.2, res: 0.15 }, [], '도청 불가능한 실시간 전장 네트워크.');
+  t('fut_agi', 'fut', '범용 인공지능', ['ele_quantum', 'fut_qnet'], { res: 0.5, ind: 0.2 }, [], '인간 수준을 넘어선 AI가 연구를 주도한다.');
+  t('fut_antimatter', 'fut', '반물질 탄두', ['fut_agi', 'fut_fusion', 'nuc_hbomb'], { nukePow: 2 }, ['u_antimatter'], '수소폭탄의 수백 배 위력.');
+  t('fut_singularity', 'fut', '기술적 특이점', ['fut_agi', 'fut_shield', 'fut_antimatter', 'fut_gravfighter'], { ind: 0.3, gdp: 0.3, res: 0.3, pow: 0.3, stab: 10 }, [], '문명이 다음 단계로 도약한다.');
+
   // tier/cost 계산
   const TECH = {};
   T.forEach((x) => (TECH[x.id] = x));
@@ -169,7 +191,7 @@
     return x.tier;
   };
   T.forEach((x) => tierOf(x.id, 0));
-  T.forEach((x) => (x.cost = x.tier === 0 ? 0 : Math.round(220 * Math.pow(1.8, x.tier - 1) / 10) * 10));
+  T.forEach((x) => (x.cost = x.tier === 0 ? 0 : Math.round((220 * Math.pow(1.8, Math.min(x.tier, 9) - 1) * Math.pow(1.3, Math.max(0, x.tier - 9))) / 10) * 10));
   G.TECHS = T;
   G.TECH = TECH;
   G.MAX_TIER = Math.max(...T.map((x) => x.tier));
@@ -178,12 +200,13 @@
   G.EFF_NAMES = {
     ind: '공업력', gdp: 'GDP', tax: '세수 효율', res: '연구 속도', stab: '안정도', man: '병력 자원', pow: '전체 전투력',
     powInf: '보병 전투력', powArm: '기갑 전투력', powArt: '포병 전투력', powAir: '항공 전투력', powNav: '해군 전투력',
-    aa: '방공력', revRes: '혁명 저항', nukeDef: '핵 방어', nukePow: '핵 위력', hp: '병사 체력',
+    aa: '방공력', revRes: '혁명 저항', nukeDef: '핵 방어', nukePow: '핵 위력', hp: '병사 체력', fly: '보병 비행', camo: '광학 위장',
   };
   G.effText = function (eff) {
     return Object.keys(eff).map((k) => {
       const v = eff[k];
       if (k === 'stab') return G.EFF_NAMES[k] + ' +' + v;
+      if (k === 'fly' || k === 'camo') return G.EFF_NAMES[k];
       return G.EFF_NAMES[k] + ' +' + Math.round(v * 100) + '%';
     }).join(', ');
   };
@@ -229,6 +252,13 @@
   u('u_nuke', '원자폭탄', 'nuc_bomb', 'nuke', 'pow', 10000, 300, 0, { nuke: 1 });
   u('u_nukem', '핵탄두 미사일', 'nuc_warhead', 'nuke', 'pow', 15000, 400, 0, { nuke: 1 });
   u('u_icbm', 'ICBM', 'rkt_icbm', 'nuke', 'pow', 25000, 600, 0, { nuke: 1 });
+  u('u_exo', '강화 외골격 보병대대', 'fut_exo', 'inf', 'powInf', 1800, 40, 300, { atk: 26, def: 22 });
+  u('u_railtank', '레일건 전차 대대', 'fut_railgun', 'arm', 'powArm', 4500, 160, 250, { atk: 52, def: 40 });
+  u('u_hover', '반중력 호버탱크 대대', 'fut_hover', 'arm', 'powArm', 6000, 200, 200, { atk: 64, def: 46 });
+  u('u_laseraa', '레이저 방공 대대', 'fut_laser', 'aa', 'powArt', 3500, 120, 100, { aa: 80, def: 8 });
+  u('u_grav', '반중력 전투비행대', 'fut_gravfighter', 'air', 'powAir', 12000, 380, 30, { air: 120, atk: 50, def: 8 });
+  u('u_orbital', '궤도 폭격 위성', 'fut_orbital', 'msl', 'pow', 6000, 200, 0, { strike: 120 });
+  u('u_antimatter', '반물질 탄두', 'fut_antimatter', 'nuke', 'pow', 40000, 900, 0, { nuke: 1 });
   G.UNITS = U;
   G.UNIT_ORDER = Object.keys(U);
   G.CAT_NAMES = { inf: '보병', mech: '기계화', arm: '기갑', art: '포병', aa: '방공', air: '전투기', cas: '근접항공', nav: '해군', msl: '미사일', nuke: '핵무기' };
@@ -244,6 +274,12 @@
     lmg: { name: '경기관총', dmg: 22, rate: 12, spread: 0.035, speed: 850, range: 600, mag: 100, reload: 4.5, auto: true, airHit: true, price: 5000, tech: 'inf_lmg' },
     sniper: { name: '저격총', dmg: 140, rate: 0.7, spread: 0.0015, speed: 900, range: 1300, mag: 5, reload: 3, price: 7000, tech: 'inf_sniper' },
     rpg: { name: 'RPG 로켓', dmg: 420, splash: 6, rate: 0.4, spread: 0.01, speed: 140, range: 400, mag: 1, reload: 3, proj: 'rocket', anti: true, price: 9000, tech: 'inf_rpg' },
+    laser: { name: '레이저 소총', dmg: 34, rate: 12, spread: 0.002, speed: 20000, range: 800, mag: 60, reload: 2.5, auto: true, airHit: true, proj: 'laser', price: 25000, tech: 'fut_laser' },
+    rail: { name: '휴대용 레일건', dmg: 300, rate: 0.8, spread: 0.001, speed: 4000, range: 1500, mag: 6, reload: 3, anti: true, airHit: true, price: 30000, tech: 'fut_railgun' },
+    plasma: { name: '플라즈마 발사기', dmg: 550, splash: 9, rate: 0.6, spread: 0.01, speed: 260, range: 600, mag: 4, reload: 3, proj: 'plasma', anti: true, price: 40000, tech: 'fut_plasma' },
+    v_rail: { name: '전자기 레일건', dmg: 950, splash: 3, rate: 0.35, spread: 0.0005, speed: 5000, range: 5000, mag: 40, reload: 0, proj: 'shell', anti: true },
+    v_plasma: { name: '플라즈마 포', dmg: 700, splash: 12, rate: 1, spread: 0.01, speed: 300, range: 1500, mag: 20, reload: 0, proj: 'plasma', anti: true },
+    v_laser_a: { name: '항공 레이저', dmg: 60, rate: 15, spread: 0.001, speed: 20000, range: 2000, mag: 1000, reload: 0, auto: true, airHit: true, proj: 'laser' },
     v_mg: { name: '기관총', dmg: 18, rate: 10, spread: 0.02, speed: 850, range: 900, mag: 200, reload: 4, auto: true, airHit: true },
     v_can_s: { name: '37mm 포', dmg: 130, splash: 4, rate: 1.2, spread: 0.004, speed: 1000, range: 1500, mag: 60, reload: 0, proj: 'shell', anti: true },
     v_can: { name: '75mm 전차포', dmg: 280, splash: 6, rate: 0.4, spread: 0.003, speed: 800, range: 2000, mag: 40, reload: 0, proj: 'shell', anti: true },
@@ -255,7 +291,8 @@
     v_agm: { name: '공대지 미사일', dmg: 600, splash: 10, rate: 1, spread: 0, speed: 380, range: 4000, mag: 4, reload: 0, proj: 'missile', homing: 'ground', anti: true, tech: 'rkt_guided' },
     v_bomb: { name: '항공 폭탄', dmg: 1000, splash: 30, rate: 2, spread: 0, speed: 0, range: 0, mag: 6, reload: 0, proj: 'bomb', anti: true },
   };
-  G.PERSONAL_WEAPONS = ['pistol', 'shotgun', 'rifle', 'smg', 'ar', 'lmg', 'sniper', 'rpg'];
+  G.PERSONAL_WEAPONS = ['pistol', 'shotgun', 'rifle', 'smg', 'ar', 'lmg', 'sniper', 'rpg', 'laser', 'rail', 'plasma'];
+  G.WEAPON_RANK = { pistol: 0, shotgun: 0, rifle: 0, smg: 1, ar: 2, lmg: 3, sniper: 4, rpg: 4, laser: 3, rail: 6, plasma: 7 };
 
   // ============================== 탑승 장비 (L=전장, W=전폭/익폭, H=높이, m) ==============================
   G.VEHICLES = {
@@ -266,12 +303,15 @@
     tank: { name: '중형 전차', kind: 'ground', hp: 2400, speed: 14, accel: 2.5, turn: 0.5, L: 6.8, W: 3.2, H: 2.7, weapons: ['v_can', 'v_mg'], armor: 0.65, turret: true, tank: true, rank: 6, units: ['u_tank'] },
     mbt: { name: '주력 전차', kind: 'ground', hp: 3600, speed: 18, accel: 3.5, turn: 0.6, L: 9.8, W: 3.7, H: 2.4, weapons: ['v_can_l', 'v_mg'], armor: 0.75, turret: true, tank: true, rank: 7, units: ['u_mbt'] },
     mbt3: { name: '3세대 전차', kind: 'ground', hp: 4800, speed: 20, accel: 4, turn: 0.65, L: 10, W: 3.7, H: 2.4, weapons: ['v_can_xl', 'v_mg'], armor: 0.8, turret: true, tank: true, rank: 9, units: ['u_mbt3'] },
+    railtank: { name: '레일건 전차', kind: 'ground', hp: 6000, speed: 22, accel: 4.5, turn: 0.7, L: 10.5, W: 3.8, H: 2.5, weapons: ['v_rail', 'v_mg'], armor: 0.82, turret: true, tank: true, rank: 9, units: ['u_railtank'] },
+    hover: { name: '반중력 호버탱크', kind: 'ground', hover: true, hp: 5500, speed: 42, accel: 9, turn: 1.3, L: 9, W: 4.2, H: 2.2, weapons: ['v_rail', 'v_plasma'], armor: 0.8, turret: true, tank: true, rank: 10, units: ['u_hover'] },
     heli: { name: '수송 헬기', kind: 'heli', hp: 1000, speed: 70, accel: 10, L: 15, W: 2.5, H: 4, weapons: ['v_mg'], armor: 0.1, rank: 8, units: ['u_heli'] },
     aheli: { name: '공격 헬기', kind: 'heli', hp: 1600, speed: 80, accel: 12, L: 17, W: 2, H: 3.8, weapons: ['v_gun', 'v_rocket', 'v_agm'], armor: 0.2, rank: 10, units: ['u_aheli'] },
     prop: { name: '프로펠러 전투기', kind: 'jet', hp: 700, speed: 170, stall: 50, thrust: 14, pitchRate: 1.6, rollRate: 2.8, yawRate: 0.5, L: 9.5, W: 11, H: 3, armor: 0, rank: 8, units: ['u_prop'], loadouts: { aa: ['v_gun'], ag: ['v_gun', 'v_rocket'], bomb: ['v_gun', 'v_bomb'] } },
     jet: { name: '제트 전투기', kind: 'jet', hp: 1000, speed: 260, stall: 70, thrust: 25, pitchRate: 1.4, rollRate: 3.5, yawRate: 0.5, L: 14, W: 9, H: 4, armor: 0, rank: 9, units: ['u_jet1'], loadouts: { aa: ['v_gun', 'v_aam'], ag: ['v_gun', 'v_rocket', 'v_agm'], bomb: ['v_gun', 'v_bomb'] } },
     jet4: { name: '4세대 전투기', kind: 'jet', hp: 1400, speed: 320, stall: 65, thrust: 35, pitchRate: 1.9, rollRate: 4.5, yawRate: 0.6, L: 15, W: 10, H: 4.5, armor: 0.1, rank: 10, units: ['u_jet4'], loadouts: { aa: ['v_gun', 'v_aam'], ag: ['v_gun', 'v_agm', 'v_rocket'], bomb: ['v_gun', 'v_bomb', 'v_aam'] } },
     stealth: { name: '스텔스 전투기', kind: 'jet', hp: 1600, speed: 340, stall: 70, thrust: 38, pitchRate: 1.9, rollRate: 4.5, yawRate: 0.6, L: 19, W: 13, H: 4.5, armor: 0.15, stealth: true, rank: 12, units: ['u_stealth'], loadouts: { aa: ['v_gun', 'v_aam'], ag: ['v_gun', 'v_agm'], bomb: ['v_gun', 'v_bomb', 'v_aam'] } },
+    grav: { name: '반중력 전투기', kind: 'jet', vtol: true, hp: 2600, speed: 420, stall: 0, thrust: 45, pitchRate: 2.4, rollRate: 5, yawRate: 1.2, L: 16, W: 11, H: 3.5, armor: 0.3, stealth: true, rank: 12, units: ['u_grav'], loadouts: { aa: ['v_laser_a', 'v_aam'], ag: ['v_laser_a', 'v_agm', 'v_plasma'], bomb: ['v_laser_a', 'v_bomb', 'v_aam'] } },
     bomber: { name: '전략 폭격기', kind: 'jet', hp: 3000, speed: 200, stall: 60, thrust: 12, pitchRate: 0.6, rollRate: 1.0, yawRate: 0.3, L: 30, W: 40, H: 8, armor: 0.1, rank: 11, units: ['u_bomber'], loadouts: { bomb: ['v_bomb', 'v_mg'] } },
   };
   G.MIL_VEHICLES = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].units);
@@ -352,7 +392,8 @@
     air: { name: '항공 집중', w: { air: 2.6, ele: 1.4, rkt: 1.2, ind: 1.2 } },
     navy: { name: '해군 집중', w: { nav: 2.6, ele: 1.2, ind: 1.2 } },
     nuclear: { name: '핵 개발', w: { nuc: 3, rkt: 1.8, ele: 1.2, ind: 1.2 } },
-    tech: { name: '첨단 기술', w: { ele: 2, doc: 1.5, ind: 1.3 } },
+    tech: { name: '첨단 기술', w: { ele: 2, doc: 1.5, ind: 1.3, fut: 1.5 } },
+    future: { name: '미래 과학', w: { fut: 3.5, ele: 1.6, ind: 1.3, rkt: 1.2 } },
   };
   G.DOCTRINES = {
     balanced: { name: '균형 편성', w: { inf: 3, mech: 1.5, arm: 2.5, art: 1.5, aa: 1, air: 1.8, cas: 1, nav: 0.8, msl: 0.4, nuke: 0.25 } },

@@ -1,75 +1,146 @@
 'use strict';
-// 월드 생성 (서버·클라이언트 공용, 시드 기반 결정적 생성). 단위: m
+// 월드 생성 (서버·클라이언트 공용, 시드 기반 결정적). 단위: m
+// 2048 x 2048 타일 x 25m = 51.2km 정사각형 — 대륙·해양·산맥·기후대가 있는 독창적 세계
 (function () {
   const G = (typeof window !== 'undefined' ? window : globalThis).G;
-  const W = 256, H = 256, T = 20;
-  const TT = { WATER: 0, SAND: 1, GRASS: 2, FOREST: 3, ROAD: 4, BUILD: 5, BRIDGE: 6, BASE: 7, PLAZA: 8, PARK: 9, RUNWAY: 10 };
-  const World = (G.World = { W, H, T, TT, PW: W * T, PH: H * T });
+  const W = 2048, H = 2048, T = 25;
+  const TT = { WATER: 0, SAND: 1, GRASS: 2, FOREST: 3, ROAD: 4, BUILD: 5, BRIDGE: 6, BASE: 7, PLAZA: 8, PARK: 9, RUNWAY: 10, DESERT: 11, SNOW: 12, ROCK: 13, JUNGLE: 14, TUNDRA: 15 };
+  const World = (G.World = { W, H, T, TT, PW: W * T, PH: H * T, CS: 8 });
+  World.BIOME_NAMES = { 0: '바다', 1: '해안', 2: '초원', 3: '온대림', 11: '사막', 12: '설원', 13: '산악', 14: '열대우림', 15: '툰드라' };
+
+  // 지명 생성기
+  const SYL = ['아', '카', '발', '로', '네', '세', '타', '리', '모', '베', '드', '라', '엘', '오', '키', '사', '노', '바', '헬', '마', '루', '토', '시', '안', '테', '나', '도', '레', '우', '이', '페', '코', '가', '하', '벨', '르', '스', '크', '린', '반'];
+  const SUF = ['리아', '하임', '폴리스', '그라드', '포르트', '니아', '베르크', '마르', '톤', '헤이븐', '시아', '란트', '부르크', '돈', '피아', '카르', '레스', '빌', '노르', '테라'];
+  World.placeName = function (r, used) {
+    for (let k = 0; k < 50; k++) {
+      let s = '';
+      const n = 1 + Math.floor(r() * 2);
+      for (let i = 0; i < n; i++) s += SYL[Math.floor(r() * SYL.length)];
+      s += r() < 0.75 ? SUF[Math.floor(r() * SUF.length)] : SYL[Math.floor(r() * SYL.length)];
+      if (!used.has(s)) { used.add(s); return s; }
+    }
+    return '도시' + used.size;
+  };
 
   World.gen = function (seed) {
     const r = G.rng(seed);
     const N = W * H;
-    const tiles = new Uint8Array(N), height = new Float32Array(N), bh = new Uint8Array(N), prov = new Int16Array(N), el = new Float32Array(N), bht = new Uint8Array(N);
+    const tiles = new Uint8Array(N), bh = new Uint8Array(N), prov = new Int16Array(N), el = new Float32Array(N), bht = new Uint8Array(N);
     const mk = (step) => { const gw = Math.ceil(W / step) + 2; const g = new Float32Array(gw * gw); for (let i = 0; i < g.length; i++) g[i] = r(); return { g, gw, step }; };
     const smp = (o, x, y) => {
-      const fx = x / o.step, fy = y / o.step, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
-      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
-      const a = o.g[iy * o.gw + ix], b = o.g[iy * o.gw + ix + 1], c = o.g[(iy + 1) * o.gw + ix], d = o.g[(iy + 1) * o.gw + ix + 1];
-      return G.lerp(G.lerp(a, b, sx), G.lerp(c, d, sx), sy);
+      const fx = x / o.step, fy = y / o.step, ix = fx | 0, iy = fy | 0, tx = fx - ix, ty = fy - iy;
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), b = iy * o.gw + ix, g = o.g;
+      const a0 = g[b] + (g[b + 1] - g[b]) * sx, a1 = g[b + o.gw] + (g[b + o.gw + 1] - g[b + o.gw]) * sx;
+      return a0 + (a1 - a0) * sy;
     };
-    const g0 = mk(60), g1 = mk(24), g2 = mk(9), g3 = mk(4);
+    const gc = mk(560), g1 = mk(190), g2 = mk(64), g3 = mk(20), g4 = mk(6), gm = mk(150), gm2 = mk(48), gmo = mk(260), gt = mk(300);
+    // 1) 대륙 높이
+    const hgt = new Float32Array(N);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x;
-      let h = 0.5 * smp(g0, x, y) + 0.27 * smp(g1, x, y) + 0.15 * smp(g2, x, y) + 0.08 * smp(g3, x, y);
-      const e = Math.min(x, y, W - 1 - x, H - 1 - y), f = G.clamp(e / 30, 0, 1);
-      h = h * (0.65 + 0.35 * f) - (1 - f) * 0.45 + 0.06;
-      height[i] = h;
-      tiles[i] = h < 0.36 ? TT.WATER : h < 0.385 ? TT.SAND : h > 0.62 ? TT.FOREST : TT.GRASS;
-      el[i] = h < 0.36 ? -6 : 1 + Math.pow(Math.max(0, h - 0.36), 1.4) * 420;
-      bh[i] = (r() * 255) | 0;
+      let h = 0.42 * smp(gc, x, y) + 0.27 * smp(g1, x, y) + 0.17 * smp(g2, x, y) + 0.09 * smp(g3, x, y) + 0.05 * smp(g4, x, y);
+      const e = Math.min(x, y, W - 1 - x, H - 1 - y), f = G.clamp(e / 220, 0, 1);
+      hgt[y * W + x] = h * (0.55 + 0.45 * f) - (1 - f) * 0.25;
     }
-    // 도시
-    const cities = [];
-    for (let tries = 0; cities.length < 20 && tries < 12000; tries++) {
-      const x = 24 + Math.floor(r() * (W - 48)), y = 24 + Math.floor(r() * (H - 48));
-      if (height[y * W + x] < 0.43) continue;
-      if (cities.some((c) => Math.hypot(c.x - x, c.y - y) < 36)) continue;
+    // 해수면: 육지 42%가 되도록
+    const hist = new Uint32Array(1000);
+    for (let i = 0; i < N; i++) hist[G.clamp((hgt[i] * 1000) | 0, 0, 999)]++;
+    let acc = 0, sea = 0.5;
+    for (let k = 999; k >= 0; k--) { acc += hist[k]; if (acc >= N * 0.42) { sea = k / 1000; break; } }
+    // 2) 고도·산맥·기후
+    for (let y = 0; y < H; y++) {
+      const lat = y / H;
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x, h = hgt[i];
+        bh[i] = (r() * 255) | 0;
+        if (h < sea) { tiles[i] = TT.WATER; el[i] = -8 - (sea - h) * 300; continue; }
+        const land = (h - sea) / (1 - sea);
+        const rn = 1 - Math.abs(2 * smp(gm, x, y) - 1), rn2 = 1 - Math.abs(2 * smp(gm2, x, y) - 1);
+        const mask = G.clamp((smp(gmo, x, y) - 0.45) * 4, 0, 1) * G.clamp(land * 6, 0, 1);
+        const mount = Math.pow(rn, 3.2) * 0.75 + Math.pow(rn2, 3) * 0.25;
+        const e = 2 + land * 380 + mount * mask * 2100;
+        el[i] = e;
+        const temp = 1 - Math.abs(lat - 0.58) * 2.1 - e / 2600 + (smp(gt, x, y) - 0.5) * 0.25;
+        const moist = smp(gt, y + 37, x + 91) * 0.6 + smp(g2, y, x) * 0.4;
+        let t;
+        if (e > 1500 || temp < 0.06) t = TT.SNOW;
+        else if (e > 900) t = TT.ROCK;
+        else if (temp < 0.2) t = TT.TUNDRA;
+        else if (land < 0.025 && temp > 0.25) t = TT.SAND;
+        else if (temp > 0.68 && moist < 0.42) t = TT.DESERT;
+        else if (temp > 0.62 && moist > 0.58) t = TT.JUNGLE;
+        else if (moist > 0.56) t = TT.FOREST;
+        else t = TT.GRASS;
+        tiles[i] = t;
+      }
+    }
+    // 3) 도시
+    const cities = [], used = new Set();
+    for (let tries = 0; cities.length < 76 && tries < 60000; tries++) {
+      const x = 40 + Math.floor(r() * (W - 80)), y = 40 + Math.floor(r() * (H - 80)), i = y * W + x;
+      const t = tiles[i];
+      if (t === TT.WATER || t === TT.SNOW || t === TT.ROCK || el[i] > 500) continue;
+      if (t === TT.DESERT && r() < 0.6) continue;
+      let ok = true;
+      for (let k = 0; k < 12 && ok; k++) { const a = (k / 12) * 6.283, xx = x + Math.round(Math.cos(a) * 16), yy = y + Math.round(Math.sin(a) * 16); if (tiles[yy * W + xx] === TT.WATER || Math.abs(el[yy * W + xx] - el[i]) > 120) ok = false; }
+      if (!ok) continue;
+      if (cities.some((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < 115 * 115)) continue;
       cities.push({ x, y });
     }
-    const names = G.CITY_NAMES.slice();
-    cities.forEach((c, i) => {
-      c.id = i; c.name = names.length ? names.splice(Math.floor(r() * names.length), 1)[0] : '도시' + i;
-      c.rr = 12 + Math.floor(r() * 6);
-      c.elev = Math.max(4, el[c.y * W + c.x]);
-    });
-    // 도시 부지 평탄화
+    cities.forEach((c, i) => { c.id = i; c.name = World.placeName(r, used); c.rr = 13 + Math.floor(r() * 8); c.elev = Math.max(4, el[c.y * W + c.x]); c.biome = tiles[c.y * W + c.x]; });
+    // 평탄화
     for (const c of cities) {
-      const R0 = c.rr + 2, R1 = c.rr + 10;
+      const R0 = c.rr + 3, R1 = c.rr + 26 + 22;
       for (let dy = -R1; dy <= R1; dy++) for (let dx = -R1; dx <= R1; dx++) {
         const x = c.x + dx, y = c.y + dy;
         if (x < 0 || y < 0 || x >= W || y >= H) continue;
         const d = Math.hypot(dx, dy), i = y * W + x;
-        const w = d <= R0 ? 1 : d >= R1 ? 0 : 1 - (d - R0) / (R1 - R0);
+        let w = d <= R0 ? 1 : d >= R1 ? 0 : 1 - (d - R0) / (R1 - R0);
+        if (dx > 0 && Math.abs(dy) < 6 && dx < c.rr + 26) w = 1; // 활주로 구역
         if (w <= 0) continue;
-        const base = tiles[i] === TT.WATER && w < 1 ? el[i] : el[i];
-        el[i] = G.lerp(base, c.elev, w);
-        if (w >= 1 && tiles[i] === TT.WATER) tiles[i] = TT.GRASS;
+        w = w * w * (3 - 2 * w);
+        el[i] = G.lerp(el[i], c.elev, w);
+        if (w > 0.9 && (tiles[i] === TT.WATER || tiles[i] === TT.ROCK || tiles[i] === TT.SNOW)) tiles[i] = c.biome === TT.SNOW ? TT.TUNDRA : TT.GRASS;
       }
     }
-    // 도로
+    // 4) 도로: 거친 격자 A* (경사·수면 비용)
+    const CS = 8, GW = W / CS, GH = H / CS;
+    const cElev = new Float32Array(GW * GH), cWater = new Uint8Array(GW * GH);
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const i = (y * CS + 4) * W + x * CS + 4; cElev[y * GW + x] = el[i]; cWater[y * GW + x] = tiles[i] === TT.WATER ? 1 : 0; }
+    const astar = (a, b) => {
+      const sx = (a.x / CS) | 0, sy = (a.y / CS) | 0, ex = (b.x / CS) | 0, ey = (b.y / CS) | 0;
+      const gS = new Float32Array(GW * GH).fill(1e9), from = new Int32Array(GW * GH).fill(-1), closed = new Uint8Array(GW * GH);
+      const heap = [];
+      const push = (n, f) => { heap.push([f, n]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+      const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, rr = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (rr < heap.length && heap[rr][0] < heap[m][0]) m = rr; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+      const s = sy * GW + sx, goal = ey * GW + ex;
+      gS[s] = 0; push(s, 0);
+      let it = 0;
+      while (heap.length && it++ < 60000) {
+        const [, n] = pop();
+        if (n === goal) break;
+        if (closed[n]) continue;
+        closed[n] = 1;
+        const nx = n % GW, ny = (n / GW) | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const mx = nx + dx, my = ny + dy;
+          if (mx < 0 || my < 0 || mx >= GW || my >= GH) continue;
+          const m = my * GW + mx;
+          const slope = Math.abs(cElev[m] - cElev[n]) / (CS * T);
+          const c = 1 + slope * 40 + (slope > 0.25 ? 60 : 0) + (cWater[m] ? 14 : 0);
+          const ng = gS[n] + c;
+          if (ng < gS[m]) { gS[m] = ng; from[m] = n; push(m, ng + (Math.abs(mx - ex) + Math.abs(my - ey))); }
+        }
+      }
+      const path = [];
+      for (let n = goal; n !== -1 && path.length < 5000; n = from[n]) path.push(n);
+      return path.reverse();
+    };
     const setRoad = (x, y) => {
       if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return;
       const i = y * W + x;
       tiles[i] = tiles[i] === TT.WATER || tiles[i] === TT.BRIDGE ? TT.BRIDGE : TT.ROAD;
     };
-    const carve = (a, b) => {
-      let x = a.x, y = a.y;
-      const hf = r() < 0.5;
-      const stepX = () => { while (x !== b.x) { setRoad(x, y); x += Math.sign(b.x - x); } };
-      const stepY = () => { while (y !== b.y) { setRoad(x, y); y += Math.sign(b.y - y); } };
-      if (hf) { stepX(); stepY(); } else { stepY(); stepX(); }
-      setRoad(x, y);
-    };
+    const line = (x0, y0, x1, y1) => { let x = x0, y = y0; while (x !== x1) { setRoad(x, y); x += Math.sign(x1 - x); } while (y !== y1) { setRoad(x, y); y += Math.sign(y1 - y); } setRoad(x, y); };
     const inTree = [0], edges = new Set();
     while (inTree.length < cities.length) {
       let best = null;
@@ -78,24 +149,31 @@
         const d = Math.hypot(cities[a].x - c.x, cities[a].y - c.y);
         if (!best || d < best.d) best = { a, b: c.id, d };
       }
-      inTree.push(best.b); edges.add(best.a + '-' + best.b);
+      inTree.push(best.b);
+      if (best.d < 520) edges.add(best.a + '-' + best.b);
     }
     cities.forEach((c) => {
       const near = cities.filter((o) => o !== c).sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y));
-      if (near[1] && r() < 0.6) edges.add(Math.min(c.id, near[1].id) + '-' + Math.max(c.id, near[1].id));
+      for (const o of near.slice(0, 2)) if (Math.hypot(o.x - c.x, o.y - c.y) < 300) edges.add(Math.min(c.id, o.id) + '-' + Math.max(c.id, o.id));
     });
-    edges.forEach((k) => { const [a, b] = k.split('-').map(Number); carve(cities[a], cities[b]); });
-
-    // 도시 구획 (블록 7타일 = 140m, 도로 1타일 = 20m)
+    edges.forEach((k) => {
+      const [a, b] = k.split('-').map(Number), A = cities[a], B = cities[b];
+      const path = astar(A, B);
+      let px = A.x, py = A.y;
+      for (let k2 = 1; k2 < path.length; k2++) {
+        const n = path[k2], x = (n % GW) * CS + 4, y = ((n / GW) | 0) * CS + 4;
+        line(px, py, x, y); px = x; py = y;
+      }
+      line(px, py, B.x, B.y);
+    });
+    // 5) 도시 구획
     const mod = (v, m) => ((v % m) + m) % m;
     for (const c of cities) {
       const rr = c.rr;
       for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) {
         const d = Math.hypot(dx, dy);
         if (d > rr + 0.5) continue;
-        const x = c.x + dx, y = c.y + dy;
-        if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
-        const i = y * W + x;
+        const x = c.x + dx, y = c.y + dy, i = y * W + x;
         const road = mod(dx, 7) === 0 || mod(dy, 7) === 0;
         const bx = Math.floor((dx - 1) / 7), by = Math.floor((dy - 1) / 7);
         if (road) tiles[i] = TT.ROAD;
@@ -106,88 +184,86 @@
         else {
           const hh = G.hash(c.id * 31 + bx, by, seed);
           if (hh % 7 === 0) tiles[i] = TT.PARK;
-          else {
-            tiles[i] = TT.BUILD;
-            bht[i] = Math.min(250, Math.round(7 + (bh[i] % 6) * 2.5 + Math.max(0, 1 - d / rr) * 85 * Math.pow(((hh >> 8) & 255) / 255, 1.5) + Math.max(0, 1 - d / rr) * 20 * (bh[i] / 255)));
-          }
+          else { tiles[i] = TT.BUILD; bht[i] = Math.min(250, Math.round(7 + (bh[i] % 6) * 2.5 + Math.max(0, 1 - d / rr) * 95 * Math.pow(((hh >> 8) & 255) / 255, 1.5) + Math.max(0, 1 - d / rr) * 25 * (bh[i] / 255))); }
         }
       }
-      // 활주로 (2타일 x 18타일 = 40m x 360m)
-      const dir = c.x + rr + 22 < W - 2 ? 1 : -1;
-      const x0 = c.x + dir * (rr + 3);
-      for (let k = 0; k < 18; k++) for (let w = 0; w < 2; w++) {
-        const x = x0 + dir * k, y = c.y + w;
-        if (x < 1 || x >= W - 1) continue;
-        const i = y * W + x;
-        tiles[i] = TT.RUNWAY; el[i] = c.elev;
+      // 교외 주택
+      for (let k = 0; k < 140; k++) {
+        const a = r() * 6.283, d = rr + 2 + r() * 14, x = Math.round(c.x + Math.cos(a) * d), y = Math.round(c.y + Math.sin(a) * d), i = y * W + x;
+        if (x > c.x && Math.abs(y - c.y) < 5) continue;
+        if (tiles[i] === TT.GRASS || tiles[i] === TT.FOREST || tiles[i] === TT.DESERT || tiles[i] === TT.TUNDRA || tiles[i] === TT.JUNGLE) { tiles[i] = TT.BUILD; bht[i] = 5 + (bh[i] % 5); }
       }
-      c.runway = { x: (x0 + 0.5) * T, y: (c.y + 1) * T, dir };
+      // 활주로 (2 x 20 타일 = 50m x 500m)
+      const x0 = c.x + rr + 4;
+      for (let k = 0; k < 20; k++) for (let w = 0; w < 2; w++) { const i = (c.y + w) * W + x0 + k; tiles[i] = TT.RUNWAY; el[i] = c.elev; }
+      for (let x = c.x + rr; x < x0; x++) setRoad(x, c.y);
+      c.runway = { x: (x0 + 0.5) * T, y: (c.y + 1) * T, dir: 1 };
       c.hq = { x: (c.x - 3) * T, y: (c.y - 3) * T };
       c.armory = { x: (c.x + 4) * T, y: (c.y + 4) * T };
       c.shop = { x: (c.x - 3) * T, y: (c.y + 4) * T };
       c.px = (c.x + 0.5) * T; c.py = (c.y + 0.5) * T;
     }
-    // 다리 높이 & 지면 보정
-    for (let i = 0; i < N; i++) {
-      if (tiles[i] === TT.BRIDGE) el[i] = 6;
-      else if (tiles[i] !== TT.WATER) el[i] = Math.max(0.6, el[i]);
-    }
-    // 정점 높이
-    const vh = new Float32Array((W + 1) * (H + 1));
+    for (let i = 0; i < N; i++) { if (tiles[i] === TT.BRIDGE) el[i] = 6; else if (tiles[i] !== TT.WATER) el[i] = Math.max(0.6, el[i]); }
+    // 6) 정점 높이
+    const S1 = W + 1, vh = new Float32Array(S1 * (H + 1));
     for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) {
       let s = 0, n = 0, water = 0;
-      for (const [ax, ay] of [[x - 1, y - 1], [x, y - 1], [x - 1, y], [x, y]]) {
-        if (ax < 0 || ay < 0 || ax >= W || ay >= H) { s += -6; n++; water++; continue; }
+      for (let k = 0; k < 4; k++) {
+        const ax = x - 1 + (k & 1), ay = y - 1 + (k >> 1);
+        if (ax < 0 || ay < 0 || ax >= W || ay >= H) { s -= 40; n++; water++; continue; }
         const t = tiles[ay * W + ax];
         s += t === TT.BRIDGE ? -6 : el[ay * W + ax]; n++;
         if (t === TT.WATER || t === TT.BRIDGE) water++;
       }
-      vh[y * (W + 1) + x] = water && water < n ? Math.min(0.4, s / n) : s / n;
+      vh[y * S1 + x] = water && water < n ? Math.min(0.4, s / n) : s / n;
     }
-    // 지역(보로노이)
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      let bi = 0, bd = 1e9;
-      for (const c of cities) { const d = (c.x - x) ** 2 + (c.y - y) ** 2; if (d < bd) { bd = d; bi = c.id; } }
-      prov[y * W + x] = bi;
+    // 7) 지역 (거친 격자 + 노이즈 섭동 보로노이)
+    const pg = mk(40);
+    const cprov = new Int16Array(GW * GH);
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      const tx = x * CS + 4 + (smp(pg, x * CS, y * CS) - 0.5) * 70, ty = y * CS + 4 + (smp(pg, y * CS + 500, x * CS + 300) - 0.5) * 70;
+      let bi = 0, bd = 1e12;
+      for (const c of cities) { const d = (c.x - tx) ** 2 + (c.y - ty) ** 2; if (d < bd) { bd = d; bi = c.id; } }
+      cprov[y * GW + x] = bi;
     }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) prov[y * W + x] = cprov[((y / CS) | 0) * GW + ((x / CS) | 0)];
+    for (const c of cities) for (let dy = -c.rr - 4; dy <= c.rr + 4; dy++) for (let dx = -c.rr - 4; dx <= c.rr + 26; dx++) { const x = c.x + dx, y = c.y + dy; if (x >= 0 && y >= 0 && x < W && y < H) prov[y * W + x] = c.id; }
     const adj = cities.map(() => new Set()), borders = {}, water = cities.map(() => 0);
     const walk = (i) => tiles[i] !== TT.WATER && tiles[i] !== TT.BUILD;
     for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
       const i = y * W + x, a = prov[i];
       if (tiles[i] === TT.WATER) water[a]++;
-      for (const j of [i + 1, i + W]) {
-        const b = prov[j];
+      for (let k = 0; k < 2; k++) {
+        const j = k ? i + W : i + 1, b = prov[j];
         if (a === b) continue;
         adj[a].add(b); adj[b].add(a);
-        if (walk(i)) (borders[a * 100 + b] = borders[a * 100 + b] || []).push(i);
-        if (walk(j)) (borders[b * 100 + a] = borders[b * 100 + a] || []).push(j);
+        if (walk(i)) (borders[a * 1000 + b] = borders[a * 1000 + b] || []).push(i);
+        if (walk(j)) (borders[b * 1000 + a] = borders[b * 1000 + a] || []).push(j);
       }
     }
-    Object.assign(World, { seed, tiles, height, bh, bht, el, vh, prov, cities, adj: adj.map((s) => [...s]), borders, coastal: water.map((w) => w > 60) });
-    World.roads = [];
-    for (let i = 0; i < N; i++) if (tiles[i] === TT.ROAD) World.roads.push(i);
+    Object.assign(World, { seed, tiles, bh, bht, el, vh, prov, cities, adj: adj.map((s) => [...s]), borders, coastal: water.map((w) => w > 3000), sea });
+    World.ownerDirty = true;
   };
 
   World.tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? TT.WATER : World.tiles[ty * W + tx]);
   World.tileAt = (x, y) => World.tile(Math.floor(x / T), Math.floor(y / T));
   World.idx = (x, y) => G.clamp(Math.floor(y / T), 0, H - 1) * W + G.clamp(Math.floor(x / T), 0, W - 1);
   World.provAt = (x, y) => World.prov[World.idx(x, y)];
-  // 지면 고도 (m)
   World.ground = function (x, y) {
     const fx = G.clamp(x / T, 0, W - 0.001), fy = G.clamp(y / T, 0, H - 0.001);
     const ix = Math.floor(fx), iy = Math.floor(fy);
     const t = World.tiles[iy * W + ix];
-    if (t === TT.BRIDGE) return World.el[iy * W + ix];
-    if (t === TT.RUNWAY) return World.el[iy * W + ix];
+    if (t === TT.BRIDGE || t === TT.RUNWAY) return World.el[iy * W + ix];
     const tx = fx - ix, ty = fy - iy, vh = World.vh, s = W + 1;
     const a = vh[iy * s + ix], b = vh[iy * s + ix + 1], c = vh[(iy + 1) * s + ix], d = vh[(iy + 1) * s + ix + 1];
     return G.lerp(G.lerp(a, b, tx), G.lerp(c, d, tx), ty);
   };
-  World.surface = (x, y) => Math.max(0, World.ground(x, y)); // 수면 포함
+  World.surface = (x, y) => Math.max(0, World.ground(x, y));
   World.buildingH = (x, y) => { const i = World.idx(x, y); return World.tiles[i] === TT.BUILD ? World.bht[i] + World.el[i] : -1e9; };
   World.solid = (x, y) => { const t = World.tileAt(x, y); return t === TT.BUILD || t === TT.WATER; };
+  World.solidHover = (x, y) => World.tileAt(x, y) === TT.BUILD;
   World.collides = (x, y, r) => World.solid(x - r, y - r) || World.solid(x + r, y - r) || World.solid(x - r, y + r) || World.solid(x + r, y + r);
-  // 3D 점이 지형/건물 내부인가
+  World.slow = (t) => (t === TT.FOREST || t === TT.JUNGLE ? 0.5 : t === TT.SNOW ? 0.65 : t === TT.ROCK ? 0.6 : t === TT.DESERT || t === TT.SAND ? 0.8 : 1);
   World.blocked3 = function (x, y, z) {
     if (x < 0 || y < 0 || x > World.PW || y > World.PH) return false;
     if (z < World.ground(x, y) - 0.3) return true;
@@ -199,10 +275,7 @@
     for (let i = 1; i < n; i++) { const k = i / n; if (World.blocked3(x1 + (x2 - x1) * k, y1 + (y2 - y1) * k, z1 + (z2 - z1) * k)) return false; }
     return true;
   };
-  World.inCity = function (x, y, extra) {
-    const c = World.cities[World.provAt(x, y)];
-    return Math.hypot(x - c.px, y - c.py) < (c.rr + (extra || 0)) * T;
-  };
+  World.inCity = function (x, y, extra) { const c = World.cities[World.provAt(x, y)]; return Math.hypot(x - c.px, y - c.py) < (c.rr + (extra || 0)) * T; };
   World.randomWalkable = function (cx, cy, rmin, rmax, pred) {
     for (let k = 0; k < 40; k++) {
       const a = Math.random() * Math.PI * 2, d = G.rand(rmin, rmax);
@@ -223,9 +296,9 @@
     return null;
   };
   World.borderPoint = function (a, b, px, py, rmin, rmax) {
-    const list = World.borders[a * 100 + b];
+    const list = World.borders[a * 1000 + b];
     if (!list || !list.length) return null;
-    for (let k = 0; k < 25; k++) {
+    for (let k = 0; k < 30; k++) {
       const i = list[Math.floor(Math.random() * list.length)];
       const x = (i % W) * T + T / 2, y = Math.floor(i / W) * T + T / 2;
       const d = Math.hypot(x - px, y - py);

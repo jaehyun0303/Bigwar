@@ -68,6 +68,7 @@
 
   // ------------------------------------------------------------ 지도
   let ownerCanvas = null;
+  const BASE = { 1: [200, 185, 140], 2: [80, 120, 60], 3: [50, 85, 40], 4: [100, 100, 100], 5: [110, 110, 115], 6: [100, 100, 100], 7: [120, 118, 105], 8: [150, 145, 135], 9: [90, 135, 65], 10: [60, 60, 60], 11: [210, 185, 130], 12: [235, 240, 245], 13: [125, 118, 108], 14: [40, 90, 35], 15: [140, 150, 120] };
   UI.ownerMap = function () {
     const Wd = G.World;
     if (ownerCanvas && !Wd.ownerDirty) return ownerCanvas;
@@ -77,11 +78,11 @@
     for (let i = 0; i < Wd.W * Wd.H; i++) {
       const t = Wd.tiles[i];
       let c;
-      if (t === TT.WATER) c = [22, 52, 85];
+      if (t === TT.WATER) { const d = Math.max(0.45, 1 + Wd.el[i] / 500); c = [22 * d, 52 * d, 88 * d]; }
       else {
         const o = S().provinces[Wd.prov[i]].owner;
-        const base = t === TT.FOREST ? [40, 75, 36] : t === TT.ROAD || t === TT.BUILD || t === TT.PLAZA || t === TT.BASE || t === TT.RUNWAY ? [95, 95, 95] : [70, 110, 60];
-        c = o >= 0 ? base.map((b, k) => b * 0.4 + cols[o][k] * 0.6) : base.map((b) => b * 0.8 + 40);
+        const base = BASE[t] || [70, 110, 60];
+        c = o >= 0 ? base.map((b, k) => b * 0.55 + cols[o][k] * 0.45) : base;
         const x = i % Wd.W, y = (i / Wd.W) | 0;
         if (x < Wd.W - 1 && y < Wd.H - 1) { const oo = (j) => S().provinces[Wd.prov[j]].owner; if (oo(i + 1) !== o || oo(i + Wd.W) !== o) c = [20, 20, 20]; }
       }
@@ -94,7 +95,7 @@
   UI.minimap = function () {
     const cv = $('minimap'), c = cv.getContext('2d'), C = G.Client, m = C.me, Wd = G.World;
     if (!m) return;
-    const sc = 2.2, cx = m.x / Wd.T, cy = m.y / Wd.T, R = cv.width / 2;
+    const air = m.vt && G.VEHICLES[m.vt].kind !== 'ground', sc = air ? 0.45 : 1.6, cx = m.x / Wd.T, cy = m.y / Wd.T, R = cv.width / 2;
     c.save();
     c.fillStyle = '#163450'; c.fillRect(0, 0, cv.width, cv.height);
     c.beginPath(); c.arc(R, R, R, 0, 7); c.clip();
@@ -135,12 +136,17 @@
     }
     for (const c of Wd.cities) {
       const p = S().provinces[c.id], n = Sim().N(p.owner), cap = n && n.capital === c.id;
-      c2.fillStyle = '#fff'; c2.beginPath(); c2.arc(c.x * s, c.y * s, cap ? 6 : 4, 0, 7); c2.fill();
+      c2.fillStyle = '#fff'; c2.beginPath(); c2.arc(c.x * s, c.y * s, cap ? 5 : 3, 0, 7); c2.fill();
       if (cap) { c2.strokeStyle = '#ffd700'; c2.lineWidth = 2; c2.stroke(); }
       if (UI.bmHover === c.id) { c2.strokeStyle = '#fff'; c2.lineWidth = 3; c2.beginPath(); c2.arc(c.x * s, c.y * s, 14, 0, 7); c2.stroke(); }
-      c2.font = 'bold 13px sans-serif'; c2.fillStyle = '#000'; c2.fillText(c.name, c.x * s + 1, c.y * s - 9); c2.fillStyle = '#fff'; c2.fillText(c.name, c.x * s, c.y * s - 10);
-      c2.font = '10px sans-serif'; c2.fillStyle = '#eee'; c2.fillText(n ? n.name : '무주지', c.x * s, c.y * s + 16);
+      if (cap || UI.bmHover === c.id) { c2.font = 'bold 12px sans-serif'; c2.fillStyle = '#000'; c2.fillText(c.name, c.x * s + 1, c.y * s - 7); c2.fillStyle = '#fff'; c2.fillText(c.name, c.x * s, c.y * s - 8); }
       if (p.control < 99 && n) { c2.fillStyle = '#300'; c2.fillRect(c.x * s - 15, c.y * s + 20, 30, 4); c2.fillStyle = p.control < 40 ? '#f44' : '#fc4'; c2.fillRect(c.x * s - 15, c.y * s + 20, (30 * p.control) / 100, 4); }
+    }
+    for (const n of Sim().alive()) {
+      const ps = Sim().provsOf(n.id);
+      if (!ps.length) continue;
+      const mx = ps.reduce((a, p) => a + Wd.cities[p.id].x, 0) / ps.length, my = ps.reduce((a, p) => a + Wd.cities[p.id].y, 0) / ps.length;
+      c2.font = 'bold ' + (12 + Math.min(8, ps.length)) + 'px sans-serif'; c2.lineWidth = 3; c2.strokeStyle = 'rgba(0,0,0,0.7)'; c2.strokeText(n.name, mx * s, my * s + 22); c2.fillStyle = n.color; c2.fillText(n.name, mx * s, my * s + 22);
     }
     const m = G.Client.me;
     if (m) { c2.fillStyle = '#ffd700'; c2.beginPath(); c2.arc((m.x / Wd.T) * s, (m.y / Wd.T) * s, 6, 0, 7); c2.fill(); c2.strokeStyle = '#000'; c2.lineWidth = 2; c2.stroke(); }
@@ -446,7 +452,7 @@
   UI.tabs.settings = function () {
     const C = G.Client;
     return '<h2>설정</h2><div class="grid2"><div class="card"><h3>조작</h3><label>마우스 감도 <input type="range" min="0.0005" max="0.006" step="0.0005" value="' + C.sens + '" data-c="sens"></label><label class="chk"><input type="checkbox" data-c="invert"' + (C.invert ? ' checked' : '') + '> 마우스 상하 반전</label><p class="hint">서버 하루 = ' + S().daySec + '초 · 다음 날까지 ' + Math.round(S().dayLeft || 0) + '초</p></div>' +
-      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅(Tab 채널 전환) · 휠 카메라 거리</p></div></div>';
+      '<div class="card"><h3>조작법</h3><p><b>보병</b>: WASD 이동 · Shift 달리기 · 마우스 조준/좌클릭 사격 · R 재장전 · 1~8/Q 무기 · E 탑승 · F 상호작용 · V 1/3인칭<br><b>지상 차량</b>: W/S 가속·후진 · A/D 조향 · 마우스 포탑 · 좌/우클릭 무장 · E 하차<br><b>헬기</b>: WASD 수평 이동 · Space/Ctrl 상승/하강 · 마우스 기수 방향 · 좌/우클릭/X 무장<br><b>반중력 전투기</b>: Space 상승 · Z 하강 (실속 없음, 공중 정지 가능)<br><b>반중력 장비 보유 국가 보병</b>: Space로 비행<br><b>전투기</b>: 마우스 또는 W/S 피치 · A/D 롤 · Q/E 러더 · Shift/Ctrl 추력 · 좌클릭 기관포 · 우클릭 미사일 · Space 폭탄/3번 무장 · G 비상 탈출 · V 조종석 시점<br>활주로에서 출고 → Shift로 추력 → 이륙 속도에서 S(또는 마우스 아래)로 기수 들기<br>Tab 국가 · K 작전 지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅(Tab 채널 전환) · 휠 카메라 거리</p></div></div>';
   };
 
   // ------------------------------------------------------------ 대화창
@@ -472,7 +478,7 @@
     let h = '<h2>' + e(pr.name) + ' 군 병기창 · 비행장</h2>';
     if (!n || pr.owner !== n.id) return UI.modal(h + '<p class="warn">소속 국가의 병기창이 아닙니다.</p>', 'armory');
     const rk = n.leaderPid === p.id ? 99 : p.rank;
-    const wr = { pistol: 0, shotgun: 0, rifle: 0, smg: 1, ar: 2, lmg: 3, sniper: 4, rpg: 4 };
+    const wr = G.WEAPON_RANK;
     h += '<div class="card"><h3>개인 화기 지급</h3>' + G.PERSONAL_WEAPONS.map((w) => '<div>' + e(G.WEAPONS[w].name) + ' (' + G.RANKS[wr[w]].name + '+) ' + (p.weapons.includes(w) ? '✅ 보유' : !Sim().weaponAvail(n, w) ? '🔒 미개발' : btn('getW', w, '수령', rk < wr[w])) + '</div>').join('') + '</div>';
     h += '<div class="card"><h3>장비 출고 (국가 재고 차감) — 전투기는 활주로에 배치됩니다</h3>' + G.MIL_VEHICLES.map((k) => {
       const d = G.VEHICLES[k], st = d.units.reduce((s, u) => s + (n.stock[u] || 0), 0);
