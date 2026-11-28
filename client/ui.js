@@ -130,7 +130,7 @@
   UI.openBigmap = function () { $('bigmap').classList.remove('hidden'); UI.drawBigmap(); };
   UI.drawBigmap = function () {
     const Wd = G.World, cv = $('bigmapc'), c2 = cv.getContext('2d');
-    const size = Math.min(innerWidth - 380, innerHeight - 80);
+    const size = G.Client && G.Client.touch || innerWidth < 760 ? Math.min(innerWidth - 24, innerHeight - 24) : Math.min(innerWidth - 380, innerHeight - 80);
     cv.width = cv.height = size;
     const s = size / Wd.W;
     UI.bmScale = s;
@@ -570,12 +570,14 @@
   document.addEventListener('focusout', () => { UI.editing = false; });
   addEventListener('load', () => {
     const bm = $('bigmapc');
-    bm.addEventListener('mousemove', (ev) => {
+    const bmPick = (ev) => {
       const r = bm.getBoundingClientRect(), s = UI.bmScale || 1;
       const tx = Math.floor((ev.clientX - r.left) / s), ty = Math.floor((ev.clientY - r.top) / s);
       if (tx < 0 || ty < 0 || tx >= G.World.W || ty >= G.World.H) return;
       const id = G.World.prov[ty * G.World.W + tx];
       if (id !== UI.bmHover) { UI.bmHover = id; UI.drawBigmap(); }
-    });
+    };
+    bm.addEventListener('mousemove', bmPick);
+    bm.addEventListener('pointerdown', bmPick);
   });
 })();

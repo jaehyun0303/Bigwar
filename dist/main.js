@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 
 const G = window.G, W = () => G.World;
-const C = (G.Client = { snaps: [], ents: new Map(), projs: new Map(), me: null, offset: null, keys: {}, mouse: { l: false, r: false, m: false }, yaw: 0, pitch: -0.12, camDist: 4.5, fp: false, stick: [0, 0], locked: false, built: false, pid: null, sens: 0.0022, invert: false, lastSnapAt: 0, quality: 1 });
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+const C = (G.Client = { touch: IS_TOUCH, snaps: [], ents: new Map(), projs: new Map(), me: null, offset: null, keys: {}, mouse: { l: false, r: false, m: false }, yaw: 0, pitch: -0.12, camDist: 4.5, fp: false, stick: [0, 0], locked: false, built: false, pid: null, sens: 0.0022, invert: false, lastSnapAt: 0, quality: 1 });
 const $ = (id) => document.getElementById(id);
 const toThree = (x, y, z, v) => (v || new THREE.Vector3()).set(x, z, y);
 
 // ============================================================ 렌더러
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, IS_TOUCH ? 1 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -31,7 +32,7 @@ scene.fog = new THREE.Fog(0xb4c4d4, 2500, 26000);
 scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x4a4535, 1.1));
 const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 1, far: 1200 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
@@ -135,7 +136,8 @@ function buildWorld(seed) {
     $('loading').classList.add('hidden');
     $('title').classList.add('hidden');
     $('hud').classList.remove('hidden');
-    G.UI.toast('클릭해서 마우스를 잠그세요. Tab: 국가 · K: 작전 지휘 · M: 지도 · E: 탑승 · F: 청사/병기창/암시장', 'info');
+    if (C.touch) { $('clickhint').style.display = 'none'; G.UI.toast('왼쪽 조이스틱: 이동 · 오른쪽 화면 드래그: 시점 · 오른쪽 버튼: 사격/탑승 · 위 메뉴: 국가/지휘/지도', 'info'); }
+    else G.UI.toast('클릭해서 마우스를 잠그세요. Tab: 국가 · K: 작전 지휘 · M: 지도 · E: 탑승 · F: 청사/병기창/암시장', 'info');
   }, 30);
 }
 
@@ -236,7 +238,7 @@ function disposeGroup(g) {
 function updateChunks(px, py) {
   const Wd = W(), CH = world.CH, NC = Wd.W / CH, cs = CH * Wd.T;
   const ccx = Math.floor(px / cs), ccy = Math.floor(py / cs);
-  const R = 2, RD = 1;
+  const R = C.touch ? 1 : 2, RD = 1;
   let best = null, bd = 1e9;
   for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
     const x = ccx + dx, y = ccy + dy;
@@ -626,8 +628,8 @@ function updateEntities(now) {
 
 // ============================================================ 입력
 const view = renderer.domElement;
-view.addEventListener('click', () => { if (!G.UI.anyOpen() && C.built) view.requestPointerLock(); });
-document.addEventListener('pointerlockchange', () => { C.locked = document.pointerLockElement === view; $('clickhint').style.display = C.locked || !C.built ? 'none' : 'block'; });
+view.addEventListener('click', () => { if (!C.touch && !G.UI.anyOpen() && C.built) view.requestPointerLock(); });
+document.addEventListener('pointerlockchange', () => { if (C.touch) return; C.locked = document.pointerLockElement === view; $('clickhint').style.display = C.locked || !C.built ? 'none' : 'block'; });
 document.addEventListener('mousemove', (e) => {
   if (!C.locked) return;
   const inJet = C.me && C.me.vt && G.VEHICLES[C.me.vt].kind === 'jet';
@@ -647,7 +649,7 @@ addEventListener('keydown', (e) => {
   const tag = e.target.tagName;
   const chatIn = $('chatin');
   if (e.target === chatIn) {
-    if (e.key === 'Enter') { const v = chatIn.value.trim(); if (v) G.Net.send({ t: 'chat', msg: v, ch: C.chatCh }); chatIn.value = ''; chatIn.blur(); chatIn.classList.add('hidden'); view.requestPointerLock(); }
+    if (e.key === 'Enter') { const v = chatIn.value.trim(); if (v) G.Net.send({ t: 'chat', msg: v, ch: C.chatCh }); chatIn.value = ''; chatIn.blur(); chatIn.classList.add('hidden'); if (!C.touch) view.requestPointerLock(); }
     else if (e.key === 'Escape') { chatIn.blur(); chatIn.classList.add('hidden'); }
     else if (e.key === 'Tab') { e.preventDefault(); C.chatCh = C.chatCh === 'nation' ? 'all' : 'nation'; chatIn.placeholder = C.chatCh === 'nation' ? '[국가 채널]' : '[전체 채널]'; }
     return;
@@ -725,8 +727,9 @@ function sendInput(dt) {
   const k = C.keys;
   const inJet = C.me.vt && G.VEHICLES[C.me.vt].kind === 'jet';
   if (inJet) { C.stick[0] *= 1 - dt * 1.5; C.stick[1] *= 1 - dt * 1.5; }
-  const sp = G.clamp(C.stick[0] + (k.KeyS ? 1 : 0) - (k.KeyW ? 1 : 0), -1, 1);
-  const sr = G.clamp(C.stick[1] + (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), -1, 1);
+  const ts = C.touch && C.tstick ? C.tstick : null;
+  const sp = G.clamp(C.stick[0] + (ts ? ts[0] : (k.KeyS ? 1 : 0) - (k.KeyW ? 1 : 0)), -1, 1);
+  const sr = G.clamp(C.stick[1] + (ts ? ts[1] : (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0)), -1, 1);
   const sy = (k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0);
   G.Net.send({
     t: 'in', k: { w: !!k.KeyW, a: !!k.KeyA, s: !!k.KeyS, d: !!k.KeyD, shift: !!(k.ShiftLeft || k.ShiftRight), ctrl: !!(k.ControlLeft || k.ControlRight || k.KeyC), space: !!k.Space, z: !!k.KeyZ },
@@ -973,3 +976,115 @@ if (!LOCAL) {
   $('lpass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin('login'); });
 }
 
+
+// ============================================================ 모바일 터치 조작
+if (C.touch) (function () {
+  const root = document.createElement('div');
+  root.id = 'touch';
+  root.innerHTML = `
+    <div id="tc-menu">
+      <button data-k="nation">국가</button><button data-k="command">지휘</button><button data-k="tech">테크</button>
+      <button data-k="career">내정보</button><button data-k="missions">임무</button><button data-k="map">지도</button><button data-k="chat">채팅</button>
+    </div>
+    <div id="tc-stick"><div id="tc-knob"></div></div>
+    <div id="tc-look"></div>
+    <div id="tc-btns">
+      <button class="tb big" data-hold="f1" id="tb-fire">사격</button>
+      <button class="tb" data-hold="f2" id="tb-f2">무장2</button>
+      <button class="tb" data-hold="f3" id="tb-f3">무장3</button>
+      <button class="tb" data-hold="f4" id="tb-f4">무장4</button>
+      <button class="tb" data-hold="Space" id="tb-up">점프</button>
+      <button class="tb" data-hold="KeyZ" id="tb-down">하강</button>
+      <button class="tb" data-hold="ShiftLeft" id="tb-thr">추력+</button>
+      <button class="tb" data-hold="ControlLeft" id="tb-thrd">추력−</button>
+      <button class="tb" data-tap="enter" id="tb-enter">탑승</button>
+      <button class="tb" data-tap="use" id="tb-use">상호</button>
+      <button class="tb" data-tap="reload" id="tb-reload">장전</button>
+      <button class="tb" data-tap="next" id="tb-next">무기</button>
+      <button class="tb" data-toggle="ShiftLeft" id="tb-run">달리기</button>
+      <button class="tb" data-tap="view" id="tb-view">시점</button>
+    </div>`;
+  document.body.appendChild(root);
+  C.locked = true;
+  C.tstick = [0, 0];
+  const stick = $('tc-stick'), knob = $('tc-knob');
+  let sid = null, sc = null;
+  const setStick = (dx, dy) => {
+    const r = 55, l = Math.hypot(dx, dy), k = l > r ? r / l : 1;
+    knob.style.transform = 'translate(' + dx * k + 'px,' + dy * k + 'px)';
+    const nx = (dx * k) / r, ny = (dy * k) / r;
+    C.tstick = [ny, nx];
+    C.keys.KeyW = ny < -0.35; C.keys.KeyS = ny > 0.35; C.keys.KeyA = nx < -0.35; C.keys.KeyD = nx > 0.35;
+  };
+  stick.addEventListener('pointerdown', (e) => { sid = e.pointerId; sc = { x: e.clientX, y: e.clientY }; stick.setPointerCapture(sid); Audio.init(); e.preventDefault(); });
+  stick.addEventListener('pointermove', (e) => { if (e.pointerId === sid) setStick(e.clientX - sc.x, e.clientY - sc.y); });
+  const endStick = (e) => { if (e.pointerId !== sid) return; sid = null; setStick(0, 0); C.keys.KeyW = C.keys.KeyS = C.keys.KeyA = C.keys.KeyD = false; };
+  stick.addEventListener('pointerup', endStick); stick.addEventListener('pointercancel', endStick);
+  // 시점/조준 드래그 (전투기에서는 조종간)
+  const look = $('tc-look');
+  let lid = null, lp = null;
+  look.addEventListener('pointerdown', (e) => { lid = e.pointerId; lp = { x: e.clientX, y: e.clientY }; look.setPointerCapture(lid); e.preventDefault(); });
+  look.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== lid) return;
+    const dx = e.clientX - lp.x, dy = e.clientY - lp.y;
+    lp = { x: e.clientX, y: e.clientY };
+    const inJet = C.me && C.me.vt && G.VEHICLES[C.me.vt].kind === 'jet';
+    if (inJet) { C.stick[0] = G.clamp(C.stick[0] + dy * 0.012, -1, 1); C.stick[1] = G.clamp(C.stick[1] + dx * 0.012, -1, 1); }
+    else { C.yaw += dx * 0.0065; C.pitch = G.clamp(C.pitch - dy * 0.0055 * (C.invert ? -1 : 1), -1.35, 1.2); }
+  });
+  const endLook = (e) => { if (e.pointerId === lid) lid = null; };
+  look.addEventListener('pointerup', endLook); look.addEventListener('pointercancel', endLook);
+  // 버튼
+  root.querySelectorAll('[data-hold]').forEach((b) => {
+    const on = (v) => (e) => {
+      e.preventDefault();
+      const k = b.dataset.hold;
+      if (k === 'f1') C.mouse.l = v; else if (k === 'f2') C.mouse.r = v; else if (k === 'f3') C.keys.KeyX = v; else if (k === 'f4') C.keys.KeyR = v; else C.keys[k] = v;
+      b.classList.toggle('on', v);
+    };
+    b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); on(true)(e); Audio.init(); });
+    b.addEventListener('pointerup', on(false)); b.addEventListener('pointercancel', on(false));
+  });
+  root.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); const k = b.dataset.toggle; C.keys[k] = !C.keys[k]; b.classList.toggle('on', C.keys[k]); }));
+  root.querySelectorAll('[data-tap]').forEach((b) => b.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const t = b.dataset.tap;
+    if (t === 'enter') G.Net.act('enter');
+    else if (t === 'use') useKey();
+    else if (t === 'reload') G.Net.act('reload');
+    else if (t === 'next') { const p = G.S.player; G.Net.act('weapon', { v: (p.cur + 1) % p.weapons.length }); }
+    else if (t === 'view') C.fp = !C.fp;
+  }));
+  root.querySelectorAll('#tc-menu button').forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.k, UI = G.UI;
+    if (k === 'map') { const bm = $('bigmap'); if (bm.classList.contains('hidden')) UI.openBigmap(); else bm.classList.add('hidden'); }
+    else if (k === 'chat') { const ci = $('chatin'); ci.classList.remove('hidden'); ci.focus(); }
+    else if (UI.open && UI.tab === k) UI.closeAll(); else UI.openPanel(k);
+  }));
+  // 상황별 버튼 표시 (0.25초마다)
+  setInterval(() => {
+    const me = C.me;
+    root.style.display = C.built && me ? 'block' : 'none';
+    if (!me) return;
+    const d = me.vt ? G.VEHICLES[me.vt] : null, kind = d ? d.kind : 'foot';
+    const show = (id, v) => { $(id).style.display = v ? '' : 'none'; };
+    const nw = d ? (me.ws || []).length : 0;
+    show('tb-f2', nw > 1); show('tb-f3', nw > 2); show('tb-f4', nw > 3);
+    if (d && me.ws) { $('tb-fire').textContent = G.WEAPONS[me.ws[0]] ? G.WEAPONS[me.ws[0]].name.slice(0, 5) : '사격'; ['tb-f2', 'tb-f3', 'tb-f4'].forEach((id, i) => { if (me.ws[i + 1]) $(id).textContent = G.WEAPONS[me.ws[i + 1]].name.slice(0, 5); }); }
+    else $('tb-fire').textContent = '사격';
+    show('tb-up', kind === 'foot' ? !!(G.S.nations[G.S.player.nation] && G.Sim.eff(G.S.nations[G.S.player.nation]).fly) : kind === 'heli' || (d && (d.vtol || d.sub)));
+    $('tb-up').textContent = kind === 'foot' ? '비행' : d && d.sub ? '부상' : '상승';
+    show('tb-down', kind === 'heli' || (d && (d.vtol || d.sub)));
+    $('tb-down').textContent = d && d.sub ? '잠항' : '하강';
+    $('tb-down').dataset.hold = kind === 'heli' ? 'ControlLeft' : 'KeyZ';
+    show('tb-thr', kind === 'jet'); show('tb-thrd', kind === 'jet');
+    show('tb-reload', kind === 'foot'); show('tb-next', kind === 'foot'); show('tb-run', kind === 'foot');
+    $('tb-enter').textContent = d ? (kind === 'jet' ? '탈출' : kind === 'ship' ? '하선' : '하차') : '탑승';
+    const np = kind === 'foot' ? nearPoints() : {};
+    show('tb-use', !!(np.hq || np.armory || np.shop));
+    $('tc-menu').style.display = G.UI.anyOpen() ? 'none' : '';
+  }, 250);
+  // 세로 화면 안내
+  const orient = () => { const p = innerHeight > innerWidth; document.body.classList.toggle('portrait', p); };
+  addEventListener('resize', orient); orient();
+})();
