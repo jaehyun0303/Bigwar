@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>BIGWAR — 오픈월드 전쟁 시뮬레이터</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="hud-tl"><div id="hud-date"></div><div id="hud-loc"></div><div id="hud-missions"></div></div>
+    <canvas id="minimap" width="200" height="200"></canvas>
+    <div id="hud-bl">
+      <div class="hpwrap"><div id="hpbar"></div></div>
+      <div id="hud-money"></div>
+      <div id="hud-rank"></div>
+      <div id="hud-wanted"></div>
+    </div>
+    <div id="hud-br"><div id="hud-weapon"></div></div>
+    <div id="hud-help">Tab 국가 · T 테크 · C 내정보 · J 임무 · M 지도 · E 탑승 · F 상호작용 · P 일시정지</div>
+    <div id="prompt"></div>
+    <div id="pausebadge">일시정지 (P)</div>
+  </div>
+  <div id="toasts"></div>
+
+  <div id="panel" class="hidden">
+    <div id="panel-tabs"></div>
+    <div id="panel-body"></div>
+  </div>
+  <div id="modal" class="hidden"><div id="modal-body"></div></div>
+  <div id="bigmap" class="hidden"><canvas id="bigmapc"></canvas><div id="bigmapinfo"></div><button class="close" data-a="close">✕</button></div>
+  <div id="title"></div>
+
+  <script src="js/util.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/sim.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
