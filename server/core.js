@@ -111,7 +111,7 @@ function snapFor(p, lastTm) {
   }
   for (const v of RT.vehicles) {
     const air = v.d.kind !== 'ground' && v.d.kind !== 'ship';
-    const R = air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
+    const R = v.fortress ? 9000 : air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
     if (Math.abs(v.x - cx) > R || Math.abs(v.y - cy) > R) continue;
     const q = v.q ? [r2(v.q.x * 100) / 100, r2(v.q.y * 100) / 100, r2(v.q.z * 100) / 100, r2(v.q.w * 100) / 100] : null;
     e.push(['v', v.id, v.vt, r1(v.x), r1(v.y), r1(v.z), r2(v.yaw), r2(v.pitch), r2(v.roll), r2(v.turret), r2(v.gunPitch), r2(v.hp / v.maxHp), v.fac === null ? -1 : v.fac, (v.driver ? 1 : 0) | (v.ai ? 2 : 0) | (v.flight ? 4 : 0) | (v.hitT > 0 ? 8 : 0), r1(v.spd), v.color, q, v.driver && v.driver.name ? v.driver.name : v.flight ? '#' + v.flight + '-' + v.slot : '']);
@@ -281,7 +281,27 @@ const ACTS = {
   allyLeave(p) { const n = leaderN(p); if (!n) return '국가 원수만 가능합니다.'; Sim.leaveAlliance(n); },
   allyCall(p, a) { const n = leaderN(p), al = n && Sim.allianceOf(n.id), e = G.S.nations[+a.v]; if (!al || !e) return '오류'; let k = 0; for (const m of al.members) { const x = Sim.N(m); if (m !== n.id && !Sim.atWar(m, e.id) && !x.leaderPid) { Sim.declareWar(x, e, '(' + al.name + ' 참전 요청)', true); k++; } } return k ? null : '참전할 수 있는 동맹국이 없습니다.'; },
   expedition(p) { const n = leaderN(p); if (!n) return '국가 원수만 가능합니다.'; if (!n.techs.spc_xeno) return '우주 개발 → 외계 문명 접촉 기술이 필요합니다.'; if (Sim.alien().fallen) return '외계 제국은 이미 몰락했습니다.'; n.expedition = !n.expedition; Sim.log(n.expedition ? '🚀 ' + n.name + '이(가) ' + Sim.alien().name + '에 대한 우주 원정을 개시했습니다!' : '🛰 ' + n.name + '이(가) 우주 원정을 중단했습니다.', 'major', Sim.alive().map((x) => x.id)); },
-  strike(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; return Sim.missileStrike(n, pr); },
+  strike(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; return Sim.missileStrike(n, pr, a.u); },
+  orbit(p, a) {
+    const n = P.nation(p), c = nearCity(p, 'armory', 60, true), h = p._e;
+    if (!n || !c) return '자국 병기창에서만 궤도 발사할 수 있습니다.';
+    if (h.veh) return '도보 상태에서만 가능합니다.';
+    const F = RT.fortressState();
+    if (!F) return '외계 제국은 이미 몰락했습니다.';
+    if (F.down) return '궤도 요새가 파괴되어 재건 중입니다. (' + (30 - (G.S.day - F.downDay)) + '일 후)';
+    if (!n.techs.spc_xeno) return '우주 개발 → 외계 문명 접촉 기술이 필요합니다.';
+    const d = G.VEHICLES.spacefighter;
+    if (n.leaderPid !== p.id && p.rank < d.rank) return G.RANKS[d.rank].name + ' 이상만 사용할 수 있습니다.';
+    if ((n.stock.u_spacefighter || 0) < 1) return '우주 전투기 재고가 없습니다. (생산 필요)';
+    n.stock.u_spacefighter -= 1;
+    const ang = Math.random() * 6.28;
+    const v = RT.mkVehicle('spacefighter', F.x + Math.cos(ang) * 3500, F.y + Math.sin(ang) * 3500, ang + Math.PI, p.nation, a.lo, n);
+    v.z = F.z - 300; v.spd = 320; v.thr = 0.7; RT.setEuler(v);
+    v.unit = 'u_spacefighter'; v.keep = true;
+    h.x = v.x; h.y = v.y; h.z = v.z;
+    RT.enterVehicle(h, v);
+    G.Net.notify(p.id, '🚀 궤도 발사! 외계 궤도 요새가 전방에 있습니다. 갑판에 착륙(속도 줄이고 F)하거나 포탑·코어를 공격하세요.', 'major');
+  },
   jugg(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; if ((n.stock.u_juggernaut || 0) < 1) return '저거넛 캐논이 없습니다. (테크: 저거넛 캐논 → 생산)'; pr._jugg = true; Sim.nuke(n, pr); return null; },
   appoint(p, a) { return P.appoint(p, a.post, a.v); },
   // 작전 지휘
@@ -342,6 +362,7 @@ ACTS.admin = function (p, a) {
     case 'war': { const t = G.S.nations[+v]; if (!n || !t || t === n) return '대상 오류'; Sim.declareWar(n, t, '(관리자)'); return; }
     case 'peace': { const w = G.S.wars.find((x) => n && ((x.a === n.id && x.b === +v) || (x.b === n.id && x.a === +v))); if (w) Sim.makePeace(w, '(관리자)'); return; }
     case 'unwanted': p.wanted = {}; return say('수배 해제');
+    case 'fort': { const F = RT.fortressState(); if (!F) return say('외계 제국 없음'); if (F.down) { F.down = false; F.turrets = 10; F.core = true; } if (h.veh) RT.exitVehicle(h.veh); h.x = F.x + 200; h.y = F.y; h.z = F.z + G.FORTRESS.deck; h.air = false; h.protect = RT.t + 8; return say('궤도 요새 갑판으로 이동'); }
     case 'alien': { const A = Sim.alien(); A.hp = 1; if (n) { n.techs.spc_xeno = true; n.expedition = true; n.stock.u_spacecruiser = (n.stock.u_spacecruiser || 0) + 5; } Sim.space(); return say('외계 제국 몰락 처리'); }
     case 'ufo': { if (!h) return; const a = Math.random() * 6.28, u = RT.mkVehicle('ufo', h.x + Math.cos(a) * 900, h.y + Math.sin(a) * 900, a + Math.PI, -7, 'aa', null); u.ai = 'mil'; u.z = G.World.surface(u.x, u.y) + 300; u.spd = 200; u.objective = { x: h.x, y: h.y }; RT.setEuler(u); return say('외계 전투정 소환'); }
     case 'days': { const k = G.clamp(+v || 1, 1, 500); for (let i = 0; i < k; i++) Sim.day(false); return say(k + '일 진행 (D+' + G.S.day + ')'); }

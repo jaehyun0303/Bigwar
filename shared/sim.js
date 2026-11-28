@@ -430,13 +430,14 @@
     return true;
   };
 
-  Sim.missileStrike = function (att, prov) {
-    const k = ['u_cm', 'u_bm', 'u_orbital'].find((u) => (att.stock[u] || 0) >= 1);
+  Sim.STRIKE_UNITS = ['u_cm', 'u_bm', 'u_hyper', 'u_orbital'];
+  Sim.missileStrike = function (att, prov, want) {
+    const k = want && Sim.STRIKE_UNITS.includes(want) ? ((att.stock[want] || 0) >= 1 ? want : null) : Sim.STRIKE_UNITS.find((u) => (att.stock[u] || 0) >= 1);
     const tgt = Sim.N(prov.owner);
     if (!k || !tgt) return '사용 가능한 미사일이 없습니다. (순항/탄도 미사일·궤도 폭격 생산 필요)';
     att.stock[k] -= 1;
     const U = G.UNITS[k], teff = Sim.eff(tgt);
-    if (k !== 'u_orbital' && Math.random() < Math.min(0.6, Sim.power(tgt).aa / 30000 + teff.nukeDef * 0.3)) { Sim.log('🛡 ' + tgt.name + '이(가) ' + att.name + '의 ' + U.name + '을(를) 요격했습니다.', 'war', [att.id, tgt.id]); return null; }
+    if (k !== 'u_orbital' && Math.random() < (k === 'u_hyper' ? 0.15 : 1) * Math.min(0.6, Sim.power(tgt).aa / 30000 + teff.nukeDef * 0.3)) { Sim.log('🛡 ' + tgt.name + '이(가) ' + att.name + '의 ' + U.name + '을(를) 요격했습니다.', 'war', [att.id, tgt.id]); return null; }
     prov.control -= U.strike * 0.25; prov.infra = Math.max(0.5, prov.infra - U.strike / 400);
     Sim.attrit(tgt, U.strike / 6000); tgt.stabMod -= 2;
     Sim.log('🚀 ' + att.name + '의 ' + U.name + '이(가) ' + prov.name + '을(를) 타격했습니다!', 'war', [att.id, tgt.id]);

@@ -95,7 +95,11 @@
     const p = me(), m = G.Client.me, S0 = S();
     if (!p || !m || m.dead) return null;
     let o = null;
-    if (p.missions.length) {
+    const A = S0.alien, F = A && !A.fallen && A.fortress, er = G.Client.ents.get(m.v || m.e);
+    if (F && !F.down && er && er.pos && er.pos.z > 3000 && Math.hypot(er.pos.x - F.x, er.pos.y - F.y) < 8000) {
+      o = { title: '👽 외계 궤도 요새 공략 — 포탑 ' + F.turrets + '/10 · 코어 ' + (F.core ? '건재' : '파괴'), target: { x: F.x, y: F.y, z: F.z + 60 }, where: A.name + ' 궤도 요새 중앙 코어', hint: '갑판 테두리의 포탑을 제거하고 중앙 코어(녹색 구체)를 파괴하세요. 코어 파괴 시 제국 전력 -35%와 막대한 보상. 갑판 밖으로 걸어나가면 추락합니다.' };
+    }
+    else if (p.missions.length) {
       const ms = p.missions[UI.trackIdx % p.missions.length];
       o = { mission: true, title: ms.title + (ms.need ? ' (' + ms.have + '/' + ms.need + ')' : '') };
       if (ms.type === 'kill') {
@@ -186,6 +190,8 @@
       const air = r.type === 'v' && G.VEHICLES[r.vt].kind !== 'ground';
       c.fillRect(x - (air ? 2.5 : 1.5), y - (air ? 2.5 : 1.5), air ? 5 : 3, air ? 5 : 3);
     }
+    { const A = S().alien, F = A && !A.fallen && A.fortress;
+      if (F && !F.down) { const x = R + (F.x / Wd.T - cx) * sc, y = R + (F.y / Wd.T - cy) * sc, rr = Math.max(4, (G.FORTRESS.r / Wd.T) * sc); c.strokeStyle = '#c070ff'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, rr, 0, 7); c.stroke(); } }
     const ob = UI.objective();
     if (ob && ob.target) {
       let tx = R + (ob.target.x / Wd.T - cx) * sc, ty = R + (ob.target.y / Wd.T - cy) * sc;
@@ -229,6 +235,8 @@
       const mx = ps.reduce((a, p) => a + Wd.cities[p.id].x, 0) / ps.length, my = ps.reduce((a, p) => a + Wd.cities[p.id].y, 0) / ps.length;
       c2.font = 'bold ' + (12 + Math.min(8, ps.length)) + 'px sans-serif'; c2.lineWidth = 3; c2.strokeStyle = 'rgba(0,0,0,0.7)'; c2.strokeText(n.name, mx * s, my * s + 22); c2.fillStyle = n.color; c2.fillText(n.name, mx * s, my * s + 22);
     }
+    { const A = S().alien, F = A && !A.fallen && A.fortress;
+      if (F && !F.down) { const x = (F.x / Wd.T) * s, y = (F.y / Wd.T) * s; c2.strokeStyle = '#c070ff'; c2.lineWidth = 3; c2.beginPath(); c2.arc(x, y, 12, 0, 7); c2.stroke(); c2.font = 'bold 13px sans-serif'; c2.fillStyle = '#e0b0ff'; c2.fillText('👽 외계 궤도 요새 (고도 15km)', x, y - 18); } }
     const m = G.Client.me;
     if (m) { c2.fillStyle = '#ffd700'; c2.beginPath(); c2.arc((m.x / Wd.T) * s, (m.y / Wd.T) * s, 6, 0, 7); c2.fill(); c2.strokeStyle = '#000'; c2.lineWidth = 2; c2.stroke(); }
     const id = UI.bmHover, info = $('bigmapinfo');
@@ -511,8 +519,10 @@
       Sim().provsOf(n.id).forEach((p) => G.World.adj[p.id].forEach((q) => { if (S0.provinces[q].owner === -1 && !ann.includes(q)) ann.push(q); }));
       const pw = Sim().power(n);
       const enemyProvs = S0.provinces.filter((p) => p.owner >= 0 && Sim().atWar(n.id, p.owner));
-      const msl = ['u_cm', 'u_bm', 'u_orbital'].map((u) => Math.floor(n.stock[u] || 0)), jg = Math.floor(n.stock.u_juggernaut || 0);
-      h += '<div class="grid2"><div class="card"><h3>🚀 전략 타격 (순항 ' + msl[0] + ' · 탄도 ' + msl[1] + ' · 궤도 ' + msl[2] + ')</h3>' + (enemyProvs.length && msl.some((x) => x > 0) ? enemyProvs.map((p) => btn('strike', p.id, '🚀 ' + e(p.name))).join('') : '<p class="hint">' + (enemyProvs.length ? '미사일이 없습니다. 미사일 테크(순항/탄도)를 연구하고 군수 탭에서 생산하세요.' : '교전 중인 적이 없습니다.') + '</p>') + '</div>';
+      const SU = ['u_cm', 'u_bm', 'u_hyper', 'u_orbital'], msl = SU.map((u) => Math.floor(n.stock[u] || 0)), jg = Math.floor(n.stock.u_juggernaut || 0);
+      if (!SU.includes(UI.strikeU) || !msl[SU.indexOf(UI.strikeU)]) UI.strikeU = SU.find((u, i) => msl[i] > 0) || 'u_cm';
+      const SN = { u_cm: '순항', u_bm: '탄도', u_hyper: '극초음속', u_orbital: '궤도' };
+      h += '<div class="grid2"><div class="card"><h3>🚀 전략 타격</h3><div>' + SU.map((u, i) => btn('strikeU', u, (UI.strikeU === u ? '▶ ' : '') + SN[u] + ' ' + msl[i], msl[i] < 1)).join('') + '</div><p class="hint">순항: 저고도 지형추종 · 탄도: 고각 낙하 · 극초음속: 요격 거의 불가 · 궤도: 요격 불가·최강. 대상 지역 클릭 → 발사</p>' + (enemyProvs.length && msl.some((x) => x > 0) ? enemyProvs.map((p) => btn('strike', p.id, '🚀 ' + e(p.name))).join('') : '<p class="hint">' + (enemyProvs.length ? '미사일이 없습니다. 미사일 테크(순항/탄도)를 연구하고 군수 탭에서 생산하세요.' : '교전 중인 적이 없습니다.') + '</p>') + '</div>';
       h += '<div class="card"><h3>⚡ 저거넛 캐논 (보유 ' + jg + ')</h3>' + (jg && enemyProvs.length ? enemyProvs.map((p) => btn('jugg', p.id, '⚡ ' + e(p.name), false, 'danger')).join('') + '<p class="warn">수소폭탄보다 강력. 도시가 증발합니다.</p>' : '<p class="hint">미래 과학 → 저거넛 캐논 연구 후 생산</p>') + '</div></div>';
       h += '<div class="grid2"><div class="card"><h3>무주지 병합 ($6,000)</h3>' + (ann.length ? ann.map((q) => btn('annex', q, e(S0.provinces[q].name) + ' 병합')).join('') : '<p class="hint">인접 무주지 없음</p>') + '</div><div class="card"><h3>☢ 핵 공격 (보유 ' + pw.nukes + ')</h3>';
       if (pw.nukes > 0) h += S0.provinces.filter((p) => p.owner >= 0 && Sim().atWar(n.id, p.owner)).map((p) => btn('nuke', p.id, '☢ ' + e(p.name), false, 'danger')).join('') + '<p class="warn">전 세계 관계 악화 · 안정도 하락</p>';
@@ -563,7 +573,7 @@
     h += '<div class="card"><h3>기술 · 재고</h3>' + btn('adm', 'tech:nofut', '현대 기술 전부') + btn('adm', 'tech:all', '미래 기술까지 전부') + '<br><select id="adm-tech" data-op="tech">' + opt(G.TECHS.map((t) => [t.id, '[' + G.BRANCHES[t.br].name + '] ' + t.name])) + '</select> ' + btn('admSel', 'adm-tech', '해금 (선행 포함)');
     h += '<br><select id="adm-unit">' + opt(G.UNIT_ORDER.map((u) => [u, G.UNITS[u].name])) + '</select> <input id="adm-cnt" type="number" value="10" min="1" style="width:70px"> ' + btn('admStock', '', '재고 지급') + '</div>';
     h += '<div class="card"><h3>국가 · 외교</h3><select id="adm-nat">' + nats + '</select><br>' + btn('admNat', 'join', '이 국가 소속') + btn('admNat', 'war', '선전포고') + btn('admNat', 'peace', '강화') + '<br>' + btn('adm', 'leader:', '내 국가의 지도자 되기');
-    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + btn('adm', 'ufo:', '외계 전투정') + '<h3>우주</h3>' + btn('adm', 'alien:', '외계 제국 몰락 (미래 과학 해금)') + '</div>';
+    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + btn('adm', 'ufo:', '외계 전투정') + '<h3>우주</h3>' + btn('adm', 'fort:', '👽 궤도 요새 갑판으로 이동') + btn('adm', 'alien:', '외계 제국 몰락 (미래 과학 해금)') + '</div>';
     h += '<div class="card"><h3>시간</h3>' + btn('adm', 'days:1', '+1일') + btn('adm', 'days:10', '+10일') + btn('adm', 'days:100', '+100일') + '<br><label>하루 길이(초) <input id="adm-ds" type="number" value="' + S().daySec + '" style="width:80px"></label> ' + btn('admDs', '', '적용') + '</div></div>';
     return h;
   };
@@ -605,6 +615,8 @@
       const noPort = d.kind === 'ship' && !d.grav && !G.World.cities[cid].port;
       return '<div>' + (d.kind === 'ship' ? '⚓ ' : '') + e(d.name) + ' — 재고 ' + Math.floor(st) + ' · ' + G.RANKS[d.rank].name + '+' + lo + (noPort ? ' <small>(항구 없음)</small>' : '') + ' ' + btn('reqV', k, d.kind === 'ship' ? '출항' : '출고', st < 1 || rk < d.rank || noPort) + '</div>';
     }).join('') + '</div>' + btn('heal', '', '탄약 보급 및 치료');
+    { const A = S().alien, sf = Math.floor(n.stock.u_spacefighter || 0);
+      if (A && !A.fallen) h += '<div class="card"><h3>🌌 궤도 발사 — ' + e(A.name) + ' 궤도 요새 (고도 15km)</h3>' + (A.fortress && A.fortress.down ? '<p class="warn">요새 파괴됨 — 재건 중</p>' : '<p class="hint">우주 전투기로 즉시 궤도에 올라 요새 근처에 도착합니다. 포탑 10기와 중앙 코어를 파괴하면 제국 전력 -35%. 감속해서 갑판에 착륙한 뒤 E로 내려 보병전도 가능 (반중력 갑옷 권장 — 낙하하면 지상까지 떨어집니다).</p>' + (n.techs.spc_xeno ? btn('orbit', '', '🚀 궤도 발사 (우주 전투기 재고 ' + sf + ')', sf < 1 || rk < G.VEHICLES.spacefighter.rank, 'danger') : '<p class="warn">우주 개발 → 외계 문명 접촉 기술 필요</p>')) + '</div>'; }
     const fl = S().orders.filter((o) => o.nid === n.id && o.status === 'active');
     if (fl.length) h += '<div class="card"><h3>작전 중인 편대 — 합류</h3>' + fl.map((o) => '#' + o.id + ' ' + G.VEHICLES[o.vt].name + ' ' + o.alive + '기 → ' + e(S().provinces[o.target].name) + ' ' + btn('joinFlight', o.id, '합류')).join('<br>') + '</div>';
     UI.modal(h, 'armory');
@@ -636,7 +648,9 @@
     acceptPeace(v) { act('acceptPeace', { v: +v }); },
     gift(v) { act('gift', { v: +v }); },
     annex(v) { act('annex', { v: +v }); },
-    strike(v) { act('strike', { v: +v }); },
+    strike(v) { act('strike', { v: +v, u: UI.strikeU }); },
+    strikeU(v) { UI.strikeU = v; UI.renderPanel(true); },
+    orbit() { const el = $('lo_spacefighter'); act('orbit', { lo: el ? el.value : undefined }); UI.closeAll(); },
     allyCreate() { act('allyCreate', { name: $('alname').value }); },
     allyInvite(v) { act('allyInvite', { v: +v }); },
     allyAccept(v) { act('allyAccept', { v: +v }); },
