@@ -128,6 +128,7 @@ function snapFor(p, lastTm) {
   const v = me.veh;
   const meInfo = { e: me.id, dead: !!me.dead, hp: Math.round(me.hp), maxHp: Math.round(me.maxHp), w: me.weapon, mag: me.mag, rl: me.rl > 0, money: Math.floor(p.money), wanted: p.wanted, prot: me.protect > RT.t + 0.5 ? Math.ceil(me.protect - RT.t) : 0, air: !!me.air, hits: p._hits || 0, kills: p.kills, x: r1(me.x), y: r1(me.y), z: r1(me.z) };
   { const ms = v && v.d.mother ? v : me.aboard; if (ms && !ms.dead) { meInfo.ms = ms.id; meInfo.st = v === ms ? 'pilot' : me.station || ''; meInfo.crew = Object.assign({ pilot: ms.driver ? ms.driver.name || '?' : '' }, Object.fromEntries(Object.entries(ms.crew || {}).map(([r, c]) => [r, c.name || '?']))); meInfo.mw = ms.mag; meInfo.mrl = ms.weapons.map((w, i) => Math.ceil(Math.max(ms.rl[i], ms.cd[i] > 1 ? ms.cd[i] : 0))); meInfo.mch = ms.weapons.map((w, i) => (ms.pend && ms.pend[i] ? Math.max(0.1, Math.round((ms.pend[i].t - RT.t) * 10) / 10) : 0)); if (me.aboard) meInfo.ab = 1; } }
+  if (me.passenger) meInfo.pas = 1;
   if (p._hj) meInfo.hj = Math.max(0, Math.ceil((p._hj.t - RT.t) * 10) / 10);
   if (v) Object.assign(meInfo, { v: v.id, vt: v.vt, vhp: Math.round(v.hp), vmax: v.maxHp, ws: v.weapons, vmag: v.mag, vrl: v.rl.map((x) => x > 0), thr: r2(v.thr), spd: r1(v.spd), agl: r1(v.z - G.World.surface(v.x, v.y)), fl: v.flight || 0 });
   return { t: 's', tm: RT.t, e, p: pr, fx, k: pk, me: meInfo };
@@ -149,6 +150,11 @@ const ACTS = {
     const h = p._e;
     if (!h || h.dead) return;
     if (h.aboard || (h.veh && h.veh.d.mother)) return RT.msUse(p);
+    if (h.veh && h.passenger) { const v0 = h.veh; RT.disembark(h, v0); G.Net.notify(p.id, v0.d.name + '에서 하차', 'info'); return; }
+    if (!h.veh) { // 아군이 운전 중인 차량·함선에 승객으로 탑승
+      const ally = RT.vehicles.find((v) => !v.dead && v.driver && v.driver !== h && !v.aboardMs && RT.seats(v) > RT.passengers(v).length && Math.hypot(v.x - h.x, v.y - h.y) - Math.max(v.d.L, v.d.W) / 2 < 5 && Math.abs(v.z - h.z) < 6 && (v.fac === p.nation && p.nation >= 0) && !RT.vehicles.some((o) => !o.dead && !o.driver && !o.ai && Math.hypot(o.x - h.x, o.y - h.y) - Math.max(o.d.L, o.d.W) / 2 < 4));
+      if (ally) { RT.boardPassenger(h, ally); G.Net.notify(p.id, '🧍 ' + ally.d.name + '에 승객으로 탑승 (' + (ally.driver.name || '아군') + ' 운전) — E: 하차', 'good'); return; }
+    }
     if (h.veh) return RT.exitVehicle(h.veh);
     let best = null, bd = 4;
     for (const v of RT.vehicles) { if (v.dead || v.driver || (v.ai && v.ai !== 'traffic')) continue; const d = Math.hypot(v.x - h.x, v.y - h.y) - Math.max(v.d.L, v.d.W) / 2; if (d < bd && Math.abs(v.z - h.z) < 4) { bd = d; best = v; } }
@@ -289,6 +295,7 @@ const ACTS = {
   expedition(p) { const n = leaderN(p); if (!n) return '국가 원수만 가능합니다.'; if (!n.techs.spc_xeno) return '우주 개발 → 외계 문명 접촉 기술이 필요합니다.'; if (Sim.alien().fallen) return '외계 제국은 이미 몰락했습니다.'; n.expedition = !n.expedition; Sim.log(n.expedition ? '🚀 ' + n.name + '이(가) ' + Sim.alien().name + '에 대한 우주 원정을 개시했습니다!' : '🛰 ' + n.name + '이(가) 우주 원정을 중단했습니다.', 'major', Sim.alive().map((x) => x.id)); },
   strike(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; return Sim.missileStrike(n, pr, a.u); },
   sat(p, a) { return RT.satAct(p, a); },
+  crewUp(p) { return RT.crewUp(p); },
   transit(p, a) { return RT.transit(p, a); },
   transitList(p, a) { const h = p._e; if (!h) return; const from = G.World.cities.find((c) => Math.hypot(h.x - c.stations[a.mode].x, h.y - c.stations[a.mode].y) < 30); if (!from) return '정류장/역 근처가 아닙니다.'; G.Net.send(p.id, { t: 'transit', mode: a.mode, cid: from.id, list: RT.transitDests(p, a.mode, from) }); },
   gov(p, a) { return RT.govAct(p, a); },
@@ -312,7 +319,6 @@ const ACTS = {
     if (!n || !h || h.dead) return;
     const v = RT.msOf(n.id);
     if (!v) return '출격한 모선이 없습니다.';
-    if (n.leaderPid !== p.id && p.rank < 4) return G.RANKS[4].name + ' 이상만 모선에 승선할 수 있습니다.';
     RT.msBoard(p, v, h);
     if (a && a.seat === 'pilot') { h.lx = RT.MS.stations.pilot[0] - 3; h.ly = 0; const w = RT.msToWorld(v, h.lx, h.ly); h.x = w.x; h.y = w.y; return RT.msUse(p); }
     return null;

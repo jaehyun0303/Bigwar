@@ -505,7 +505,7 @@ function mkHuman(role, fac, colorIdx) {
 }
 
 // ============================================================ 모선 (외부 선체 + 내부 격납고·함교)
-const MSI = { hall: [160, 70], stations: { pilot: [150, 0], beam: [140, -24], jugg: [140, 24], nuke: [128, -48], msl: [128, 48] }, pads: { fighter: [-80, -52], ship: [-80, 52], exit: [-148, 0] }, names: { pilot: '조종석', beam: '모선 에너지 캐논', jugg: '저거넛 캐논 발사기', nuke: '핵 발사기', msl: '일반 탄두 발사기', fighter: '전투기 발진 패드', ship: '함선 발진 패드', exit: '지상 강하 패드' } };
+const MSI = { hall: [460, 220], stations: { pilot: [448, 0], beam: [436, -36], jugg: [436, 36], nuke: [420, -72], msl: [420, 72] }, pads: { fighter: [-240, -110], ship: [-240, 110], exit: [-440, 0], lift: [-410, 40], liftb: [390, 0] }, names: { pilot: '조종석', beam: '모선 에너지 캐논', jugg: '저거넛 캐논 발사기', nuke: '핵 발사기', msl: '일반 탄두 발사기', fighter: '전투기 발진 패드', ship: '함선 발진 패드', exit: '지상 강하 패드', lift: '함교 직행 리프트', liftb: '격납고 리프트' } };
 const msScreen = { rt: null, cam: null, frame: 0 };
 C.MSI = MSI;
 function mkMothership(fac) {
@@ -542,36 +542,54 @@ function mkMothership(fac) {
   for (let k = 0; k < 10; k++) { const pod = box(200, 60, 200, darkM); pod.castShadow = false; pod.position.set(-L * 0.3 + (k % 5) * L * 0.06, 330, (k < 5 ? -1 : 1) * Wd * 0.25); g.add(pod); for (let j = 0; j < 4; j++) { const t = box(40, 4, 40, red); t.position.set(pod.position.x - 50 + (j % 2) * 100, 362, pod.position.z - 50 + Math.floor(j / 2) * 100); g.add(t); } }
   // 추진기
   for (let k = 0; k < 11; k++) { const e = new THREE.Mesh(new THREE.CylinderGeometry(110, 140, 60, 16), blue); e.rotation.z = Math.PI / 2; const z = (k - 5) * Wd * 0.055; e.position.set(-L * 0.5 + Math.abs(z) * (0.32 / 0.5) * 0 - 20, -40, z); g.add(e); }
+  // 하부 착함 유도빔 (전투기·함선이 이 빛 기둥으로 들어가면 격납고에 착함)
+  const tb = new THREE.Mesh(new THREE.CylinderGeometry(60, 240, 520, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x55ccff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  tb.position.set(-300, -330 - 260, 0); g.add(tb);
+  const tbRing = new THREE.Mesh(new THREE.TorusGeometry(70, 10, 8, 40), blue); tbRing.rotation.x = Math.PI / 2; tbRing.position.set(-300, -335, 0); g.add(tbRing);
+  const tbl = textSprite('🛬 모선 착함 유도빔', '#9fe0ff', 60); tbl.position.set(-300, -620, 0); g.add(tbl);
   g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  // ---------------- 내부: 격납고 + 함교
+  // ---------------- 내부: 거대 격납고 (길이 920m · 폭 440m · 높이 120m) + 함교
   const inner = new THREE.Group(); g.add(inner);
-  const [hx, hy] = MSI.hall;
+  const [hx, hy] = MSI.hall, HH = 120;
   const wallM = new THREE.MeshStandardMaterial({ color: 0x8e98a8, roughness: 0.6, metalness: 0.3, side: THREE.BackSide, emissive: 0x1a2030 });
-  const room = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, 40, hy * 2), wallM); room.position.y = 20; inner.add(room);
-  const floorTex = tex(512, 256, (c, w, h) => { c.fillStyle = '#4a515c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#5d6672'; c.lineWidth = 2; for (let x = 0; x < w; x += 16) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } for (let y = 0; y < h; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } c.fillStyle = '#d9c94a'; c.fillRect(0, h * 0.48, w, 3); });
+  const room = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, HH, hy * 2), wallM); room.position.y = HH / 2; inner.add(room);
+  const floorTex = tex(1024, 512, (c, w, h) => { c.fillStyle = '#454c57'; c.fillRect(0, 0, w, h); c.strokeStyle = '#59626e'; c.lineWidth = 2; for (let x = 0; x < w; x += 16) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } for (let y = 0; y < h; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } c.fillStyle = '#d9c94a'; c.fillRect(0, h * 0.49, w, 4); c.fillStyle = 'rgba(120,200,255,0.5)'; for (let x = 40; x < w; x += 120) c.fillRect(x, h * 0.2, 60, 6); });
+  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(3, 2);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(hx * 2, hy * 2), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.8 })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.05; floor.receiveShadow = true; inner.add(floor);
-  for (let k = 0; k < 6; k++) { const lt = box(hx * 1.8, 0.6, 2, white); lt.castShadow = false; lt.position.set(0, 39.5, -hy + 12 + k * (hy * 2 - 24) / 5); inner.add(lt); }
-  for (const z of [-hy + 0.5, hy - 0.5]) for (let k = 0; k < 10; k++) { const st = box(18, 1, 0.6, blue); st.position.set(-hx + 20 + k * 32, 9, z); inner.add(st); }
-  // 격납된 전투기·전차·함선
-  const add = (vt, x, z, yaw) => { const m0 = mkVehicle(vt, fac, 0); m0.position.set(x, vt === 'gravcorvette' ? 9 : vt === 'grav' || vt === 'gravint' ? 2 : 0, z); m0.rotation.y = yaw || 0; inner.add(m0); };
-  for (let k = 0; k < 6; k++) { add('grav', -55 + k * 20, -30, 0); add('gravint', -55 + k * 20, 30, 0); }
-  for (let k = 0; k < 5; k++) { add('gravtank', -50 + k * 15, -56, 0); add('gravlancer', -50 + k * 15, 56, 0); }
-  add('gravcorvette', 60, 0, 0); add('gravbomber', -100, 0, 0);
+  // 천장 조명 · 늑골 구조 · 벽면 발광 띠
+  for (let k = 0; k < 9; k++) { const lt = box(hx * 1.9, 1, 4, white); lt.castShadow = false; lt.position.set(0, HH - 1, -hy + 20 + k * (hy * 2 - 40) / 8); inner.add(lt); }
+  for (let k = 0; k < 12; k++) { const x = -hx + 40 + k * ((hx * 2 - 80) / 11); const rib = box(6, HH, 8, darkM); rib.position.set(x, HH / 2, -hy + 4); inner.add(rib); const rib2 = rib.clone(); rib2.position.z = hy - 4; inner.add(rib2); const beam = box(6, 6, hy * 2, darkM); beam.position.set(x, HH - 6, 0); inner.add(beam); }
+  for (const z of [-hy + 0.6, hy - 0.6]) for (const y of [10, 40, 80]) { const st = box(hx * 1.9, 1.2, 0.6, blue); st.position.set(0, y, z); inner.add(st); }
+  // 캣워크 (2층 통로)
+  for (const z of [-hy + 14, hy - 14]) { const cw = box(hx * 1.9, 1, 20, mat('#3a414b', { metalness: 0.5 })); cw.position.set(0, 30, z); inner.add(cw); const rail = box(hx * 1.9, 1.2, 0.3, blue); rail.position.set(0, 31.6, z + (z < 0 ? 10 : -10)); inner.add(rail); }
+  // 격납된 전투기·전차·함선 (대규모)
+  const add = (vt, x, z, yaw) => { const m0 = mkVehicle(vt, fac, 0); const d0 = G.VEHICLES[vt]; m0.position.set(x, d0.kind === 'ship' ? d0.H * 0.3 + 2 : d0.kind === 'jet' ? 1.6 : 0, z); m0.rotation.y = yaw || 0; inner.add(m0); };
+  for (let r = 0; r < 2; r++) for (let k = 0; k < 10; k++) { add(k % 2 ? 'gravint' : 'grav', -120 + k * 28, -60 - r * 30, 0); add(k % 3 ? 'grav' : 'gravint', -120 + k * 28, 60 + r * 30, 0); }
+  for (let k = 0; k < 4; k++) { add('gravbomber', 210, -150 + k * 100, Math.PI / 2); }
+  for (let k = 0; k < 8; k++) { add('gravtank', -100 + k * 18, -170, 0); add('gravlancer', -100 + k * 18, 170, 0); add('hover', -100 + k * 18, -190, 0); }
+  add('gravcorvette', 40, 0, 0); add('gravcorvette', 120, 0, 0); add('gravdestroyer', -10, -5, Math.PI); add('gravfrigate', 290, 0, 0);
+  // 착함 구역 표시 (격납된 개인 기체가 놓이는 곳)
+  const dockZone = new THREE.Mesh(new THREE.PlaneGeometry(480, 70), new THREE.MeshBasicMaterial({ color: 0x55ccff, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false })); dockZone.rotation.x = -Math.PI / 2; dockZone.position.set(-160, 0.15, -130); inner.add(dockZone);
+  // 착함 유도 해치 (바닥 뒤쪽 — 하부 유도빔과 연결)
+  const hatch = new THREE.Mesh(new THREE.RingGeometry(40, 46, 48), new THREE.MeshBasicMaterial({ color: 0x55ccff, side: THREE.DoubleSide })); hatch.rotation.x = -Math.PI / 2; hatch.position.set(-300, 0.2, 0); inner.add(hatch);
   // 패드 · 함교 콘솔
   const labels = [];
-  const label = (txt, x, z, col) => { const sp = textSprite(txt, col || '#9fe0ff', 34); sp.position.set(x, 7, z); sp.scale.multiplyScalar(0.12); inner.add(sp); labels.push(sp); };
-  for (const [k, [x, z]] of Object.entries(MSI.pads)) { const ring = new THREE.Mesh(new THREE.RingGeometry(8, 10, 40), new THREE.MeshBasicMaterial({ color: k === 'exit' ? 0xffc040 : 0x55ccff, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.2, z); inner.add(ring); label('[F] ' + MSI.names[k], x, z); }
-  const bridge = box(44, 1.2, 120, mat('#39414d', { metalness: 0.5 })); bridge.position.set(hx - 22, 0.6, 0); inner.add(bridge);
+  const label = (txt, x, z, col, y0) => { const sp = textSprite(txt, col || '#9fe0ff', 34); sp.position.set(x, y0 || 9, z); sp.scale.multiplyScalar(0.16); inner.add(sp); labels.push(sp); };
+  for (const [k, [x, z]] of Object.entries(MSI.pads)) { const ring = new THREE.Mesh(new THREE.RingGeometry(8, 10, 40), new THREE.MeshBasicMaterial({ color: k === 'exit' ? 0xffc040 : k.startsWith('lift') ? 0x7fffd0 : 0x55ccff, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.2, z); inner.add(ring); label('[F] ' + MSI.names[k], x, z, k.startsWith('lift') ? '#7fffd0' : null); }
+  label('🛬 착함 해치 — 전투기·함선은 모선 하부 유도빔으로 진입', -300, 0, '#9fe0ff', 14);
+  const bridge = box(110, 6, 260, mat('#39414d', { metalness: 0.5 })); bridge.position.set(hx - 55, 3, 0); inner.add(bridge);
+  const stair = box(20, 3, 40, mat('#4a525e')); stair.position.set(hx - 120, 1.5, 0); inner.add(stair);
   for (const [k, [x, z]] of Object.entries(MSI.stations)) {
-    const cons = box(2, 1.4, 4, mat('#2a3038', { metalness: 0.6 })); cons.position.set(x, 1.9, z); inner.add(cons);
-    const scr = box(0.2, 1.4, 3.6, new THREE.MeshBasicMaterial({ color: k === 'pilot' ? 0x7fffd0 : k === 'jugg' ? 0xff5040 : k === 'nuke' ? 0xffd040 : 0x6fc8ff })); scr.position.set(x + 1, 3.2, z); scr.rotation.z = 0.4; inner.add(scr);
-    const seat = box(1.2, 1, 1.2, mat('#1a1d22')); seat.position.set(x - 3, 1.7, z); inner.add(seat);
-    label('[F] ' + MSI.names[k], x, z, k === 'pilot' ? '#7fffd0' : '#ffd080');
+    const cons = box(3, 1.6, 6, mat('#2a3038', { metalness: 0.6 })); cons.position.set(x, 6.8, z); inner.add(cons);
+    const scr = box(0.2, 1.8, 5.4, new THREE.MeshBasicMaterial({ color: k === 'pilot' ? 0x7fffd0 : k === 'jugg' ? 0xff5040 : k === 'nuke' ? 0xffd040 : 0x6fc8ff })); scr.position.set(x + 1.5, 8.6, z); scr.rotation.z = 0.4; inner.add(scr);
+    const seat = box(1.4, 1.2, 1.4, mat('#1a1d22')); seat.position.set(x - 4, 6.6, z); inner.add(seat);
+    label('[F] ' + MSI.names[k], x, z, k === 'pilot' ? '#7fffd0' : '#ffd080', 14);
   }
   // 대형 외부 스크린 (함교 정면 벽)
-  if (!msScreen.rt) { msScreen.rt = new THREE.WebGLRenderTarget(768, 256); msScreen.cam = new THREE.PerspectiveCamera(60, 3, 5, 60000); }
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(126, 36), new THREE.MeshBasicMaterial({ map: msScreen.rt.texture, toneMapped: false })); screen.rotation.y = -Math.PI / 2; screen.position.set(hx - 1, 20, 0); inner.add(screen);
-  const bez = new THREE.Mesh(new THREE.PlaneGeometry(130, 39), new THREE.MeshBasicMaterial({ color: 0x0a0e14 })); bez.rotation.y = -Math.PI / 2; bez.position.set(hx - 0.6, 20, 0); inner.add(bez);
+  if (!msScreen.rt) { msScreen.rt = new THREE.WebGLRenderTarget(1024, 340); msScreen.cam = new THREE.PerspectiveCamera(60, 3, 5, 60000); }
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(330, 100), new THREE.MeshBasicMaterial({ map: msScreen.rt.texture, toneMapped: false })); screen.rotation.y = -Math.PI / 2; screen.position.set(hx - 1, 62, 0); inner.add(screen);
+  const bez = new THREE.Mesh(new THREE.PlaneGeometry(340, 108), new THREE.MeshBasicMaterial({ color: 0x0a0e14 })); bez.rotation.y = -Math.PI / 2; bez.position.set(hx - 0.6, 62, 0); inner.add(bez);
+  inner.visible = false;
   u.inner = inner;
   g.userData = u;
   return g;
@@ -1150,6 +1168,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyY') { e.preventDefault(); if (!$('modal').classList.contains('hidden') && UI.modalKind === 'sat') UI.closeAll(); else { document.exitPointerLock(); UI.openSat(); } return; }
   if (e.code === 'KeyH') { satFire(); return; }
   if (e.code === 'KeyP') { G.Net.act('emergency'); return; }
+  if (e.code === 'KeyU') { G.Net.act('crewUp'); return; }
   if (e.code === 'KeyO') { const n = G.S.nations[G.S.player.nation]; if (n && n.mother && !(C.me && (C.me.ab || C.me.st))) G.Net.act('msBoard'); else if (n && n.mother) G.UI.toast('이미 모선에 타고 있습니다.', 'info'); else G.UI.toast('출격한 모선이 없습니다. (병기창 → 모선 출격)', 'bad'); return; }
   if (e.code === 'KeyN' && G.S.player && G.S.player.missions.length > 1) { UI.trackIdx = (UI.trackIdx + 1) % G.S.player.missions.length; return; }
   if (e.code === 'KeyM') { const bm = $('bigmap'); if (bm.classList.contains('hidden')) { document.exitPointerLock(); UI.openBigmap(); } else bm.classList.add('hidden'); return; }
@@ -1319,7 +1338,7 @@ function updateCamera(dt) {
     let want = target.clone().addScaledVector(dir, -dist).addScaledVector(right, off);
     // 카메라 충돌
     const steps = msE || (d && d.mother) ? 0 : 20;
-    if (msE && msE.obj) { const lo = msE.obj.worldToLocal(want.clone()); lo.x = G.clamp(lo.x, -MSI.hall[0] + 1, MSI.hall[0] - 1.5); lo.y = G.clamp(lo.y, 0.6, 38); lo.z = G.clamp(lo.z, -MSI.hall[1] + 1, MSI.hall[1] - 1); want = msE.obj.localToWorld(lo); }
+    if (msE && msE.obj) { const lo = msE.obj.worldToLocal(want.clone()); lo.x = G.clamp(lo.x, -MSI.hall[0] + 1, MSI.hall[0] - 1.5); lo.y = G.clamp(lo.y, 0.6, 118); lo.z = G.clamp(lo.z, -MSI.hall[1] + 1, MSI.hall[1] - 1); want = msE.obj.localToWorld(lo); }
     for (let i = 1; i <= steps; i++) {
       const q = target.clone().lerp(want, i / steps);
       if (W().blocked3(q.x, q.z, q.y - 0.3)) { want = target.clone().lerp(want, (i - 1) / steps); break; }
@@ -1576,6 +1595,7 @@ function msTick() {
   const me = C.me, el = $('msscreen');
   const ms = me && me.ms ? C.ents.get(me.ms) : null;
   // 외부 스크린 렌더 (격납고에 있을 때)
+  for (const [id, r] of C.ents) if (r.obj && r.obj.userData.mother && r.obj.userData.inner) r.obj.userData.inner.visible = !!(me && me.ms === id && me.ab);
   if (ms && ms.obj && me.ab && !me.st && msScreen.rt && (msScreen.frame++ % 3 === 0)) {
     const lo = new THREE.Vector3(G.VEHICLES.mothership.L * 0.5 + 900, -150, 0), at = new THREE.Vector3(G.VEHICLES.mothership.L * 0.5 + 6000, -1400, 0);
     msScreen.cam.position.copy(ms.obj.localToWorld(lo)); msScreen.cam.lookAt(ms.obj.localToWorld(at));
@@ -1762,6 +1782,7 @@ if (C.touch) (function () {
       <button class="tb" data-tap="emerg" id="tb-emerg" style="display:none">🚨비상</button>
       <button class="tb" data-tap="hjump" id="tb-hjump" style="display:none">🌀도약</button>
       <button class="tb" data-tap="msboard" id="tb-msboard" style="display:none">🛸승선</button>
+      <button class="tb" data-tap="crewup" id="tb-crewup">🪖분대탑승</button>
     </div>`;
   document.body.appendChild(root);
   C.locked = true;
@@ -1817,6 +1838,7 @@ if (C.touch) (function () {
     else if (t === 'satfire') satFire();
     else if (t === 'emerg') G.Net.act('emergency');
     else if (t === 'msboard') G.Net.act('msBoard');
+    else if (t === 'crewup') G.Net.act('crewUp');
     else if (t === 'hjump') { G.UI.jumpMode = true; G.UI.openBigmap(); }
   }));
   root.querySelectorAll('#tc-menu button').forEach((b) => b.addEventListener('click', () => {

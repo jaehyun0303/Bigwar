@@ -241,3 +241,4 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 .ride-rail.tier1 .rscape { animation-duration: 0.35s !important; }
 .ride-rail.tier2 .rscape { animation-duration: 0.18s !important; }
 .ride-rail.tier3 .rscape { background-image: linear-gradient(90deg, #0a1a2a 0 45%, #5fd0ff 45% 47%, #0a1a2a 47%); animation-duration: 0.08s !important; }
+#hud-ms { position: absolute; left: 12px; bottom: 150px; pointer-events: auto; z-index: 5; }

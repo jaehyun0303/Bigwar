@@ -251,6 +251,8 @@ RT.kill = function (t, att) {
     RT.explode(t.x, t.y, t.z, 150, Math.max(6, t.d.L * 0.6), att, true);
     RT.fxAdd({ k: 'w', x: t.x, y: t.y, z: W().surface(t.x, t.y), vt: t.vt, yaw: t.yaw });
     if (t.driver) { const dr = t.driver; RT.exitVehicle(t, true); RT.damage(dr, t.d.kind === 'jet' ? 30 : 60, true, att); }
+    for (const s of RT.passengers(t)) { RT.disembark(s, t, true); RT.damage(s, 40, true, att); }
+    if (t.npcCrew) t.npcCrew = null;
     if (t.fac >= 0 && t.unit && !t.flight) { const n = G.S.nations[t.fac]; if (n && n.stock[t.unit]) n.stock[t.unit] = Math.max(0, n.stock[t.unit] - (t.ai === 'mil' ? 0.08 : 0)); }
     if (t.flight && G.Cmd) G.Cmd.memberLost(t);
     if (t.fortress) RT.onFortressKill(t, ap);
@@ -395,11 +397,13 @@ RT.enterVehicle = function (h, v) {
   if (v.d.units && v.fac !== null && v.fac !== p.nation && !RT.playerHostile(p, v.fac) && v.fac >= 0) { p.wanted[v.fac] = (p.wanted[v.fac] || 0) + 20; G.Net.notify(p.id, '군용 장비 탈취! 수배도 상승', 'bad'); }
   h.protect = 0;
   v.driver = h; h.veh = v; v.pside = true; v.fac = p.nation; v.ai = null; v.thr = v.d.kind === 'jet' ? Math.max(v.thr, v.spd / v.d.speed) : 0;
+  { const nb = RT.squadBoard(h, v); if (nb) G.Net.notify(p.id, '🪖 분대원 ' + nb + '명 동승', 'info'); }
   G.Net.notify(p.id, v.d.name + ' 탑승 — ' + (v.d.kind === 'jet' ? 'Shift/Ctrl 추력 · W/S 피치 · A/D 롤 · Q/E 요 · 좌클릭 기관포 · 우클릭/스페이스 무장' : v.d.kind === 'heli' ? 'WASD 이동 · Space/Ctrl 상승/하강 · 마우스 방향 · 좌/우클릭 무장' : v.d.kind === 'ship' ? 'W/S 기관 · A/D 타 · 마우스 함포 조준 · 좌클릭/우클릭/X/R 무장' + (v.d.sub ? ' · Z 잠항 / Space 부상' : '') : 'W/S 가속 · A/D 조향 · 마우스 포탑 · 좌/우클릭 사격'), 'info');
 };
 RT.exitVehicle = function (v, forced) {
   const h = v.driver;
   if (!h) return;
+  if (!v.d.mother) for (const s of RT.passengers(v)) if (s.role === 'squad' && s.leader === h) RT.disembark(s, v, forced);
   if (v.d.mother) { v.driver = null; h.veh = null; v.pside = false; v.in = {}; h.aboard = v; h.station = null; h.lx = RT.MS.stations.pilot[0] - 6; h.ly = 0; const w = RT.msToWorld(v, h.lx, h.ly); h.x = w.x; h.y = w.y; h.z = v.z; return; }
   if (v.d.kind === 'ship') {
     const pos = W().randomWalkable(v.x, v.y, v.d.W / 2 + 2, Math.max(90, v.d.L * 0.75)) || (forced ? W().randomWalkable(v.x, v.y, 50, 900) : null);
@@ -483,6 +487,7 @@ RT.update = function (dt) {
   RT.motherTick();
   RT.emergencyTick();
   for (const v of RT.vehicles) if (!v.dead) RT.updVehicle(v, dt);
+  for (const v of RT.vehicles) if (v.mother !== undefined && !v.dead) RT.msDockedPos(v);
   for (const h of RT.humans) if (h.veh) { h.x = h.veh.x; h.y = h.veh.y; h.z = h.veh.z; }
   RT.msAboardPre();
   RT.updProjs(dt);
@@ -512,6 +517,7 @@ RT.controlPlayer = function (p, h, dt) {
   p.x = h.x; p.y = h.y; p.hp = h.hp; h.fac = p.nation;
   RT.hyperTick(p);
   if (RT.transitTick(p)) { h.moving = 0; return; }
+  if (h.veh && h.passenger) { h.yaw = inp.cy || 0; return; }
   if (h.veh) return RT.drivePlayer(p, h.veh, inp, dt);
   if (h.station && h.aboard) { h.yaw = inp.cy || 0; if (inp.f1) RT.motherFire(h.aboard, h.station, inp.aim, p.id, !p._sfPrev); p._sfPrev = !!inp.f1; return; }
   if (h.chute) return;
@@ -661,7 +667,7 @@ RT.updVehicle = function (v, dt) {
   for (let i = 0; i < v.cd.length; i++) { if (v.cd[i] > 0) v.cd[i] -= dt; if (v.rl[i] > 0) { v.rl[i] -= dt; if (v.rl[i] <= 0) v.mag[i] = G.WEAPONS[v.weapons[i]].mag; } }
   if (v.hitT > 0) v.hitT -= dt;
   if (v.ai === 'traffic') return RT.aiTraffic(v, dt);
-  if (d.kind === 'sat') return;
+  if (d.kind === 'sat' || v.aboardMs) return;
   if (d.kind === 'static') {
     if (!v.weapons.length) return;
     v.tgtT -= dt;
@@ -1635,6 +1641,7 @@ RT.satAct = function (p, a) {
       S0.energy -= 200; n.stock[uk] -= 1;
       const nv = RT.mkVehicle(a.v, pos.x, pos.y, Math.random() * 6.28, n.id, a.lo || 'ag', n);
       nv.unit = uk; nv.keep = true;
+      if (a.crew) { const cr = RT.spawnSoldier(n, pos.x, pos.y, {}); cr.veh = nv; cr.passenger = true; nv.npcCrew = cr; nv.ai = 'mil'; nv.guard = h; nv.pside = true; nv.objective = { x: h.x, y: h.y }; if (d.kind === 'heli') nv.z = W().surface(pos.x, pos.y) + 40; }
       RT.fxAdd({ k: 'tb', x: pos.x, y: pos.y, z: W().ground(pos.x, pos.y), r: v.z - W().ground(pos.x, pos.y) });
       G.Net.notify(p.id, '📦 ' + d.name + ' 투하 완료 — 위성 아래에서 탑승하세요', 'good');
       return null;
@@ -1764,25 +1771,26 @@ RT.emergency = function (p) {
 };
 RT.emergencyTick = function () {
   for (const v of RT.vehicles) {
-    if (v.dead || !v.emerg) continue;
+    if (v.dead || (!v.emerg && !v.guard)) continue;
     const g = v.guard;
     if (g && !g.dead) {
       const gx = g.veh ? g.veh.x : g.x, gy = g.veh ? g.veh.y : g.y;
       const far = Math.hypot(v.x - gx, v.y - gy);
       v.objective = { x: gx + Math.cos(v.id) * 60, y: gy + Math.sin(v.id) * 60 };
-      if (far > 2500 && v.d.kind !== 'jet') { RT.fxAdd({ k: 'hj', x: v.x, y: v.y, z: v.z, r: 20, yaw: 2 }); const q = v.d.kind === 'ground' ? W().randomWalkable(gx, gy, 30, 120) : { x: gx + 200, y: gy }; if (q) { v.x = q.x; v.y = q.y; if (v.d.kind === 'ground') v.z = W().surface(q.x, q.y); } RT.fxAdd({ k: 'hj', x: v.x, y: v.y, z: v.z, r: 20, yaw: 3 }); }
+      if (v.emerg && far > 2500 && v.d.kind !== 'jet') { RT.fxAdd({ k: 'hj', x: v.x, y: v.y, z: v.z, r: 20, yaw: 2 }); const q = v.d.kind === 'ground' ? W().randomWalkable(gx, gy, 30, 120) : { x: gx + 200, y: gy }; if (q) { v.x = q.x; v.y = q.y; if (v.d.kind === 'ground') v.z = W().surface(q.x, q.y); } RT.fxAdd({ k: 'hj', x: v.x, y: v.y, z: v.z, r: 20, yaw: 3 }); }
     }
-    if (RT.t > v.emerg || !g || g.dead) { RT.fxAdd({ k: 'hj', x: v.x, y: v.y, z: v.z, r: Math.min(60, v.d.L * 0.6), yaw: 2 }); v.dead = true; }
+    if (v.emerg && (RT.t > v.emerg || !g || g.dead)) { RT.fxAdd({ k: 'hj', x: v.x, y: v.y, z: v.z, r: Math.min(60, v.d.L * 0.6), yaw: 2 }); v.dead = true; }
+    else if (!v.emerg && v.guard && (!g || g.dead || !g.pid)) { v.guard = null; }
   }
 };
 
 // ------------------------------------------------------------ 모선 (마더쉽)
 RT.MS = {
-  hall: { x: 160, y: 70 },
-  stations: { pilot: [150, 0], beam: [140, -24], jugg: [140, 24], nuke: [128, -48], msl: [128, 48] },
-  pads: { fighter: [-80, -52], ship: [-80, 52], exit: [-148, 0] },
+  hall: { x: 460, y: 220 },
+  stations: { pilot: [448, 0], beam: [436, -36], jugg: [436, 36], nuke: [420, -72], msl: [420, 72] },
+  pads: { fighter: [-240, -110], ship: [-240, 110], exit: [-440, 0], lift: [-410, 40], liftb: [390, 0] },
   roleW: { beam: 'm_beam', jugg: 'm_jugg', nuke: 'm_nuke', msl: 'm_msl' },
-  names: { pilot: '조종석', beam: '모선 에너지 캐논', jugg: '저거넛 캐논 발사기', nuke: '핵 발사기', msl: '일반 탄두 발사기', fighter: '전투기 발진 패드', ship: '함선 발진 패드', exit: '지상 강하 패드' },
+  names: { pilot: '조종석', beam: '모선 에너지 캐논', jugg: '저거넛 캐논 발사기', nuke: '핵 발사기', msl: '일반 탄두 발사기', fighter: '전투기 발진 패드', ship: '함선 발진 패드', exit: '지상 강하 패드', lift: '함교 직행 리프트', liftb: '격납고 리프트' },
 };
 RT.msOf = (nid) => RT.vehicles.find((v) => v.mother === nid && !v.dead);
 RT.msToWorld = (v, lx, ly) => { const c = Math.cos(v.yaw), s = Math.sin(v.yaw); return { x: v.x + c * lx - s * ly, y: v.y + s * lx + c * ly }; };
@@ -1811,6 +1819,7 @@ RT.motherTick = function () {
       RT.fxAdd({ k: 'hj', x: v.x, y: v.y, z: v.z, r: 400, yaw: 3 });
       G.Net.notify(T0.by, '🛸 모선이 위성 좌표로 순간이동했습니다!', 'good');
     }
+    RT.msDockTick(v);
     // 충전 무장: 한 번 누르면 충전 완료 시 자동 발사
     if (v.pend) for (const i in v.pend) { const P0 = v.pend[i]; if (RT.t >= P0.t) { delete v.pend[i]; v._aimPt = P0.aim; v.chargeT = v.chargeT || {}; if (!(v.chargeT[i] > 0)) v.chargeT[i] = RT.t - 0.01; const ok = RT.vehFire(v, +i, P0.aim[0] - v.x, P0.aim[1] - v.y, P0.aim[2] - v.z); if (P0.by) G.Net.notify(P0.by, ok ? '💥 ' + G.WEAPONS[v.weapons[i]].name + ' 발사!' : '⚠ ' + G.WEAPONS[v.weapons[i]].name + ' 발사 실패 (재장전 ' + Math.ceil(Math.max(v.rl[i], v.cd[i])) + '초 남음) — 준비되면 다시 누르세요', ok ? 'major' : 'bad'); } }
   }
@@ -1849,10 +1858,18 @@ RT.msUse = function (p) {
   if (h.veh === v) { RT.exitVehicle(v); return null; }
   if (h.station) { delete v.crew[h.station]; G.Net.notify(p.id, RT.MS.names[h.station] + '에서 일어났습니다', 'info'); h.station = null; return null; }
   const l = RT.msToLocal(v, h.x, h.y);
+  const dockedNear = RT.vehicles.filter((c) => c.aboardMs === v && Math.hypot(c.lx - l.lx, c.ly - l.ly) < Math.max(24, c.d.L * 0.8)).sort((a, b) => Math.hypot(a.lx - l.lx, a.ly - l.ly) - Math.hypot(b.lx - l.lx, b.ly - l.ly))[0];
+  if (dockedNear) { if (dockedNear.fac !== (n && n.id)) return '자국 기체가 아닙니다.'; RT.msLaunchDocked(p, v, dockedNear); return null; }
   let best = null, bd = 16;
   for (const [k, pos] of Object.entries(RT.MS.stations).concat(Object.entries(RT.MS.pads))) { const d = Math.hypot(pos[0] - l.lx, pos[1] - l.ly); if (d < bd) { bd = d; best = k; } }
   if (!best) return '콘솔이나 패드 가까이에서 F를 누르세요.';
   const lead = n && n.leaderPid === p.id, own = n && v.fac === n.id;
+  if (best === 'lift' || best === 'liftb') {
+    const to = best === 'lift' ? [RT.MS.stations.pilot[0] - 30, 0] : [RT.MS.pads.exit[0] + 40, 20];
+    h.lx = to[0]; h.ly = to[1]; const w = RT.msToWorld(v, h.lx, h.ly); h.x = w.x; h.y = w.y;
+    RT.fxAdd({ k: 'tr', x: w.x, y: w.y, z: v.z + 1 });
+    return null;
+  }
   if (best === 'exit') {
     const q = W().randomWalkable(v.x, v.y, 0, 600) || W().randomWalkable(v.x, v.y, 0, 3000);
     if (!q) return '모선 아래에 착지할 땅이 없습니다 (바다 위).';
@@ -2085,6 +2102,98 @@ RT.govAct = function (p, a) {
     }
   }
   return null;
+};
+
+// ------------------------------------------------------------ 승객 · 아군 승무원
+RT.seats = (v) => { const d = v.d; if (d.mother || d.kind === 'jet' || d.kind === 'static' || d.kind === 'sat') return 0; if (v.vt === 'bus') return 20; if (d.kind === 'heli') return 6; if (d.kind === 'ship') return Math.min(30, Math.max(2, Math.round(d.L / 6))); if (v.vt === 'apc') return 8; return v.vt === 'car' || v.vt === 'jeep' ? 3 : 4; };
+RT.passengers = (v) => RT.humans.filter((h) => h.veh === v && h.passenger && !h.dead);
+RT.boardPassenger = function (h, v) {
+  h.veh = v; h.passenger = true; h.x = v.x; h.y = v.y; h.z = v.z; h.air = false;
+};
+RT.disembark = function (h, v, forced) {
+  h.passenger = false; h.veh = null;
+  const air = v.d.kind !== 'ground' && v.d.kind !== 'ship' && v.z - W().surface(v.x, v.y) > 6;
+  const shipAir = v.d.kind === 'ship' && v.d.grav && v.z - W().surface(v.x, v.y) > 8;
+  const pos = W().randomWalkable(v.x, v.y, (v.d.W || 3) / 2 + 2, Math.max(25, (v.d.L || 6) * 0.8)) || { x: v.x + 4, y: v.y };
+  h.x = pos.x; h.y = pos.y;
+  if (air || shipAir) { h.x = v.x; h.y = v.y; h.z = v.z - 2; h.chute = true; h.air = false; }
+  else h.z = W().ground(h.x, h.y);
+  if (forced) h.protect = Math.max(h.protect || 0, RT.t + 1);
+};
+// 운전자가 타면 근처 분대원이 함께 탑승, 내리면 함께 하차
+RT.squadBoard = function (h, v) {
+  let seats = RT.seats(v) - RT.passengers(v).length;
+  if (seats <= 0) return 0;
+  let n0 = 0;
+  for (const s of RT.humans) {
+    if (seats <= 0) break;
+    if (s.dead || s.veh || s.role !== 'squad' || s.leader !== h || Math.hypot(s.x - h.x, s.y - h.y) > 45) continue;
+    RT.boardPassenger(s, v); seats--; n0++;
+  }
+  return n0;
+};
+// 분대원이 근처의 빈 아군 장비(위성 투하·비상 프로토콜 등)에 올라 AI로 운용하며 호위
+RT.crewUp = function (p) {
+  const h = p._e, n = P.nation(p);
+  if (!h || h.dead || !n) return;
+  const squad = RT.humans.filter((s) => s.role === 'squad' && s.leader === h && !s.dead && !s.veh && Math.hypot(s.x - h.x, s.y - h.y) < 150);
+  if (!squad.length) return '근처에 분대원이 없습니다. (계급이 오르면 분대원이 합류합니다)';
+  const empty = RT.vehicles.filter((v) => !v.dead && !v.driver && !v.aboardMs && !v.d.mother && v.sat === undefined && (v.ai === null || v.ai === undefined) && v.fac === n.id && v.d.units && ['ground', 'heli', 'ship'].includes(v.d.kind) && Math.hypot(v.x - h.x, v.y - h.y) < 250);
+  let k = 0;
+  for (const v of empty) {
+    const s = squad.shift(); if (!s) break;
+    s.veh = v; s.passenger = true; v.npcCrew = s;
+    v.ai = 'mil'; v.guard = h; v.keep = true; v.pside = true; v.objective = { x: h.x, y: h.y };
+    if (v.d.kind === 'ship') { v.depth = 0; v.side = 1; }
+    if (v.d.kind === 'heli') v.z = Math.max(v.z, W().surface(v.x, v.y) + 60);
+    RT.fxAdd({ k: 'tr', x: v.x, y: v.y, z: v.z + 2 });
+    k++;
+  }
+  if (!k) return '분대원이 탈 빈 아군 장비가 근처(250m)에 없습니다. 위성 물자 투하나 병기창 출고 후 사용하세요.';
+  G.Net.notify(p.id, '🪖 분대원 ' + k + '명이 아군 장비에 탑승해 당신을 호위합니다', 'good');
+  return null;
+};
+// ------------------------------------------------------------ 모선 착함 (전투기·함선으로 격납고 진입)
+RT.msBay = (v) => { const w = RT.msToWorld(v, -300, 0); return { x: w.x, y: w.y, z: v.z - v.d.H * 0.5 - 60 }; };
+RT.msDockTick = function (v) {
+  const bay = RT.msBay(v);
+  for (const c of RT.vehicles) {
+    if (c.dead || c === v || c.aboardMs || !c.driver || !c.driver.pid || c.fac !== v.fac) continue;
+    const d = c.d; if (!(d.kind === 'jet' || d.kind === 'heli' || (d.kind === 'ship' && d.grav && !d.giant))) continue;
+    if (Math.hypot(c.x - bay.x, c.y - bay.y) > 260 || c.z < bay.z - 450 || c.z > v.z) continue;
+    // 착함
+    const docked = RT.vehicles.filter((o) => o.aboardMs === v).length;
+    const slot = d.kind === 'ship' ? [-150 + (docked % 4) * 120, 150] : [-380 + (docked % 12) * 40, -150 + Math.floor(docked / 12) * 40];
+    const h = c.driver, p = G.S.players[h.pid];
+    c.driver = null; h.veh = null; c.pside = false; c.in = {}; c.spd = 0; c.thr = 0; c.vel = { x: 0, y: 0, z: 0 };
+    c.aboardMs = v; c.lx = slot[0]; c.ly = slot[1]; c.keep = true;
+    RT.passengers(c).forEach((s) => { s.passenger = false; s.veh = null; s.aboard = v; s.lx = slot[0] + 10; s.ly = slot[1] + 8; });
+    h.aboard = v; h.station = null; h.lx = slot[0] + 6; h.ly = slot[1] + (slot[1] > 0 ? -10 : 10);
+    RT.msDockedPos(v);
+    const w = RT.msToWorld(v, h.lx, h.ly); h.x = w.x; h.y = w.y; h.z = v.z;
+    RT.fxAdd({ k: 'hj', x: bay.x, y: bay.y, z: bay.z, r: 40, yaw: 3 });
+    if (p) G.Net.notify(p.id, '🛬 모선 격납고에 착함했습니다! 기체 옆에서 E: 다시 발진 · 함교로는 [F] 함교 직행 리프트', 'major');
+  }
+};
+RT.msDockedPos = function (v) {
+  for (const c of RT.vehicles) {
+    if (c.aboardMs !== v) continue;
+    if (v.dead) { c.aboardMs = null; c.keep = false; continue; }
+    const w = RT.msToWorld(v, c.lx, c.ly); c.x = w.x; c.y = w.y; c.z = v.z + (c.d.kind === 'ship' ? c.d.H * 0.3 + 2 : c.d.kind === 'jet' ? 1.6 : 0.2);
+    c.yaw = v.yaw; c.pitch = 0; c.roll = 0; if (c.q) RT.setEuler(c); c.spd = 0; c.vel = { x: 0, y: 0, z: 0 };
+  }
+};
+RT.msLaunchDocked = function (p, v, c) {
+  const h = p._e, d = c.d, bay = RT.msBay(v);
+  c.aboardMs = null;
+  c.x = bay.x; c.y = bay.y; c.z = bay.z - 80; c.yaw = v.yaw;
+  if (d.kind === 'jet') { c.spd = d.speed * 0.6; c.thr = 0.7; c.pitch = 0; RT.setEuler(c); }
+  else if (d.kind === 'ship') { c.alt = Math.max(0, c.z - Math.max(W().surface(c.x, c.y), W().buildingH(c.x, c.y)) - 30); c.depth = 0; }
+  h.aboard = null; h.station = null; h.x = c.x; h.y = c.y; h.z = c.z;
+  c.ai = null; RT.enterVehicle(h, c);
+  RT.squadBoard(h, c);
+  RT.fxAdd({ k: 'hj', x: c.x, y: c.y, z: c.z, r: Math.min(60, d.L * 0.6), yaw: 3 });
+  G.Net.notify(p.id, '🛫 ' + d.name + ' 모선에서 발진!', 'good');
 };
 
 RT.anyPlayerNear = (x, y, r) => Object.values(G.S.players).some((p) => p._e && Math.hypot(p._e.x - x, p._e.y - y) < r);
