@@ -335,6 +335,7 @@
     el.style.display = 'flex';
     clearTimeout(UI._rideT); UI._rideT = setTimeout(() => { el.style.display = 'none'; UI.toast(ic + ' ' + m.to + ' 도착', 'good'); }, m.dur * 1000 + 300);
   };
+  setTimeout(() => { const sub = document.querySelector('#title .sub'); if (sub && window.BIGWAR_VER) sub.textContent += ' · 버전 ' + window.BIGWAR_VER; }, 0);
   UI.closeAll = function () { UI.open = false; $('panel').classList.add('hidden'); $('modal').classList.add('hidden'); $('bigmap').classList.add('hidden'); };
   UI.anyOpen = () => UI.open || !$('modal').classList.contains('hidden') || !$('bigmap').classList.contains('hidden');
   UI.onState = function () {

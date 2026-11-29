@@ -960,13 +960,14 @@ function onFx(f) {
     }
   }
   else if (k === 'mb') {
+    if (C.me && C.me.ms && f[5] === 1) C.fireCam = { pt: [x, y, z], until: performance.now() / 1000 + 8, label: '⚡ 모선 에너지 캐논 착탄' };
     const hgt = Math.max(100, r), main = f[5] === 1, rad = main ? 200 : 110;
     const col = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.8, hgt, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     const core = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.35, rad * 0.35, hgt, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
     col.position.set(x, z + hgt / 2, y); core.position.copy(col.position); scene.add(col, core);
     let o = 0.95; const iv = setInterval(() => { o -= 0.035; col.material.opacity = o; col.scale.x = col.scale.z = 1 + (0.95 - o) * 1.5; core.scale.x = core.scale.z = Math.max(0.01, o); if (o <= 0) { clearInterval(iv); scene.remove(col, core); col.geometry.dispose(); core.geometry.dispose(); } }, 50);
-    flash(x, y, z + 50, 80000, 6000);
-    if (Math.hypot(C.me ? C.me.x - x : 1e9, C.me ? C.me.y - y : 0) < 2500) G.UI.redFlash();
+    flash(x, y, z + 50, main ? 15000 : 4000, 3000);
+    if (!(C.me && C.me.ms) && Math.hypot(C.me ? C.me.x - x : 1e9, C.me ? C.me.y - y : 0) < 2500) G.UI.redFlash();
     Audio.boom(d * 0.2, 150);
   }
   else if (k === 'pr') { for (let i = 0; i < 24; i++) setTimeout(() => { const cx = x + G.rand(-60, 60), cy = y + G.rand(-60, 60), cz = z + 40 + Math.random() * 40, col = [0xff4040, 0xffd040, 0x40a0ff, 0x60ff80, 0xffffff][i % 5]; for (let j = 0; j < 10; j++) puff(cx, cy, cz, { color: col, add: true, op: 1, size: 2.5, life: 1.2, grow: 1, vz: G.rand(-6, 6) }); flash(cx, cy, cz, 30, 80); Audio.boom(d * 2, 2); }, i * 220); }
@@ -1004,11 +1005,12 @@ function onFx(f) {
     toThree(x, y, z + 0.5, m.position); m.rotation.y = -(f[5] || 0);
     scene.add(m); wrecks.push({ m, t: 0, x, y, z });
   } else if (k === 'n') {
+    if (C.me && C.me.ms && r === 900 && !C.fireCam) C.fireCam = { pt: [x, y, z], until: performance.now() / 1000 + 7, label: '☢ 핵탄두 착탄' };
     const jg = f[5] === 1;
     for (let i = 0; i < 60; i++) puff(x + G.rand(-r / 3, r / 3), y + G.rand(-r / 3, r / 3), z + G.rand(0, r * 0.6), { color: jg ? (i % 2 ? 0xd0ffff : 0x40c0ff) : i % 2 ? 0xffc070 : 0x5a4a3a, add: jg || i % 2 === 1, op: 0.9, size: jg ? 200 : 120, life: 12, grow: 2, vz: 25 });
     if (jg) { const beam = new THREE.Mesh(new THREE.CylinderGeometry(40, 120, 6000, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x9ff8ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); beam.position.set(x, z + 3000, y); scene.add(beam); let o = 0.8; const iv = setInterval(() => { o -= 0.04; beam.material.opacity = o; beam.scale.x = beam.scale.z = 1 + (0.8 - o) * 3; if (o <= 0) { clearInterval(iv); scene.remove(beam); } }, 60); }
     flash(x, y, z + 300, 100000, 8000);
-    G.UI.nukeFlash();
+    if (!(C.me && C.me.ms) && d < 20000) G.UI.nukeFlash();
     Audio.boom(0, 100);
   }
 }
@@ -1121,6 +1123,7 @@ function updateEntities(now) {
       _v.set(x + p[5], z + p[7], y + p[6]);
       r.obj.lookAt(_v);
       if (p[1] === 10) puff(x, y, z, { color: 0xff3020, add: true, op: 0.8, size: 10, life: 1.5, grow: 2, vz: 0 });
+      if (C.me && C.me.ms && p[8] === C.me.ms && p[1] === 10 && !C.fireCam && !(C.fcSeen = C.fcSeen || new Set()).has(p[0]) && (C.me.st || C.me.vt === 'mothership')) { C.fcSeen.add(p[0]); C.fireCam = { pid: p[0], until: now + 40, label: '⚡ 저거넛 캐논 추적' }; }
       if (p[1] === 3 && Math.random() < 0.9) puff(x, y, z, { color: 0xdddddd, op: 0.6, size: 3, life: 4, grow: 2.5, vz: 0.3 });
       if (p[1] === 7 && Math.random() < 0.6) puff(x, y, 0.2, { color: 0xffffff, op: 0.5, size: 1.5, life: 3, grow: 2, vz: 0 });
       if ((p[1] === 1 || p[1] === 3 || p[1] === 6) && Math.random() < 0.7) puff(x, y, z, { color: 0xcccccc, op: 0.5, size: 1.2, life: 1.5, grow: 2, vz: 0.2 });
@@ -1179,6 +1182,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && !inJet) G.Net.act('enter');
   if (e.code === 'KeyG') G.Net.act('enter');
   if (e.code === 'KeyF') useKey();
+  if (e.code === 'KeyV' && C.fireCam) { C.fireCam = null; return; }
   if (e.code === 'KeyV') { if (C.me && C.me.vt && G.VEHICLES[C.me.vt].kind === 'ship' && !G.VEHICLES[C.me.vt].mother) { C.shipOut = !C.shipOut; G.UI.toast(C.shipOut ? '외부 시점' : '🚢 함교 내부 시점', 'info'); } else C.fp = !C.fp; }
   if (e.code === 'KeyR' && !(C.me && C.me.v)) G.Net.act('reload');
   if (/^Digit[1-8]$/.test(e.code) && !(C.me && C.me.v)) G.Net.act('weapon', { v: +e.code.slice(5) - 1 });
@@ -1281,6 +1285,22 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 function updateCamera(dt) {
   const me = C.me;
   if (!me) return;
+  // 발사 추적 카메라 (모선 무장 발사 시 자동) — V로 복귀
+  const nowS = performance.now() / 1000;
+  if (C.fireCam && (nowS > C.fireCam.until || !me.ms)) C.fireCam = null;
+  if (C.fireCam) {
+    const F = C.fireCam;
+    if (F.pid !== undefined) {
+      const pr = C.projs.get(F.pid);
+      if (pr) { F.last = pr.obj.position.clone(); const dir0 = new THREE.Vector3(0, 0, 1).applyQuaternion(pr.obj.quaternion); camera.position.copy(F.last).addScaledVector(dir0, -260).add(new THREE.Vector3(0, 90, 0)); camera.lookAt(F.last.clone().addScaledVector(dir0, 400)); }
+      else if (F.last) { F.pt = [F.last.x, F.last.z, F.last.y]; F.pid = undefined; F.until = Math.min(F.until, nowS + 6); }
+    }
+    if (F.pt) { const t0 = toThree(F.pt[0], F.pt[1], F.pt[2]); camera.position.set(t0.x + 2600, t0.y + 900, t0.z + 1800); camera.lookAt(t0); }
+    $('firecam').style.display = 'block'; $('firecam').textContent = '🎥 ' + F.label + ' — V: 시점 복귀';
+    camera.up.set(0, 1, 0);
+    return;
+  }
+  $('firecam').style.display = 'none';
   const stV = me.ms && me.st && me.st !== 'pilot' ? C.ents.get(me.ms) : null;
   const myV = stV || (me.v ? C.ents.get(me.v) : null), myH = C.ents.get(me.e);
   const fo = myV || myH;
@@ -1833,6 +1853,7 @@ if (C.touch) (function () {
     else if (t === 'use') useKey();
     else if (t === 'reload') G.Net.act('reload');
     else if (t === 'next') { const p = G.S.player; G.Net.act('weapon', { v: (p.cur + 1) % p.weapons.length }); }
+    else if (t === 'view' && C.fireCam) C.fireCam = null;
     else if (t === 'view') { if (C.me && C.me.vt && G.VEHICLES[C.me.vt].kind === 'ship' && !G.VEHICLES[C.me.vt].mother) C.shipOut = !C.shipOut; else C.fp = !C.fp; }
     else if (t === 'ads') { C.ads = !C.ads; b.classList.toggle('on', C.ads); }
     else if (t === 'satfire') satFire();

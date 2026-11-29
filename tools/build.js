@@ -40,9 +40,11 @@ fs.writeFileSync(path.join(OUT, 'worker.js'), bundle);
 for (const f of ['shared/util.js', 'shared/data.js', 'shared/world.js', 'shared/sim.js']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 for (const f of ['ui.js', 'main.js', 'style.css']) fs.copyFileSync(path.join(ROOT, 'client', f), path.join(OUT, f));
 let html = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
+const VER = new Date().toISOString().slice(2, 16).replace(/[-:T]/g, '');
+html = html.replace(/<script src="([^"]+)"><\/script>/g, '<script src="$1?v=' + VER + '"></script>').replace('<script type="module" src="main.js"></script>', '<script type="module" src="main.js?v=' + VER + '"></script>');
 html = html.replace('./vendor/three/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@' + THREE_VER + '/build/three.module.js')
   .replace('./vendor/three/examples/jsm/', 'https://cdn.jsdelivr.net/npm/three@' + THREE_VER + '/examples/jsm/')
-  .replace('<script src="shared/util.js"></script>', '<script>window.BIGWAR_LOCAL = true;</script>\n  <script src="shared/util.js"></script>');
+  .replace('<script src="shared/util.js?v=' + VER + '"></script>', '<script>window.BIGWAR_LOCAL = true; window.BIGWAR_VER = "' + VER + '"; window.BIGWAR_WORKER_URL = "worker.js?v=' + VER + '";</script>\n  <script src="shared/util.js?v=' + VER + '"></script>');
 // 아티팩트 게시용: 문서 골격 제거, CSS 인라인
 const css = fs.readFileSync(path.join(ROOT, 'client/style.css'), 'utf8');
 html = html.replace(/<!doctype html>\s*/i, '').replace(/<\/?html[^>]*>/g, '').replace(/<\/?head>/g, '').replace(/<\/?body>/g, '')

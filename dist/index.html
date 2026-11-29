@@ -246,6 +246,7 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 .ride-rail.tier2 .rscape { animation-duration: 0.18s !important; }
 .ride-rail.tier3 .rscape { background-image: linear-gradient(90deg, #0a1a2a 0 45%, #5fd0ff 45% 47%, #0a1a2a 47%); animation-duration: 0.08s !important; }
 #hud-ms { position: absolute; left: 12px; bottom: 150px; pointer-events: auto; z-index: 5; }
+#firecam { display: none; position: absolute; top: 90px; left: 50%; transform: translateX(-50%); background: rgba(40,8,8,0.85); color: #ffd0c0; border: 1px solid #ff5040; padding: 6px 16px; border-radius: 6px; font-weight: 700; font-size: 14px; z-index: 6; }
 
 html, body { height: 100%; background: #0d1117; }
 </style>
@@ -269,6 +270,7 @@ html, body { height: 100%; background: #0d1117; }
     <div id="hud-br"><div id="hud-weapon"></div></div>
     <div id="crosshair"></div>
     <div id="hitm"></div>
+    <div id="firecam"></div>
     <div id="msscreen"><div id="ms-title"></div><div id="ms-crew"></div><div id="ms-weap"></div><div id="ms-pip"><span>하부 카메라</span></div></div>
     <div id="flighthud" class="hidden">
       <div id="fh-spd"></div><div id="fh-alt"></div><div id="fh-hdg"></div><div id="fh-thr"></div><div id="fh-wpn"></div>
@@ -302,10 +304,10 @@ html, body { height: 100%; background: #0d1117; }
   </div>
   <div id="loading" class="hidden">월드 생성 중...</div>
 
-  <script>window.BIGWAR_LOCAL = true;</script>
-  <script charset="utf-8" src="shared/util.js"></script>
-  <script charset="utf-8" src="shared/data.js"></script>
-  <script charset="utf-8" src="shared/world.js"></script>
-  <script charset="utf-8" src="shared/sim.js"></script>
-  <script charset="utf-8" src="ui.js"></script>
-  <script type="module" charset="utf-8" src="main.js"></script>
+  <script>window.BIGWAR_LOCAL = true; window.BIGWAR_VER = "2611290408"; window.BIGWAR_WORKER_URL = "worker.js?v=2611290408";</script>
+  <script charset="utf-8" src="shared/util.js?v=2611290408"></script>
+  <script charset="utf-8" src="shared/data.js?v=2611290408"></script>
+  <script charset="utf-8" src="shared/world.js?v=2611290408"></script>
+  <script charset="utf-8" src="shared/sim.js?v=2611290408"></script>
+  <script charset="utf-8" src="ui.js?v=2611290408"></script>
+  <script type="module" charset="utf-8" src="main.js?v=2611290408"></script>

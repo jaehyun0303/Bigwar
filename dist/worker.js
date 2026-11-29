@@ -4740,7 +4740,8 @@ function snapFor(p, lastTm) {
   }
   const pr = [];
   for (const q of RT.projs) {
-    if (Math.abs(q.x - cx) > 1600 || Math.abs(q.y - cy) > 1600) continue;
+    const PR = q.kind === 'jugg' || q.strategic || q.mnuke || (q.owner && q.owner.d && (q.owner.d.giant || q.owner.d.mother)) ? 16000 : q.kind === 'missile' || q.kind === 'sbeam' ? 5000 : 1600;
+    if (Math.abs(q.x - cx) > PR || Math.abs(q.y - cy) > PR) continue;
     pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav', 'jugg', 'sbeam'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
   }
   const BIGFX = { mb: 15000, n: 20000, jx: 9000, hj: 6000, tb: 6000, bda: 6000 };

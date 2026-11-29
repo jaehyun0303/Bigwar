@@ -242,3 +242,4 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 .ride-rail.tier2 .rscape { animation-duration: 0.18s !important; }
 .ride-rail.tier3 .rscape { background-image: linear-gradient(90deg, #0a1a2a 0 45%, #5fd0ff 45% 47%, #0a1a2a 47%); animation-duration: 0.08s !important; }
 #hud-ms { position: absolute; left: 12px; bottom: 150px; pointer-events: auto; z-index: 5; }
+#firecam { display: none; position: absolute; top: 90px; left: 50%; transform: translateX(-50%); background: rgba(40,8,8,0.85); color: #ffd0c0; border: 1px solid #ff5040; padding: 6px 16px; border-radius: 6px; font-weight: 700; font-size: 14px; z-index: 6; }
