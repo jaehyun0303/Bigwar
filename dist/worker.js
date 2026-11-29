@@ -436,7 +436,7 @@ __defs["shared/data.js"] = function (module, exports, require) {
     m_missile: { name: '미사일 포드', dmg: 700, splash: 10, rate: 3, spread: 0.05, speed: 420, range: 3000, mag: 16, reload: 6, proj: 'missile', homing: 'any', anti: true, airHit: true },
     m_sword: { name: '메카 소드', dmg: 2600, rate: 1.6, range: 22, melee: true, mag: 9999, reload: 0, anti: true },
     m_punch: { name: '기계팔 펀치', dmg: 4200, rate: 1.2, range: 26, melee: true, mag: 9999, reload: 0, anti: true, knock: 1 },
-    m_jcannon: { name: '저거넛 캐논 (팔)', dmg: 40000, splash: 160, rate: 0.12, spread: 0, speed: 120, range: 4000, mag: 4, reload: 12, proj: 'jugg', anti: true, charge: 2 },
+    m_jcannon: { name: '저거넛 캐논 (팔)', dmg: 40000, splash: 160, rate: 0.12, spread: 0, speed: 260, range: 4000, mag: 4, reload: 12, proj: 'jugg', anti: true, charge: 2 },
     a_beam: { name: '침략군 반중력포', dmg: 260, splash: 8, rate: 1.2, spread: 0.01, speed: 1300, range: 2500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
     v_alien: { name: '외계 광선', dmg: 90, splash: 6, rate: 3, spread: 0.01, speed: 1200, range: 1500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
     stinger: { name: '휴대용 대공미사일', dmg: 500, splash: 8, rate: 0.4, spread: 0, speed: 600, range: 4000, mag: 1, reload: 3, proj: 'missile', homing: 'air', airHit: true, price: 15000, tech: 'rkt_guided' },
@@ -526,7 +526,7 @@ __defs["shared/data.js"] = function (module, exports, require) {
     strider: { name: '장각 메카', kind: 'mech', hp: 13000, speed: 30, L: 8, W: 6, H: 20, weapons: ['m_laser', 'm_ecannon'], armor: 0.6, rank: 7, units: ['u_strider'], jump: 22, crush: true, skills: { q: 'stomp', f: 'eyelaser' } },
     warmech: { name: '중장 전투 메카', kind: 'mech', hp: 28000, speed: 14, L: 12, W: 10, H: 17, weapons: ['m_ecannon', 'm_missile', 'm_gun'], armor: 0.75, rank: 9, units: ['u_warmech'], jump: 12, crush: true, skills: { q: 'barrage', f: 'stomp' } },
     gravmech: { name: '반중력 메카', kind: 'mech', hover: true, gf: true, hp: 30000, speed: 40, L: 11, W: 9, H: 15, weapons: ['m_laser', 'm_ecannon', 'm_missile'], armor: 0.75, rank: 10, units: ['u_gravmech'], crush: true, skills: { q: 'spin', f: 'eyelaser' } },
-    juggmech: { name: '저거넛 메카', kind: 'mech', hover: true, gf: true, jugg: true, hp: 160000, speed: 55, L: 16, W: 16, H: 22, weapons: ['m_jcannon', 'm_punch', 'm_laser'], armor: 0.9, rank: 12, units: ['u_juggmech'], crush: true, ram: true, shield: 'jugg', skills: { q: 'spin', f: 'eyelaser', c: 'charge' } },
+    juggmech: { name: '저거넛 메카', kind: 'mech', hover: true, gf: true, jugg: true, hp: 160000, speed: 85, L: 16, W: 16, H: 22, weapons: ['m_jcannon', 'm_punch', 'm_laser'], armor: 0.9, rank: 12, units: ['u_juggmech'], crush: true, ram: true, shield: 'jugg', skills: { q: 'spin', f: 'eyelaser', c: 'charge' } },
     aship: { name: '침략군 반중력 전함', kind: 'ship', grav: true, alien: true, hp: 40000, speed: 50, accel: 5, turn: 0.35, L: 140, W: 50, H: 30, weapons: ['a_beam', 'v_alien', 'v_alien'], armor: 0.8, turret: true },
     ufo: { name: '외계 전투정', kind: 'jet', vtol: true, alien: true, hp: 3000, speed: 300, stall: 0, thrust: 60, pitchRate: 3, rollRate: 5, yawRate: 2, L: 22, W: 22, H: 6, armor: 0.4, weapons: ['v_alien'] },
     mlrs: { name: '다연장 로켓 발사차량', kind: 'ground', hp: 1400, speed: 22, accel: 4, turn: 0.7, L: 9, W: 3, H: 3.2, weapons: ['v_mlrs', 'v_mg'], armor: 0.35, turret: true, rank: 6, units: ['u_mlrs'] },
@@ -3445,7 +3445,7 @@ RT.juggBlast0 = function (x, y, z, rad, dmg, att, fxk) {
   for (let dy = -rt; dy <= rt; dy++) for (let dx = -rt; dx <= rt; dx++) { if (dx * dx + dy * dy > rt * rt) continue; const tx = cx + dx, ty = cy + dy; if (tx >= 0 && ty >= 0 && tx < Wd.W && ty < Wd.H && !RT.msSpareTile(ty * Wd.W + tx) && RT.collapse(ty * Wd.W + tx, true)) nC++; }
   if (nC) RT.fxAdd({ k: 'bda', x, y, z, r: rad });
   for (const e of RT.humans) { if (e.dead || e.veh || e.aboard || Math.abs(e.z - z) > rad * 2 || RT.msSpare(e)) continue; const d = Math.hypot(e.x - x, e.y - y); if (d > rad * 1.6) continue; if (d < rad) RT.damage(e, dmg * (1 - d / (rad * 1.2)), true, att); e.air = true; e.vz = 30 * (1 - d / (rad * 1.6)) + 8; const a = Math.atan2(e.y - y, e.x - x); e.x += Math.cos(a) * 10; e.y += Math.sin(a) * 10; }
-  for (const v of RT.vehicles) { if (v.dead || v.sat !== undefined || (v.z - v.d.H * 0.5 - z) > rad * 1.5) continue; const d = Math.hypot(v.x - x, v.y - y); if (d < rad * 1.3) { v.lastAtt = att; RT.damage(v, dmg * 2 * (1 - d / (rad * 1.5)), true, att); if (v.d.kind === 'ground') { v.spd = -20; v.yaw += G.rand(-2, 2); } } }
+  for (const v of RT.vehicles) { if (v.dead || v.sat !== undefined || (v.z - v.d.H * 0.5 - z) > rad * 1.5 || (att && (v === att || v.driver === att || att.veh === v))) continue; const d = Math.hypot(v.x - x, v.y - y); if (d < rad * 1.3) { v.lastAtt = att; RT.damage(v, dmg * 2 * (1 - d / (rad * 1.5)), true, att); if (v.d.kind === 'ground') { v.spd = -20; v.yaw += G.rand(-2, 2); } } }
   RT.noise.push({ x, y, t: RT.t });
 };
 // 모선 아군 보호: 같은 나라·동맹의 병력·민간인·건물은 모선 무장에 피해를 입지 않고 수배도 붙지 않음
@@ -4732,20 +4732,21 @@ RT.physMech = function (v, inp, dt) {
   if (inp.mv) { mx = inp.mv[0]; my = inp.mv[1]; }
   else if (inp.thr) { mx = Math.cos(v.yaw) * inp.thr; my = Math.sin(v.yaw) * inp.thr; if (inp.st) v.yaw += inp.st * 1.6 * dt; }
   const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
-  if (d.jugg) { v.spdMul = G.clamp((v.spdMul || 1) + ((inp.faster ? 1 : 0) - (inp.slower ? 1 : 0)) * dt * 1.2, 0.25, 2.5); run = v.spdMul; }
+  if (d.jugg) { v.spdMul = G.clamp((v.spdMul || 1) + ((inp.faster ? 1 : 0) - (inp.slower ? 1 : 0)) * dt * Math.max(1.2, (v.spdMul || 1) * 0.9), 0.25, 10); run = v.spdMul; }
   else run = inp.faster ? 1.6 : 1;
   if (v.chargeRun > RT.t) { mx = Math.cos(v.yaw); my = Math.sin(v.yaw); run = (d.jugg ? 2.5 : 2) * 1.8; }
   const sp = d.speed * run * (v.shUp ? 0.7 : 1) * (v.stunT > RT.t ? 0 : 1);
-  const k = Math.min(1, dt * (d.hover ? 3 : 6));
+  const k = Math.min(1, dt * (d.hover ? (d.jugg ? 2.5 : 3) : 6));
   v.vx += (mx * sp - v.vx) * k; v.vy += (my * sp - v.vy) * k;
   if (v.dashT > RT.t) { v.vx = v.dashV[0]; v.vy = v.dashV[1]; }
   if (!inp.mv && ml > 0.1 && !(v.spinT > RT.t)) v.yaw = turnTo(v.yaw, Math.atan2(my, mx), 2.5, dt);
   const nx = G.clamp(v.x + v.vx * dt, 20, W().PW - 20), ny = G.clamp(v.y + v.vy * dt, 20, W().PH - 20);
   if (d.hover) {
-    v.alt = G.clamp((v.alt || 0) + (inp.up || 0) * 30 * dt, 0, d.jugg ? 600 : 400);
+    const vRate = d.jugg ? 80 * Math.max(1, (v.spdMul || 1) * 0.8) : 30;
+    v.alt = G.clamp((v.alt || 0) + ((inp.up || 0) * vRate + (inp.climb || 0) * sp) * dt, 0, d.jugg ? 14000 : 400);
     const floor = Math.max(W().surface(nx, ny), W().buildingH(nx, ny) + 2);
     v.x = nx; v.y = ny;
-    v.z = G.lerp(v.z, floor + 3 + v.alt + Math.sin(RT.t * 1.5 + v.id) * 0.6, Math.min(1, dt * 3));
+    v.z = G.lerp(v.z, floor + 3 + v.alt + Math.sin(RT.t * 1.5 + v.id) * 0.6, Math.min(1, dt * (d.jugg ? 8 : 3)));
   } else {
     // 보행: 건물은 부수고 지나가거나 막힘, 깊은 물은 못 감
     const R = Math.max(d.W * 0.4, 1);
@@ -4775,6 +4776,10 @@ RT.mechDash = function (v, dx, dy) {
 RT.mechPress = function (v, i, aim, by, edge) {
   const wk = v.weapons[i]; if (!wk) return;
   const W0 = G.WEAPONS[wk];
+  if (W0.proj === 'jugg') {
+    aim = aim.slice(); const dx = aim[0] - v.x, dy = aim[1] - v.y, dz = aim[2] - v.z, dd = Math.hypot(dx, dy, dz) || 1, MIN = 400;
+    if (dd < MIN) { const fx = dd > 5 ? dx / dd : Math.cos(v.yaw), fy = dd > 5 ? dy / dd : Math.sin(v.yaw), fz = dd > 5 ? dz / dd : 0; aim[0] = v.x + fx * MIN; aim[1] = v.y + fy * MIN; aim[2] = v.z + fz * MIN; }
+  }
   v._aimPt = aim;
   if (!W0.charge) return RT.vehFire(v, i, aim[0] - v.x, aim[1] - v.y, aim[2] - (v.z + v.d.H * 0.6));
   v.pend = v.pend || {};
@@ -4790,7 +4795,9 @@ RT.driveMech = function (p, v, inp, dt) {
   const k = inp.k || {}, mk = inp.mk || {}, d = v.d, cy = inp.cy || 0;
   const f = (k.w ? 1 : 0) - (k.s ? 1 : 0), r = (k.d ? 1 : 0) - (k.a ? 1 : 0);
   const mv = [Math.cos(cy) * f - Math.sin(cy) * r, Math.sin(cy) * f + Math.cos(cy) * r];
-  v.in = { mv, up: d.hover ? (k.space ? 1 : 0) - (k.z ? 1 : 0) : 0, jump: !d.hover && k.space, faster: k.shift, slower: k.ctrl };
+  const cp = inp.cp || 0, fly = d.jugg && ((v.alt || 0) > 15 || f > 0 && cp > 0.15);
+  if (fly) { const ch = Math.cos(cp); mv[0] *= f ? ch : 1; mv[1] *= f ? ch : 1; }
+  v.in = { mv, up: d.hover ? (k.space ? 1 : 0) - (k.z ? 1 : 0) : 0, climb: fly ? Math.sin(cp) * f : 0, jump: !d.hover && k.space, faster: k.shift, slower: k.ctrl };
   if (!(v.spinT > RT.t)) v.yaw = turnTo(v.yaw, cy, d.jugg ? 3 : 2.4, dt);
   const aim = inp.aim || [v.x + Math.cos(cy) * 500, v.y + Math.sin(cy) * 500, v.z];
   v.aimPt = aim; v.turret = Math.atan2(aim[1] - v.y, aim[0] - v.x);
