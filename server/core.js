@@ -112,6 +112,7 @@ function snapFor(p, lastTm) {
   }
   for (const v of RT.vehicles) {
     const air = v.d.kind !== 'ground' && v.d.kind !== 'ship';
+    if (v.d.sub && v.z < -15 && v !== me.veh && v.fac !== p.nation && !(v.revealT > RT.t) && Math.hypot(v.x - cx, v.y - cy) > 700) continue;
     const R = v.d.mother ? 45000 : v.fortress || v.sat !== undefined || v.d.giant ? 9000 : air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
     if (Math.abs(v.x - cx) > R || Math.abs(v.y - cy) > R) continue;
     const q = v.q ? [r2(v.q.x * 100) / 100, r2(v.q.y * 100) / 100, r2(v.q.z * 100) / 100, r2(v.q.w * 100) / 100] : null;
@@ -130,6 +131,7 @@ function snapFor(p, lastTm) {
   const meInfo = { e: me.id, dead: !!me.dead, hp: Math.round(me.hp), maxHp: Math.round(me.maxHp), w: me.weapon, mag: me.mag, rl: me.rl > 0, money: Math.floor(p.money), wanted: p.wanted, prot: me.protect > RT.t + 0.5 ? Math.ceil(me.protect - RT.t) : 0, air: !!me.air, hits: p._hits || 0, kills: p.kills, x: r1(me.x), y: r1(me.y), z: r1(me.z) };
   { const ms = v && v.d.mother ? v : me.aboard; if (ms && !ms.dead) { meInfo.ms = ms.id; meInfo.st = v === ms ? 'pilot' : me.station || ''; meInfo.crew = Object.assign({ pilot: ms.driver ? ms.driver.name || '?' : '' }, Object.fromEntries(Object.entries(ms.crew || {}).map(([r, c]) => [r, c.name || '?']))); meInfo.mw = ms.mag; meInfo.mrl = ms.weapons.map((w, i) => Math.ceil(Math.max(ms.rl[i], ms.cd[i] > 1 ? ms.cd[i] : 0))); meInfo.mch = ms.weapons.map((w, i) => (ms.pend && ms.pend[i] ? Math.max(0.1, Math.round((ms.pend[i].t - RT.t) * 10) / 10) : 0)); if (me.aboard) meInfo.ab = 1; } }
   if (me.passenger) meInfo.pas = 1;
+  if (v && v.d.kind === 'ship' && !v.d.mother) { meInfo.son = RT.sonarContacts(v, p); if (v.d.sub) meInfo.mdep = v.d.maxDepth; meInfo.gnd = Math.round(G.World.ground(v.x, v.y)); }
   if (p._hj) meInfo.hj = Math.max(0, Math.ceil((p._hj.t - RT.t) * 10) / 10);
   if (v) Object.assign(meInfo, { v: v.id, vt: v.vt, vhp: Math.round(v.hp), vmax: v.maxHp, ws: v.weapons, vmag: v.mag, vrl: v.rl.map((x) => x > 0), thr: r2(v.thr), spd: r1(v.spd), agl: r1(v.z - G.World.surface(v.x, v.y)), fl: v.flight || 0 });
   return { t: 's', tm: RT.t, e, p: pr, fx, k: pk, me: meInfo };
@@ -297,6 +299,7 @@ const ACTS = {
   strike(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; return Sim.missileStrike(n, pr, a.u); },
   sat(p, a) { return RT.satAct(p, a); },
   crewUp(p) { return RT.crewUp(p); },
+  sonar(p) { return RT.sonarAct(p); },
   transit(p, a) { return RT.transit(p, a); },
   transitList(p, a) { const h = p._e; if (!h) return; const from = G.World.cities.find((c) => Math.hypot(h.x - c.stations[a.mode].x, h.y - c.stations[a.mode].y) < 30); if (!from) return '정류장/역 근처가 아닙니다.'; G.Net.send(p.id, { t: 'transit', mode: a.mode, cid: from.id, list: RT.transitDests(p, a.mode, from) }); },
   gov(p, a) { return RT.govAct(p, a); },

@@ -243,3 +243,6 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 .ride-rail.tier3 .rscape { background-image: linear-gradient(90deg, #0a1a2a 0 45%, #5fd0ff 45% 47%, #0a1a2a 47%); animation-duration: 0.08s !important; }
 #hud-ms { position: absolute; left: 12px; bottom: 150px; pointer-events: auto; z-index: 5; }
 #firecam { display: none; position: absolute; top: 90px; left: 50%; transform: translateX(-50%); background: rgba(40,8,8,0.85); color: #ffd0c0; border: 1px solid #ff5040; padding: 6px 16px; border-radius: 6px; font-weight: 700; font-size: 14px; z-index: 6; }
+#sonar { display: none; position: absolute; left: 12px; bottom: 200px; width: 180px; height: 180px; border-radius: 50%; border: 2px solid #2a8a70; z-index: 4; }
+#uwtint { display: none; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,40,60,0) 40%, rgba(0,10,20,0.9) 100%); z-index: 1; }
+@media (max-width: 760px) { #sonar { width: 130px; height: 130px; bottom: 170px; } }

@@ -205,6 +205,24 @@
       c.px = (c.x + 0.5) * T; c.py = (c.y + 0.5) * T;
     }
     for (let i = 0; i < N; i++) { if (tiles[i] === TT.BRIDGE) el[i] = 6; else if (tiles[i] !== TT.WATER) el[i] = Math.max(0.6, el[i]); }
+    // 5.5) 해저 지형: 해안 거리 → 대륙붕(얕음) · 대륙사면 · 심해 평원 · 해구
+    {
+      const dist = new Int16Array(N).fill(-1), q = new Int32Array(N);
+      let qh = 0, qt = 0;
+      for (let i = 0; i < N; i++) if (tiles[i] !== TT.WATER) { dist[i] = 0; q[qt++] = i; }
+      while (qh < qt) { const i = q[qh++], x = i % W, y = (i / W) | 0, d0 = dist[i] + 1; if (d0 > 400) continue; if (x > 0 && dist[i - 1] < 0) { dist[i - 1] = d0; q[qt++] = i - 1; } if (x < W - 1 && dist[i + 1] < 0) { dist[i + 1] = d0; q[qt++] = i + 1; } if (y > 0 && dist[i - W] < 0) { dist[i - W] = d0; q[qt++] = i - W; } if (y < H - 1 && dist[i + W] < 0) { dist[i + W] = d0; q[qt++] = i + W; } }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        if (tiles[i] !== TT.WATER) continue;
+        const d0 = dist[i] < 0 ? 400 : dist[i];
+        const shelf = -6 - Math.min(d0, 14) * 4.5;                                   // 대륙붕: ~350m 이내 수심 -70m
+        const slope = G.clamp((d0 - 14) / 70, 0, 1);                                  // 대륙사면
+        const abyss = -1700 - smp(g1, x, y) * 900 - smp(g3, x, y) * 120;            // 심해 평원 -1700 ~ -2700
+        const rn = 1 - Math.abs(2 * smp(gm, W - 1 - x, H - 1 - y) - 1);
+        const trench = Math.pow(rn, 9) * 2200 * G.clamp((d0 - 60) / 80, 0, 1);       // 해구 (최대 약 -4900m)
+        el[i] = shelf + (abyss - shelf) * (slope * slope * (3 - 2 * slope)) - trench;
+      }
+    }
     // 6) 정점 높이
     const S1 = W + 1, vh = new Float32Array(S1 * (H + 1));
     for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) {

@@ -247,6 +247,9 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 .ride-rail.tier3 .rscape { background-image: linear-gradient(90deg, #0a1a2a 0 45%, #5fd0ff 45% 47%, #0a1a2a 47%); animation-duration: 0.08s !important; }
 #hud-ms { position: absolute; left: 12px; bottom: 150px; pointer-events: auto; z-index: 5; }
 #firecam { display: none; position: absolute; top: 90px; left: 50%; transform: translateX(-50%); background: rgba(40,8,8,0.85); color: #ffd0c0; border: 1px solid #ff5040; padding: 6px 16px; border-radius: 6px; font-weight: 700; font-size: 14px; z-index: 6; }
+#sonar { display: none; position: absolute; left: 12px; bottom: 200px; width: 180px; height: 180px; border-radius: 50%; border: 2px solid #2a8a70; z-index: 4; }
+#uwtint { display: none; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,40,60,0) 40%, rgba(0,10,20,0.9) 100%); z-index: 1; }
+@media (max-width: 760px) { #sonar { width: 130px; height: 130px; bottom: 170px; } }
 
 html, body { height: 100%; background: #0d1117; }
 </style>
@@ -254,6 +257,7 @@ html, body { height: 100%; background: #0d1117; }
 
 
   <div id="view"></div>
+  <div id="uwtint"></div>
 
   <div id="hud" class="hidden">
     <div id="hud-tl"><div id="hud-date"></div><div id="hud-loc"></div><div id="hud-missions"></div></div>
@@ -270,6 +274,7 @@ html, body { height: 100%; background: #0d1117; }
     <div id="hud-br"><div id="hud-weapon"></div></div>
     <div id="crosshair"></div>
     <div id="hitm"></div>
+    <canvas id="sonar" width="180" height="180"></canvas>
     <div id="firecam"></div>
     <div id="msscreen"><div id="ms-title"></div><div id="ms-crew"></div><div id="ms-weap"></div><div id="ms-pip"><span>하부 카메라</span></div></div>
     <div id="flighthud" class="hidden">
@@ -277,7 +282,7 @@ html, body { height: 100%; background: #0d1117; }
       <div id="fh-pipper"></div><div id="fh-horizon"></div>
     </div>
     <div id="labels"></div>
-    <div id="hud-help">Y 위성 · H 위성포 · P 비상 · O 모선 승선 · U 분대탑승 · Tab 국가 · K 작전지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅 · E 탑승 · F 상호작용 · V 시점</div>
+    <div id="hud-help">Y 위성 · H 위성포 · P 비상 · O 모선 승선 · U 분대탑승 · I 소나 · Tab 국가 · K 작전지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅 · E 탑승 · F 상호작용 · V 시점</div>
     <div id="prompt"></div>
     <div id="clickhint">클릭하여 조작 시작 (마우스 잠금)</div>
     <div id="chat"><div id="chatlog"></div><input id="chatin" maxlength="200" placeholder="Enter: 전체 / Tab: 국가 채널 전환" class="hidden"></div>
@@ -304,10 +309,10 @@ html, body { height: 100%; background: #0d1117; }
   </div>
   <div id="loading" class="hidden">월드 생성 중...</div>
 
-  <script>window.BIGWAR_LOCAL = true; window.BIGWAR_VER = "2611290431"; window.BIGWAR_WORKER_URL = "worker.js?v=2611290431";</script>
-  <script charset="utf-8" src="shared/util.js?v=2611290431"></script>
-  <script charset="utf-8" src="shared/data.js?v=2611290431"></script>
-  <script charset="utf-8" src="shared/world.js?v=2611290431"></script>
-  <script charset="utf-8" src="shared/sim.js?v=2611290431"></script>
-  <script charset="utf-8" src="ui.js?v=2611290431"></script>
-  <script type="module" charset="utf-8" src="main.js?v=2611290431"></script>
+  <script>window.BIGWAR_LOCAL = true; window.BIGWAR_VER = "2611290455"; window.BIGWAR_WORKER_URL = "worker.js?v=2611290455";</script>
+  <script charset="utf-8" src="shared/util.js?v=2611290455"></script>
+  <script charset="utf-8" src="shared/data.js?v=2611290455"></script>
+  <script charset="utf-8" src="shared/world.js?v=2611290455"></script>
+  <script charset="utf-8" src="shared/sim.js?v=2611290455"></script>
+  <script charset="utf-8" src="ui.js?v=2611290455"></script>
+  <script type="module" charset="utf-8" src="main.js?v=2611290455"></script>

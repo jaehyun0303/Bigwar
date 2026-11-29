@@ -126,7 +126,10 @@
   t('nav_carrier', 'nav', '항공모함', ['nav_destroyer', 'air_prop', 'ind_mass'], {}, ['u_carrier'], '해상 비행장.');
   t('nav_aegis', 'nav', '이지스 구축함', ['nav_destroyer', 'ele_radar2', 'rkt_guided'], {}, ['u_aegis'], '함대 방공.');
   t('nav_nucsub', 'nav', '원자력 잠수함', ['nav_sub', 'nuc_fission'], {}, ['u_ssn'], '무제한 잠항.');
-  t('nav_ssbn', 'nav', '전략 핵잠수함', ['nav_nucsub', 'nuc_warhead'], { nukeDef: 0.1 }, ['u_ssbn'], '2차 보복 능력.');
+  t('nav_ssbn', 'nav', '전략 핵잠수함', ['nav_nucsub', 'nuc_warhead'], { nukeDef: 0.1 }, ['u_ssbn'], '2차 보복 능력. 수중에서 SLBM 핵미사일 발사.');
+  t('nav_asw', 'nav', '대잠전 체계', ['nav_destroyer', 'ele_radar2'], { powNav: 0.08 }, [], '능동 소나·대잠 로켓(ASROC)·폭뢰. 구축함이 잠수함을 탐지·공격한다.');
+  t('nav_seabase', 'nav', '해저 기지', ['nav_nucsub', 'ind_auto'], { powNav: 0.1, ind: 0.03 }, [], '대륙붕 아래 해저 기지. 잠수함 보급·어뢰 포대 방어. 수도 앞바다에 건설된다.');
+  t('nav_deepsub', 'nav', '심해 잠수함', ['nav_nucsub', 'ele_ai'], { powNav: 0.08 }, ['u_deepsub'], '티타늄 선체로 수심 3,500m까지 잠항. 해구 속에 숨어 중어뢰로 기습한다.');
 
   // --- 미사일
   t('rkt_basic', 'rkt', '로켓 공학', ['ind_chem'], {}, [], '고체·액체 추진제.');
@@ -285,6 +288,7 @@
   u('u_carrier', '항공모함', 'nav_carrier', 'nav', 'powNav', 9000, 400, 2000, { nav: 50, air: 12, atk: 10 });
   u('u_aegis', '이지스 구축함', 'nav_aegis', 'nav', 'powNav', 5000, 220, 300, { nav: 45, aa: 15, def: 4 });
   u('u_ssn', '원자력 잠수함', 'nav_nucsub', 'nav', 'powNav', 6000, 250, 120, { nav: 45 });
+  u('u_deepsub', '심해 잠수함', 'nav_deepsub', 'nav', 'powNav', 9000, 320, 100, { nav: 70 });
   u('u_ssbn', '전략 핵잠수함', 'nav_ssbn', 'nuke', 'powNav', 12000, 400, 150, { nav: 30, nuke: 1 });
   u('u_bm', '단거리 탄도미사일', 'rkt_ballistic', 'msl', 'pow', 1500, 60, 0, { strike: 40 });
   u('u_cm', '순항미사일', 'rkt_cruise', 'msl', 'pow', 900, 30, 0, { strike: 30 });
@@ -362,7 +366,12 @@
     v_ciws: { name: 'CIWS 근접방어', dmg: 26, rate: 45, spread: 0.004, speed: 1100, range: 2000, mag: 1500, reload: 0, auto: true, airHit: true },
     v_ssm: { name: '함대함 미사일', dmg: 1400, splash: 15, rate: 0.5, spread: 0, speed: 300, range: 9000, mag: 8, reload: 0, proj: 'missile', homing: 'ground', anti: true, tech: 'rkt_guided' },
     v_sam: { name: '함대공 미사일', dmg: 600, splash: 15, rate: 1, spread: 0, speed: 900, range: 9000, mag: 32, reload: 0, proj: 'missile', homing: 'air', airHit: true, tech: 'rkt_guided' },
-    v_torp: { name: '어뢰', dmg: 4500, splash: 12, rate: 0.3, spread: 0, speed: 28, range: 4000, mag: 12, reload: 0, proj: 'torpedo', homing: 'ship', anti: true },
+    v_torp: { name: '어뢰', dmg: 4500, splash: 12, rate: 0.3, spread: 0, speed: 38, range: 6000, mag: 12, reload: 0, proj: 'torpedo', homing: 'naval', anti: true },
+    v_htorp: { name: '중어뢰', dmg: 7500, splash: 16, rate: 0.25, spread: 0, speed: 50, range: 10000, mag: 16, reload: 0, proj: 'torpedo', homing: 'naval', anti: true },
+    v_asroc: { name: '대잠 로켓 (ASROC)', dmg: 0, splash: 1, rate: 0.4, spread: 0, speed: 320, range: 9000, mag: 8, reload: 0, proj: 'missile', arc: true, asroc: true, anti: true, tech: 'nav_asw' },
+    v_dc: { name: '폭뢰', dmg: 2600, splash: 45, rate: 1.2, spread: 0, speed: 0, range: 300, mag: 24, reload: 0, proj: 'bomb', dc: true, anti: true },
+    v_slbm: { name: 'SLBM 핵미사일', dmg: 1, splash: 1, rate: 0.2, spread: 0, speed: 800, range: 30000, mag: 4, reload: 0, proj: 'missile', arc: true, nuke: true, anti: true },
+    v_sbtorp: { name: '해저 어뢰 포대', dmg: 3800, splash: 12, rate: 0.35, spread: 0, speed: 40, range: 5000, mag: 9999, reload: 0, proj: 'torpedo', homing: 'naval', anti: true },
     v_mg: { name: '기관총', dmg: 18, rate: 10, spread: 0.02, speed: 850, range: 900, mag: 200, reload: 4, auto: true, airHit: true },
     v_can_s: { name: '37mm 포', dmg: 130, splash: 4, rate: 1.2, spread: 0.004, speed: 1000, range: 1500, mag: 60, reload: 0, proj: 'shell', anti: true },
     v_can: { name: '75mm 전차포', dmg: 280, splash: 6, rate: 0.4, spread: 0.003, speed: 800, range: 2000, mag: 40, reload: 0, proj: 'shell', anti: true },
@@ -390,10 +399,14 @@
     railtank: { name: '레일건 전차', kind: 'ground', hp: 6000, speed: 22, accel: 4.5, turn: 0.7, L: 10.5, W: 3.8, H: 2.5, weapons: ['v_rail', 'v_mg'], armor: 0.82, turret: true, tank: true, rank: 9, units: ['u_railtank'] },
     hover: { name: '반중력 호버탱크', kind: 'ground', hover: true, gf: true, hp: 5500, speed: 42, accel: 9, turn: 1.3, L: 9, W: 4.2, H: 2.2, weapons: ['v_gplasma', 'v_gmsl', 'v_rail'], armor: 0.8, turret: true, tank: true, rank: 10, units: ['u_hover'] },
     boat: { name: '민간 보트', kind: 'ship', hp: 400, speed: 18, accel: 3, turn: 0.6, L: 7, W: 2.5, H: 2, weapons: [], armor: 0 },
-    patrol: { name: '고속 경비정', kind: 'ship', hp: 3000, speed: 24, accel: 3, turn: 0.35, L: 35, W: 7, H: 8, weapons: ['v_can_s', 'v_mg', 'v_ssm'], armor: 0.4, turret: true, rank: 4, units: ['u_patrol'] },
-    destroyer: { name: '구축함', kind: 'ship', hp: 15000, speed: 16, accel: 0.8, turn: 0.12, L: 150, W: 18, H: 28, weapons: ['v_navgun', 'v_ssm', 'v_ciws', 'v_torp'], armor: 0.65, turret: true, rank: 8, units: ['u_destroyer'] },
-    aegis: { name: '이지스 구축함', kind: 'ship', hp: 20000, speed: 16, accel: 0.8, turn: 0.12, L: 165, W: 21, H: 32, weapons: ['v_navgun', 'v_sam', 'v_ssm', 'v_ciws'], armor: 0.7, turret: true, rank: 11, units: ['u_aegis'] },
-    sub: { name: '잠수함', kind: 'ship', sub: true, hp: 8000, speed: 12, accel: 0.6, turn: 0.15, L: 75, W: 9, H: 10, weapons: ['v_torp', 'v_ssm'], armor: 0.5, rank: 9, units: ['u_sub', 'u_ssn'] },
+    patrol: { name: '고속 경비정', kind: 'ship', hp: 3000, speed: 24, accel: 3, turn: 0.35, L: 35, W: 7, H: 8, weapons: ['v_can_s', 'v_mg', 'v_ssm', 'v_dc'], armor: 0.4, turret: true, rank: 4, units: ['u_patrol'] },
+    destroyer: { name: '구축함', kind: 'ship', hp: 15000, speed: 16, accel: 0.8, turn: 0.12, L: 150, W: 18, H: 28, weapons: ['v_navgun', 'v_ssm', 'v_asroc', 'v_dc', 'v_torp', 'v_ciws'], armor: 0.65, turret: true, rank: 8, units: ['u_destroyer'], asw: true },
+    aegis: { name: '이지스 구축함', kind: 'ship', hp: 20000, speed: 16, accel: 0.8, turn: 0.12, L: 165, W: 21, H: 32, weapons: ['v_navgun', 'v_sam', 'v_asroc', 'v_ssm', 'v_dc', 'v_ciws'], armor: 0.7, turret: true, rank: 11, units: ['u_aegis'], asw: true },
+    sub: { name: '디젤 잠수함', kind: 'ship', sub: true, maxDepth: 300, dive: 6, quiet: 0.7, hp: 8000, speed: 12, accel: 0.6, turn: 0.15, L: 70, W: 8, H: 10, weapons: ['v_torp', 'v_ssm'], armor: 0.5, rank: 9, units: ['u_sub'] },
+    ssn: { name: '공격 원자력 잠수함', kind: 'ship', sub: true, maxDepth: 650, dive: 10, quiet: 0.8, hp: 12000, speed: 18, accel: 0.9, turn: 0.16, L: 105, W: 11, H: 12, weapons: ['v_htorp', 'v_torp', 'v_ssm'], armor: 0.55, rank: 10, units: ['u_ssn'] },
+    ssbn: { name: '전략 핵잠수함', kind: 'ship', sub: true, maxDepth: 500, dive: 7, quiet: 0.85, hp: 16000, speed: 13, accel: 0.6, turn: 0.1, L: 170, W: 13, H: 15, weapons: ['v_slbm', 'v_torp'], armor: 0.55, rank: 13, units: ['u_ssbn'] },
+    deepsub: { name: '심해 잠수함', kind: 'ship', sub: true, maxDepth: 3600, dive: 22, quiet: 0.95, hp: 15000, speed: 16, accel: 0.8, turn: 0.2, L: 80, W: 14, H: 14, weapons: ['v_htorp', 'v_torp'], armor: 0.7, rank: 11, units: ['u_deepsub'] },
+    seabase: { name: '해저 기지', kind: 'static', underwater: true, hp: 80000, L: 160, W: 160, H: 40, armor: 0.6, weapons: ['v_sbtorp'] },
     carrier: { name: '항공모함', kind: 'ship', hp: 45000, speed: 15, accel: 0.5, turn: 0.08, L: 330, W: 76, H: 45, weapons: ['v_ciws', 'v_sam'], armor: 0.7, rank: 13, units: ['u_carrier'] },
     gravfrigate: { name: '반중력 호위함', kind: 'ship', grav: true, gf: true, hp: 18000, speed: 60, accel: 6, turn: 0.45, L: 90, W: 16, H: 18, weapons: ['v_gplasma', 'v_gmsl', 'v_laser_a'], armor: 0.75, turret: true, rank: 9, units: ['u_gravfrigate'] },
     gravcruiser: { name: '반중력 순양함', kind: 'ship', grav: true, gf: true, hp: 35000, speed: 45, accel: 4, turn: 0.3, L: 180, W: 30, H: 34, weapons: ['v_gplasma', 'v_gmsl', 'v_rail', 'v_ciws'], armor: 0.8, turret: true, rank: 11, units: ['u_gravcruiser'] },

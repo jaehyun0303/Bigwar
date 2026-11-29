@@ -82,6 +82,10 @@ RT.shoot = function (src, wkey, ox, oy, oz, dx, dy, dz, aimTarget) {
     const p = { kind, x: ox, y: oy, z: oz, vx: ex * sp + inherit.x, vy: ey * sp + inherit.y, vz: ez * sp + inherit.z, dmg: W0.dmg, splash: W0.splash || 0, anti: !!W0.anti, life: kind === 'bomb' ? 30 : (W0.range / Math.max(1, W0.speed)) * 1.15, owner: src, fac: src.fac, pside: src.pside, aa: !!W0.airHit, homing: W0.homing, grav: kind === 'missile' || kind === 'laser' || kind === 'torpedo' || kind === 'energy' || kind === 'jugg' ? 0 : kind === 'rocket' ? 0.25 : kind === 'plasma' || kind === 'grav' ? 0.1 : 1, gravity: !!W0.gravity, id: RT.idc++ };
     if (W0.homing) p.target = aimTarget || RT.seek(p, W0.homing, 3000);
     if (W0.nuke) p.mnuke = true;
+    if (W0.asroc) p.asroc = true;
+    if (W0.dc) { p.dc = true; p.underwater = true; p.grav = 1; p.life = 60; p.vx = dx * 6; p.vy = dy * 6; p.vz = 2; const sub = RT.vehicles.filter((o) => !o.dead && o.d.sub && src.fac !== o.fac && Math.hypot(o.x - ox, o.y - oy) < 600).sort((a, b) => Math.hypot(a.x - ox, a.y - oy) - Math.hypot(b.x - ox, b.y - oy))[0]; p.dcDepth = sub ? sub.z : -60; }
+    if (oz < -1) p.underwater = true;
+    if (kind === 'torpedo') { p.underwater = true; p.grav = 0; }
     if (W0.arc && src._aimPt) {
       const ap = src._aimPt, sx = ap[0] + G.rand(-1, 1) * (W0.splash || 0) * 0.6, sy = ap[1] + G.rand(-1, 1) * (W0.splash || 0) * 0.6;
       p.tpoint = { x: sx, y: sy, z: W().surface(sx, sy) + 1 }; p.grav = 0; p.life = 120; p.turn = W0.low ? 1.2 : 0.9;
@@ -98,7 +102,7 @@ RT.shoot = function (src, wkey, ox, oy, oz, dx, dy, dz, aimTarget) {
 RT.seek = function (p, mode, range) {
   let best = null, bd = range;
   const hd = Math.hypot(p.vx, p.vy, p.vz) || 1;
-  const pool = mode === 'any' ? RT.vehicles.filter((v) => !v.dead && (v.driver || v.ai) && v.sat === undefined).concat(RT.humans.filter((h) => !h.dead && !h.veh)) : mode === 'ship' ? RT.vehicles.filter((v) => !v.dead && v.d.kind === 'ship' && (v.driver || v.ai)) : mode === 'air' ? RT.vehicles.filter((v) => !v.dead && isAir(v)) : RT.vehicles.filter((v) => !v.dead && !isAir(v) && (v.driver || v.ai)).concat(RT.humans.filter((h) => !h.dead && !h.veh));
+  const pool = mode === 'naval' ? RT.vehicles.filter((v) => !v.dead && v.d.kind === 'ship' && !v.d.mother && (v.driver || v.ai)) : mode === 'any' ? RT.vehicles.filter((v) => !v.dead && (v.driver || v.ai) && v.sat === undefined).concat(RT.humans.filter((h) => !h.dead && !h.veh)) : mode === 'ship' ? RT.vehicles.filter((v) => !v.dead && v.d.kind === 'ship' && (v.driver || v.ai)) : mode === 'air' ? RT.vehicles.filter((v) => !v.dead && isAir(v)) : RT.vehicles.filter((v) => !v.dead && !isAir(v) && (v.driver || v.ai)).concat(RT.humans.filter((h) => !h.dead && !h.veh));
   for (const t of pool) {
     if (!RT.hostile(p.owner, t)) continue;
     if (t.d && t.d.stealth && Math.random() < 0.5) continue;
@@ -160,13 +164,16 @@ RT.vehFire = function (v, i, dx, dy, dz, tgt) {
   } else if (d.kind === 'static') { ox = v.x + dx * 8; oy = v.y + dy * 8; oz = v.z + 8 + dz * 8; }
   else if (d.kind === 'ship') {
     const W0s = G.WEAPONS[wk], fx = Math.cos(v.yaw), fy = Math.sin(v.yaw);
-    if (W0s.proj === 'torpedo') { ox = v.x + fx * d.L * 0.48; oy = v.y + fy * d.L * 0.48; oz = -2.5; dz = 0; }
+    if (W0s.proj === 'torpedo') { ox = v.x + fx * d.L * 0.48; oy = v.y + fy * d.L * 0.48; oz = d.sub ? v.z : -3; dz = 0; }
+    else if (W0s.dc) { ox = v.x - fx * d.L * 0.48; oy = v.y - fy * d.L * 0.48; oz = 1; dx = -fx * 0.2; dy = -fy * 0.2; dz = 0; }
+    else if (d.sub && W0s.proj === 'missile') { ox = v.x + fx * d.L * 0.2; oy = v.y + fy * d.L * 0.2; oz = v.z + d.H * 0.5; dz = Math.max(dz, 0.9); }
     else if (W0s.proj === 'missile') { ox = v.x - fx * d.L * 0.05; oy = v.y - fy * d.L * 0.05; oz = v.z + d.H * 0.6; dz = Math.max(dz, 0.5); }
     else { ox = v.x + fx * d.L * 0.3 + Math.cos(v.turret) * 4; oy = v.y + fy * d.L * 0.3 + Math.sin(v.turret) * 4; oz = v.z + d.H * 0.35; }
   } else if (d.kind === 'ground') { const len = d.L * 0.6; ox = v.x + Math.cos(v.turret) * len; oy = v.y + Math.sin(v.turret) * len; oz = v.z + d.H * 0.85; }
   else if (W0.proj === 'bomb') { ox = v.x; oy = v.y; oz = v.z - 2; }
   else { ox = v.x + dx * d.L * 0.55; oy = v.y + dy * d.L * 0.55; oz = v.z + dz * d.L * 0.55 - (d.kind === 'heli' ? 1 : 0); }
   RT.shoot(v, wk, ox, oy, oz, dx, dy, dz, tgt);
+  if (d.sub) v.revealT = Math.max(v.revealT || 0, RT.t + (W0.proj === 'torpedo' ? 4 : 10));
   if (v.mag[i] <= 0 && W0.reload) v.rl[i] = W0.reload;
   return true;
 };
@@ -217,7 +224,7 @@ RT.damageBuildings = function (x, y, z, dmg, rad) {
   }
 };
 RT.explode = function (x, y, z, dmg, rad, att, anti) {
-  RT.fxAdd({ k: 'x', x, y, z, r: rad });
+  RT.fxAdd({ k: z < -1.5 ? 'uw' : 'x', x, y, z, r: rad });
   if (dmg >= 80 && rad >= 4) RT.damageBuildings(x, y, z, dmg, rad);
   RT.noise.push({ x, y, t: RT.t });
   const hit = (e) => {
@@ -256,6 +263,7 @@ RT.kill = function (t, att) {
     if (t.fac >= 0 && t.unit && !t.flight) { const n = G.S.nations[t.fac]; if (n && n.stock[t.unit]) n.stock[t.unit] = Math.max(0, n.stock[t.unit] - (t.ai === 'mil' ? 0.08 : 0)); }
     if (t.flight && G.Cmd) G.Cmd.memberLost(t);
     if (t.fortress) RT.onFortressKill(t, ap);
+    if (t.seabase !== undefined) RT.onSeabaseKill(t, ap);
   }
   if (ap && t.pid !== ap.id) RT.onPlayerKill(ap, t, direct ? 1 : 0.3);
 };
@@ -613,6 +621,7 @@ RT.drivePlayer = function (p, v, inp, dt) {
     v.turret = turnTo(v.turret, Math.atan2(aim[1] - gy, aim[0] - gx), 0.8, dt);
     const hd = Math.hypot(aim[0] - gx, aim[1] - gy);
     v.gunPitch = G.clamp(Math.atan2(aim[2] - (v.z + d.H * 0.35), hd), -0.1, 0.8);
+    v._aimPt = aim;
     if (d.mother) {
       const roles = ['beam', 'jugg', 'nuke', 'msl'];
       const prev = p._mfPrev || [];
@@ -753,7 +762,8 @@ RT.nearestHostile = function (src, x, y, z, mode, r) {
   for (const t of RT.vehicles) {
     if (t.dead || !(t.driver || t.ai) || t === src) continue;
     if (mode !== 'any' && (mode === 'air' ? !isAir(t) : isAir(t))) continue;
-    if (mode === 'ship' && t.d.kind !== 'ship') continue;
+    if ((mode === 'ship' || mode === 'naval') && t.d.kind !== 'ship') continue;
+    if (mode === 'naval' && RT.subHidden(t) && Math.hypot(t.x - x, t.y - y) > 800) continue;
     if (!RT.hostile(src, t)) continue;
     const c = center(t, { x, y }), d = Math.hypot(c.x - x, c.y - y, mode === 'air' ? c.z - z : 0);
     if (d < bd) { bd = d; best = t; }
@@ -783,7 +793,13 @@ RT.physShip = function (v, inp, dt) {
   }
   if (W().isWater(nx + fx * bow, ny + fy * bow) && W().isWater(nx, ny)) { v.x = nx; v.y = ny; }
   else { if (Math.abs(v.spd) > 5 && !(v.groundT > RT.t)) { v.groundT = RT.t + 1.5; RT.damage(v, Math.abs(v.spd) * 25, true, null); if (v.driver) G.Net.notify(v.driver.pid, '⚠ 좌초! 후진(S)으로 빠져나오세요', 'bad'); } v.spd *= -0.2; }
-  if (d.sub) { v.depth = G.clamp((v.depth || 0) + (inp.up || 0) * 3 * dt, -30, 0); v.z = v.depth; }
+  if (d.sub) {
+    const floor = W().ground(v.x, v.y) + d.W * 0.6 + 2;
+    v.depth = G.clamp((v.depth || 0) + (inp.up || 0) * (d.dive || 4) * dt, Math.max(floor, -(d.maxDepth || 300) * 1.15), 0);
+    if ((v.depth || 0) <= floor + 0.5 && (inp.up || 0) < 0 && Math.abs(v.spd) > 4 && !(v.groundT > RT.t)) { v.groundT = RT.t + 1.5; RT.damage(v, Math.abs(v.spd) * 30, true, null); if (v.driver) G.Net.notify(v.driver.pid, '⚠ 해저에 충돌! 부상(Space)하세요', 'bad'); }
+    v.z = v.depth;
+    if (v.z < -(d.maxDepth || 300) && !(v.crushT > RT.t)) { v.crushT = RT.t + 1; RT.damage(v, v.maxHp * 0.04, true, null); if (v.driver) G.Net.notify(v.driver.pid, '⚠ 압궤 심도 초과! 선체 손상 — 부상하세요 (최대 ' + d.maxDepth + 'm)', 'bad'); }
+  }
   else v.z = Math.sin(RT.t * 0.7 + v.id) * 0.3;
   v.vel = { x: fx * v.spd, y: fy * v.spd, z: 0 };
 };
@@ -928,7 +944,7 @@ RT.findTarget = function (e, range, canAir) {
     if (Math.abs(v.x - e.x) > bd + 500 || Math.abs(v.y - e.y) > bd + 500 || Math.abs(v.z - e.z) > 4000) continue;
     const air = isAir(v);
     if (air && !canAir) continue;
-    if (v.d.sub && v.z < -4 && !(e.kind === 'v' && e.weapons && e.weapons.includes('v_torp') && Math.hypot(v.x - e.x, v.y - e.y) < 1500)) continue;
+    if (v.d.sub && v.z < -4 && RT.subHidden(v) && !(e.kind === 'v' && e.weapons && (e.weapons.includes('v_torp') || e.weapons.includes('v_htorp') || e.weapons.includes('v_sbtorp')) && Math.hypot(v.x - e.x, v.y - e.y) < 1200 * (1 - (v.d.quiet || 0) * 0.5))) continue;
     if (v.d.stealth && Math.random() < 0.6) continue;
     const dd = Math.hypot(v.x - e.x, v.y - e.y, air ? (v.z - e.z) * 0.5 : 0);
     if (dd < bd && RT.hostile(e, v)) { bd = dd; best = v; }
@@ -1025,8 +1041,9 @@ RT.aiShip = function (v, dt) {
     for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2]) { const b = a + off; if (d.grav) { pick = a; break; } if (W().isWater(v.x + Math.cos(b) * look, v.y + Math.sin(b) * look) && W().isWater(v.x + Math.cos(b) * look * 0.5, v.y + Math.sin(b) * look * 0.5)) { pick = b; break; } }
     if (pick === null) { v.in.thr = -0.5; v.in.st = 1; }
     else { v.in.st = G.clamp(G.angNorm(pick - v.yaw) * 2, -1, 1); v.in.thr = t || dist > 300 ? 1 : 0; }
-    if (d.sub) v.in.up = t ? -1 : 1;
+    if (d.sub) { const want = t ? -Math.min((d.maxDepth || 300) * 0.4, 260) : -30, fl = W().ground(v.x, v.y) + 20; const w2 = Math.max(want, fl); v.in.up = v.z > w2 + 3 ? -1 : v.z < w2 - 3 ? 1 : 0; }
   }
+  if (d.asw && !(v.pingT > RT.t) && RT.vehicles.some((o) => o.d.sub && !o.dead && o.fac !== v.fac && Math.hypot(o.x - v.x, o.y - v.y) < 7000)) { v.pingT = RT.t + 7; RT.sonarPing(v, 8000); }
   if (!t) return;
   const c = center(t, v), dist = Math.hypot(c.x - v.x, c.y - v.y), air = isAir(t);
   if (d.grav && dist > 2500 && (v.boostT || 0) < RT.t) { v.boostT = RT.t + 8; RT.fxAdd({ k: 'wp', x: v.x, y: v.y, z: v.z, r: d.L * 0.3 }); const a = Math.atan2(v.y - c.y, v.x - c.x); v.x = c.x + Math.cos(a) * 1200; v.y = c.y + Math.sin(a) * 1200; RT.fxAdd({ k: 'wp', x: v.x, y: v.y, z: v.z, r: d.L * 0.3 }); }
@@ -1038,7 +1055,11 @@ RT.aiShip = function (v, dt) {
     if (v.mag[i] <= 0 || dist > W0.range) return;
     if (W0.homing === 'air' && !air) return;
     if (W0.homing && W0.homing !== 'air' && air) return;
-    if (W0.homing === 'ship' && t.d && t.d.kind !== 'ship') return;
+    if ((W0.homing === 'ship' || W0.homing === 'naval') && t.d && t.d.kind !== 'ship') return;
+    if (W0.asroc && !(t.d && t.d.sub)) return;
+    if (W0.arc) v._aimPt = [c.x, c.y, c.z];
+    if (W0.dc) { if (!(t.d && t.d.sub) || dist > 350) return; RT.vehFire(v, i, 0, 0, 0); return; }
+    if (W0.nuke) return;
     if (wk === 'v_ciws' && (!air || dist > 1800)) return;
     if (W0.homing) { if ((v['_m' + i] || 0) > RT.t) return; v['_m' + i] = RT.t + (W0.homing === 'air' ? 3 : 8); const l = Math.hypot(c.x - v.x, c.y - v.y) || 1; RT.vehFire(v, i, (c.x - v.x) / l, (c.y - v.y) / l, 0.4, t); return; }
     if (Math.abs(G.angNorm(v.turret - ta)) > 0.05 || !v.los) return;
@@ -1131,7 +1152,19 @@ RT.updProjs = function (dt) {
     }
     if (p.kind === 'missile') { const s = Math.hypot(p.vx, p.vy, p.vz); if (s < 900) { const k = 1 + dt * 0.6; p.vx *= k; p.vy *= k; p.vz *= k; } }
     p.vz -= GRAV * p.grav * dt;
-    if (p.kind === 'torpedo') { p.vz = 0; p.z = -2.5; }
+    if (p.kind === 'torpedo') {
+      const fl = W().ground(p.x, p.y) + 2;
+      if (!p.target || p.target.dead) { p.vz = G.clamp((-6 - p.z) * 0.6, -15, 15); }
+      if (p.z > -1.5) { p.z = -1.5; if (p.vz > 0) p.vz = 0; }
+      if (p.z < fl) { RT.impact(p, null); continue; }
+      if (Math.random() < 0.15) RT.fxAdd({ k: 'bb', x: p.x, y: p.y, z: p.z });
+    }
+    if (p.dc && p.z < 0) {
+      p.vx *= 0.92; p.vy *= 0.92; p.vz = -9; p.grav = 0;
+      const near = RT.vehicles.some((o) => !o.dead && o.d.sub && o.fac !== p.fac && Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) < 22);
+      if (near || p.z <= p.dcDepth || p.z < W().ground(p.x, p.y) + 3) { RT.impact(p, null); continue; }
+    }
+    if (p.underwater && p.kind !== 'torpedo' && !p.dc && p.z > 0.5) p.underwater = false;
     // 함정 CIWS / 함대공 요격
     if (p.kind === 'missile' && p.t0 === undefined) p.t0 = RT.t;
     if (p.kind === 'missile' && !p.hyper && RT.t - p.t0 > 0.8) {
@@ -1152,7 +1185,7 @@ RT.updProjs = function (dt) {
     const seg = Math.hypot(x1 - x0, y1 - y0, z1 - z0), n = Math.max(1, Math.ceil(seg / 4));
     let wallT = 2;
     if (p.kind === 'torpedo') { for (let i = 1; i <= n; i++) { const k = i / n; if (!W().isWater(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k)) { wallT = k; break; } } }
-    else for (let i = 1; i <= n; i++) { const k = i / n; if (W().blocked3(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k) || z0 + (z1 - z0) * k < (p.underwater ? -40 : 0)) { wallT = k; break; } }
+    else for (let i = 1; i <= n; i++) { const k = i / n; if (W().blocked3(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k) || z0 + (z1 - z0) * k < (p.underwater ? W().ground(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k) : 0)) { wallT = k; break; } }
     // 엔티티
     let hit = null, hitT = wallT;
     const own = p.owner, ownDriver = own && own.driver;
@@ -1181,6 +1214,7 @@ RT.updProjs = function (dt) {
       if (v.dead || v === own || v.x < minx - sm || v.x > maxx + sm || v.y < miny - sm || v.y > maxy + sm) continue;
       if ((p.kind === 'torpedo') !== (v.d.kind === 'ship') && p.kind === 'torpedo') continue;
       if (v.d.sub && v.z < -4 && p.kind !== 'torpedo') continue;
+      if (p.dc) continue;
       if (isAir(v) && p.kind === 'shell') continue;
       if (v.d.kind === 'jet' && isAir(v) && !p.aa && p.kind !== 'rocket') continue;
       if (!p.pside && v.fac === p.fac && (v.driver || v.ai)) continue;
@@ -1214,6 +1248,15 @@ RT.impact = function (p, hit) {
   p.dead = true;
   if (p.nukeOf) { RT.onNuke(p.nukeOf, false, true); return; }
   if (p.mnuke) { RT.motherNuke(p.x, p.y, p.z, p.owner); return; }
+  if (p.asroc) {
+    const x = p.x, y = p.y;
+    if (!W().isWater(x, y)) { RT.explode(x, y, p.z, 300, 6, p.owner, true); return; }
+    const tg = RT.vehicles.filter((o) => !o.dead && o.d.kind === 'ship' && (o.driver || o.ai) && p.owner && RT.hostile(p.owner, o) && Math.hypot(o.x - x, o.y - y) < 2000).sort((a, b) => (b.d.sub ? 1 : 0) - (a.d.sub ? 1 : 0) || Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    RT.fxAdd({ k: 'uw', x, y, z: -2, r: 4 });
+    RT.projs.push({ kind: 'torpedo', x, y, z: -6, vx: 0, vy: 0, vz: -4, dmg: 4200, splash: 12, anti: true, life: 80, owner: p.owner, fac: p.fac, pside: p.pside, homing: 'naval', target: tg || null, underwater: true, grav: 0, id: RT.idc++ });
+    const pr = RT.projs[RT.projs.length - 1]; const a0 = tg ? Math.atan2(tg.y - y, tg.x - x) : Math.random() * 6.28; pr.vx = Math.cos(a0) * 34; pr.vy = Math.sin(a0) * 34;
+    return;
+  }
   if (p.kind === 'jugg') { if (hit && hit.kind === 'v') hit.lastAtt = p.owner; RT.juggBlast(p.x, p.y, p.z, p.splash, p.dmg, p.owner); if (p.strat) RT.onNuke(p.strat, true, true); return; }
   if (p.gravity) {
     RT.fxAdd({ k: 'gv', x: p.x, y: p.y, z: p.z, r: 14 });
@@ -1246,7 +1289,7 @@ RT.spawnSoldier = function (n, x, y, o) {
   return h;
 };
 RT.pickShip = function (n) {
-  const c = ['patrol', 'destroyer', 'aegis', 'sub', 'carrier', 'gravcorvette', 'gravfrigate', 'gravdestroyer', 'gravcruiser'].filter((k) => G.VEHICLES[k].units.some((u) => (n.stock[u] || 0) >= 1) && (k !== 'carrier' || Math.random() < 0.2));
+  const c = ['patrol', 'destroyer', 'aegis', 'sub', 'ssn', 'deepsub', 'sub', 'carrier', 'gravcorvette', 'gravfrigate', 'gravdestroyer', 'gravcruiser'].filter((k) => G.VEHICLES[k].units.some((u) => (n.stock[u] || 0) >= 1) && (k !== 'carrier' || Math.random() < 0.2));
   return c.length ? G.pick(c) : null;
 };
 RT.pickMilVehicle = function (n, air) {
@@ -1416,11 +1459,17 @@ RT.spawnFor = function (p) {
     if (owner >= 0) Sim.warsOf(owner).forEach((w) => foes.add(Sim.enemyOf(w, owner)));
     for (const f of foes) {
       const N = S.nations[f];
-      if (!N || N.dead || cnt(RT.vehicles, (v) => v.fac === f && v.d.kind === 'ship' && v.ai === 'mil', 6000) >= 2 || Math.random() > 0.08) continue;
+      if (!N || N.dead || cnt(RT.vehicles, (v) => v.fac === f && v.d.kind === 'ship' && v.ai === 'mil', 7000) >= 4 || Math.random() > 0.12) continue;
       const vt = RT.pickShip(N), pos = W().randomWater(px, py, 2500, 4500);
       if (vt && pos) { const v = RT.spawnMilVehicle(N, vt, pos.x, pos.y, { objective: { x: px, y: py } }); v.side = Math.random() < 0.5 ? 1 : -1; v.depth = 0; }
     }
     RT.vehicles.forEach((v) => { if (v.ai === 'mil' && v.d.kind === 'ship' && RT.hostile(v, pe)) v.objective = { x: px, y: py }; });
+    // 아군 함대도 출동 → 함대 대 함대 해전
+    const myN = pn || (owner >= 0 ? S.nations[owner] : null);
+    if (myN && foes.size && cnt(RT.vehicles, (v) => v.fac === myN.id && v.d.kind === 'ship' && v.ai === 'mil', 7000) < 3 && Math.random() < 0.08) {
+      const vt = RT.pickShip(myN), pos = W().randomWater(px, py, 800, 2500);
+      if (vt && pos) { const v = RT.spawnMilVehicle(myN, vt, pos.x, pos.y, { objective: { x: px, y: py } }); v.side = Math.random() < 0.5 ? 1 : -1; v.depth = 0; v.pside = true; }
+    }
     if (cnt(RT.vehicles, (v) => v.ai === 'boat', 3000) < 3 && Math.random() < 0.2) { const pos = W().randomWater(px, py, 600, 2500); if (pos) { const b = RT.mkVehicle('boat', pos.x, pos.y, Math.random() * 6.28, null); b.ai = 'boat'; } }
   }
   // 외계 제국 습격 (우주 원정 중인 국가 영토)
@@ -1452,9 +1501,10 @@ RT.spawner = function () {
   const online = Object.values(G.S.players).filter((p) => p.online && p._e);
   const near = (e, r) => online.some((p) => Math.abs(e.x - p._e.x) < r && Math.abs(e.y - p._e.y) < r);
   RT.humans = RT.humans.filter((h) => h.pid || (h.role === 'squad' && h.leader && !h.leader.dead && h.leader.pid && G.S.players[h.leader.pid]._e === h.leader) || near(h, 700));
-  RT.vehicles = RT.vehicles.filter((v) => v.driver || v.flight || v.fortress || v.parade || v.sat !== undefined || v.mother !== undefined || v.emerg || (v.keep && near(v, 3000)) || near(v, v.d.kind === 'ship' ? 7000 : v.ai === 'mil' && v.d.kind !== 'ground' ? 2500 : 900));
+  RT.vehicles = RT.vehicles.filter((v) => v.driver || v.flight || v.fortress || v.parade || v.seabase !== undefined || v.sat !== undefined || v.mother !== undefined || v.emerg || (v.keep && near(v, 3000)) || near(v, v.d.kind === 'ship' ? 7000 : v.ai === 'mil' && v.d.kind !== 'ground' ? 2500 : 900));
   for (const p of online) RT.spawnFor(p);
   RT.fortressTick(online);
+  RT.seabaseTick(online);
   RT.capitalTick(online);
   RT.giantTick();
   if (RT.humans.length > 140 * Math.max(1, online.length)) RT.humans = RT.humans.filter((h) => h.pid || h.role === 'squad' || near(h, 350));
@@ -1987,7 +2037,7 @@ RT.motherNuke = function (x, y, z, att) {
   RT.juggBlast(x, y, z, 320, 120000, att);
   const pr = G.S.provinces[W().provAt(x, y)], an = att && att.fac >= 0 ? G.S.nations[att.fac] : null;
   if (pr) { pr.pop = Math.max(10, pr.pop * 0.6); pr.infra = Math.max(0.5, pr.infra - 0.6); if (pr.owner >= 0 && (!an || pr.owner !== an.id)) pr.control -= 40; }
-  Sim.log('☢ ' + (an ? an.name + '의 모선이 ' : '') + (pr ? pr.name : '') + '에 핵탄두를 투하했습니다!', 'major', Sim.alive().map((q) => q.id));
+  Sim.log('☢ ' + (an ? an.name + '의 ' + (att && att.d ? att.d.name : '모선') + '이(가) ' : '') + (pr ? pr.name : '') + '에 핵탄두를 ' + (att && att.d && att.d.sub ? '발사' : '투하') + '했습니다!', 'major', Sim.alive().map((q) => q.id));
 };
 
 // ------------------------------------------------------------ 대중교통 (버스 · 지하철 · 철도)
@@ -2204,6 +2254,83 @@ RT.msLaunchDocked = function (p, v, c) {
   RT.squadBoard(h, c);
   RT.fxAdd({ k: 'hj', x: c.x, y: c.y, z: c.z, r: Math.min(60, d.L * 0.6), yaw: 3 });
   G.Net.notify(p.id, '🛫 ' + d.name + ' 모선에서 발진!', 'good');
+};
+
+// ------------------------------------------------------------ 해양전: 소나 · 해저 기지
+RT.subHidden = (v) => v.d.sub && v.z < -15 && !(v.revealT > RT.t);
+RT.sonarPing = function (src, range, by) {
+  let n0 = 0;
+  for (const v of RT.vehicles) {
+    if (v.dead || !v.d.sub || v === src || !(v.driver || v.ai)) continue;
+    if (src.fac !== null && v.fac === src.fac) continue;
+    const d = Math.hypot(v.x - src.x, v.y - src.y);
+    if (d > range * (1 - (v.d.quiet || 0) * 0.35)) continue;
+    v.revealT = RT.t + 25; n0++;
+  }
+  RT.fxAdd({ k: 'sp', x: src.x, y: src.y, z: Math.min(src.z, -2), r: range });
+  return n0;
+};
+RT.sonarAct = function (p) {
+  const h = p._e, v = h && h.veh;
+  if (!v || v.d.kind !== 'ship' || v.d.mother) return '함선·잠수함에 탑승해야 소나를 쓸 수 있습니다.';
+  if ((v.pingT || 0) > RT.t) return '소나 재충전 중 (' + Math.ceil(v.pingT - RT.t) + '초)';
+  v.pingT = RT.t + 6;
+  const n = P.nation(p), range = (v.d.asw ? 10000 : v.d.sub ? 7000 : 5000) * (n && n.techs.nav_asw ? 1.2 : 1);
+  const k = RT.sonarPing(v, range, p.id);
+  if (v.d.sub) v.revealT = RT.t + 8; // 능동 소나는 자기 위치도 노출
+  G.Net.notify(p.id, '📡 능동 소나 핑 — 반경 ' + (range / 1000).toFixed(0) + 'km, 잠수함 ' + k + '척 탐지' + (v.d.sub ? ' (내 위치도 8초간 노출)' : ''), k ? 'war' : 'info');
+  return null;
+};
+RT.sonarContacts = function (v, p) {
+  if (!v || v.d.kind !== 'ship') return null;
+  const out = [];
+  for (const o of RT.vehicles) {
+    if (o === v || o.dead || o.d.kind !== 'ship' || o.d.mother || !(o.driver || o.ai)) continue;
+    const dx = o.x - v.x, dy = o.y - v.y, d = Math.hypot(dx, dy);
+    if (d > 9000) continue;
+    if (o.d.sub && o.z < -15 && !(o.revealT > RT.t) && d > 700) continue;
+    out.push([Math.round(dx), Math.round(dy), Math.round(Math.min(0, o.z)), o.d.sub ? 1 : 0, RT.hostile(v.driver || v, o) ? 1 : o.fac === v.fac ? 0 : 2]);
+    if (out.length >= 40) break;
+  }
+  return out;
+};
+RT.seabaseSite = function (n) {
+  const c = W().cities[n.capital];
+  if (!c) return null;
+  const T = W().T;
+  for (let r = 6; r < 180; r += 3) for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * 6.283, x = c.px + Math.cos(a) * r * T, y = c.py + Math.sin(a) * r * T;
+    if (x < 300 || y < 300 || x > W().PW - 300 || y > W().PH - 300 || !W().isWater(x, y)) continue;
+    const g = W().ground(x, y);
+    if (g < -140 && g > -700) return { x: Math.round(x), y: Math.round(y) };
+  }
+  return null;
+};
+RT.seabaseTick = function (online) {
+  for (const n of G.S.nations) {
+    const live = RT.vehicles.find((v) => v.seabase === n.id && !v.dead);
+    if (n.dead || !n.techs.nav_seabase) { if (live) live.dead = true; continue; }
+    if (!n.seabase) { const s0 = RT.seabaseSite(n); n.seabase = s0 ? { x: s0.x, y: s0.y, down: false, downDay: 0 } : { none: true }; }
+    const B = n.seabase;
+    if (B.none) continue;
+    if (B.down && G.S.day - B.downDay >= 20) { B.down = false; Sim.log('🌊 ' + n.name + '의 해저 기지가 재건되었습니다.', 'info', [n.id]); }
+    if (B.down) { if (live) live.dead = true; continue; }
+    const near = online.some((p) => p._e && Math.hypot(p._e.x - B.x, p._e.y - B.y) < 9000);
+    if (!near) { if (live) live.dead = true; continue; }
+    let v = live;
+    if (!v) { v = RT.mkVehicle('seabase', B.x, B.y, 0, n.id, 'aa', n); v.seabase = n.id; v.ai = 'static'; v.keep = true; v.z = W().ground(B.x, B.y) + 2; }
+    // 기지 소나: 주변 적 잠수함 자동 탐지 · 아군 함정 보급
+    if (!(v.pingT > RT.t)) { v.pingT = RT.t + 5; RT.sonarPing(v, 4000); }
+    for (const o of RT.vehicles) if (!o.dead && o.fac === n.id && o.d.kind === 'ship' && !o.d.mother && Math.hypot(o.x - v.x, o.y - v.y) < 350) { o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.02); o.mag = o.weapons.map((w) => G.WEAPONS[w].mag); }
+  }
+};
+RT.onSeabaseKill = function (t, ap) {
+  const n = G.S.nations[t.seabase];
+  if (!n || !n.seabase) return;
+  n.seabase.down = true; n.seabase.downDay = G.S.day;
+  for (const u of ['u_sub', 'u_ssn', 'u_deepsub']) if (n.stock[u]) n.stock[u] *= 0.8;
+  if (ap) { P.addMerit(ap, 400, n.name + ' 해저 기지 파괴'); ap.money += 15000; }
+  Sim.log('🌊 ' + n.name + '의 해저 기지가 ' + (ap ? ap.name + '에 의해 ' : '') + '파괴되었습니다! 잠수함 전력 손실', 'major', Sim.alive().map((x) => x.id));
 };
 
 RT.anyPlayerNear = (x, y, r) => Object.values(G.S.players).some((p) => p._e && Math.hypot(p._e.x - x, p._e.y - y) < r);
