@@ -36,7 +36,42 @@
   };
   Sim.has = (n, id) => !!n.techs[id];
   Sim.alienFallen = () => !!(G.S.alien && G.S.alien.fallen);
-  Sim.techAvail = (n, id) => !n.techs[id] && G.TECH[id].req.every((r) => n.techs[r]) && (G.TECH[id].br !== 'fut' || Sim.alienFallen());
+  Sim.invasionWon = () => !!(G.S.invasion && G.S.invasion.won);
+  Sim.techAvail = (n, id) => !n.techs[id] && G.TECH[id].req.every((r) => n.techs[r]) && ((G.TECH[id].br !== 'fut' && G.TECH[id].br !== 'shd') || Sim.alienFallen() || id === 'shd_iron' || id === 'shd_mecha') && (G.TECH[id].br !== 'mec' || Sim.invasionWon());
+  // 플래닛 인베이전
+  Sim.invasionStart = function (reason) {
+    const S = G.S;
+    if (S.invasion && (S.invasion.active || S.invasion.won)) return false;
+    const tot = Sim.alive().reduce((a, n) => a + Sim.power(n).total, 0);
+    S.invasion = { active: true, won: false, hp: Math.max(250000, tot * 30), maxHp: Math.max(250000, tot * 30), day: S.day };
+    Sim.log('👽 플래닛 인베이전! 고도로 발전한 외계 반중력 함대가 행성을 침공했습니다! ' + (reason || '') + ' — 모든 국가가 힘을 합쳐 격퇴하세요. 격퇴하면 메카 기술이 해금됩니다.', 'major', Sim.alive().map((x) => x.id));
+    return true;
+  };
+  Sim.invasionEnd = function (nid, by) {
+    const I = G.S.invasion; if (!I || !I.active) return;
+    I.active = false; I.won = true; I.hp = 0; I.wonDay = G.S.day;
+    Sim.alive().forEach((n) => { n.rpBank = (n.rpBank || 0) + 8000; n.stabMod += 6; });
+    const n = Sim.N(nid); if (n) { n.rpBank += 30000; n.stabMod += 10; }
+    Sim.log('🌍 플래닛 인베이전 격퇴! ' + (by ? by + '의 활약으로 ' : '') + '외계 침략 함대가 물러갔습니다. 메카 기술(테크트리 "메카")이 해금되었습니다!', 'major', Sim.alive().map((x) => x.id));
+  };
+  Sim.invasionDay = function () {
+    const S = G.S, A = S.alien;
+    if (!S.invasion && A && A.fallen && S.day >= (A.fallenDay || 0) + 10) Sim.invasionStart('(외계 제국 붕괴 후 잔존 함대의 보복)');
+    const I = S.invasion; if (!I || !I.active) return;
+    // 각국 군사력이 침략군을 깎고, 침략군은 도시를 공격
+    for (const n of Sim.alive()) { const pw = Sim.power(n).total; I.hp -= pw * 1.0; if (Math.random() < 0.25) { const ps = Sim.provsOf(n.id); if (ps.length) { const p = G.pick(ps); if (Sim.domeHit && Sim.domeHit(n, p.id, 3000)) continue; p.control -= 6; p.infra = Math.max(0.5, p.infra - 0.04); Sim.attrit(n, 0.01); } } }
+    if (I.hp <= 0) Sim.invasionEnd(-1, null);
+  };
+  // 기지 방어막 (전략 공격 흡수)
+  Sim.domeTier = (n) => { const L = ['shd_blue', 'shd_beam', 'shd_plasma', 'shd_doom', 'shd_jugg']; let k = 0; L.forEach((t, i) => { if (n.techs[t]) k = i + 3; }); return k; };
+  Sim.domeHit = function (n, pid, cost, jugg) {
+    const tier = Sim.domeTier(n);
+    if (tier < 3 || !(pid === n.capital || tier >= 4) || !n.domes || !(n.domes[pid] > 0)) return false;
+    if (jugg && tier < 6) { n.domes[pid] = 0; Sim.log('🛡 ' + G.S.provinces[pid].name + '의 기지 방어막이 저거넛 캐논에 붕괴했습니다!', 'war', [n.id]); return false; }
+    n.domes[pid] -= cost;
+    if (n.domes[pid] <= 0) { n.domes[pid] = 0; Sim.log('🛡 ' + G.S.provinces[pid].name + '의 기지 방어막이 무너졌습니다!', 'war', [n.id]); }
+    return true;
+  };
   Sim.unitAvail = (n, u) => !!n.techs[G.UNITS[u].tech];
   Sim.weaponAvail = (n, w) => { const W0 = G.WEAPONS[w]; return !W0.tech || !!n.techs[W0.tech]; };
 
@@ -129,6 +164,8 @@
     Sim.space();
     Sim.allianceAI();
     Sim.updateDev();
+    Sim.invasionDay();
+    for (const n of Sim.alive()) if (n.domes) { const mx = 15000 * Math.max(1, Sim.domeTier(n) - 2); for (const k in n.domes) n.domes[k] = Math.min(mx, n.domes[k] + mx * 0.3); }
     if (H().daily) H().daily(offline);
     for (const n of S.nations) if (!n.dead && !Sim.provsOf(n.id).length) Sim.kill(n);
   };
@@ -415,6 +452,7 @@
     if (k !== 'u_ssbn') att.stock[k] -= 1; else att.stock[k] -= 0.34;
     const teff = Sim.eff(tgt), aeff = Sim.eff(att);
     const mine = [att.id, tgt.id];
+    if (Sim.domeHit(tgt, prov.id, k === 'u_juggernaut' ? 30000 : 12000, k === 'u_juggernaut')) { Sim.log('🛡 ' + tgt.name + '의 ' + prov.name + ' 기지 방어막이 ' + att.name + '의 ' + G.UNITS[k].name + '을(를) 막아냈습니다!', 'major', Sim.alive().map((x) => x.id)); return true; }
     if (tgt.techs.fut_gravsat && Math.random() < (k === 'u_juggernaut' ? 0.2 : 0.3)) { Sim.log('🛰 ' + tgt.name + '의 반중력 위성 방어막이 ' + att.name + '의 ' + G.UNITS[k].name + '을(를) 흡수했습니다!', 'major', Sim.alive().map((x) => x.id)); return true; }
     const jg = k === 'u_juggernaut';
     if (k !== 'u_nuke' && !jg && Math.random() < teff.nukeDef * 0.6) {
@@ -443,6 +481,7 @@
     if (!k || !tgt) return '사용 가능한 미사일이 없습니다. (순항/탄도 미사일·궤도 폭격 생산 필요)';
     att.stock[k] -= 1;
     const U = G.UNITS[k], teff = Sim.eff(tgt);
+    if (Sim.domeHit(tgt, prov.id, U.strike * 60)) { Sim.log('🛡 ' + tgt.name + '의 ' + prov.name + ' 기지 방어막이 ' + att.name + '의 ' + U.name + '을(를) 막아냈습니다.', 'war', [att.id, tgt.id]); return null; }
     if (tgt.techs.fut_gravsat && Math.random() < 0.35) { Sim.log('🛰 ' + tgt.name + '의 반중력 위성이 ' + att.name + '의 ' + U.name + '을(를) 흡수했습니다.', 'war', [att.id, tgt.id]); return null; }
     if (k !== 'u_orbital' && Math.random() < (k === 'u_hyper' ? 0.15 : 1) * Math.min(0.6, Sim.power(tgt).aa / 30000 + teff.nukeDef * 0.3)) { Sim.log('🛡 ' + tgt.name + '이(가) ' + att.name + '의 ' + U.name + '을(를) 요격했습니다.', 'war', [att.id, tgt.id]); return null; }
     prov.control -= U.strike * 0.25; prov.infra = Math.max(0.5, prov.infra - U.strike / 400);

@@ -250,6 +250,8 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 #sonar { display: none; position: absolute; left: 12px; bottom: 200px; width: 180px; height: 180px; border-radius: 50%; border: 2px solid #2a8a70; z-index: 4; }
 #uwtint { display: none; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,40,60,0) 40%, rgba(0,10,20,0.9) 100%); z-index: 1; }
 @media (max-width: 760px) { #sonar { width: 130px; height: 130px; bottom: 170px; } }
+#hud-shield { display: none; font-size: 12px; margin: 4px 0; }
+#hud-shield .pbar { height: 5px; margin-top: 2px; }
 
 html, body { height: 100%; background: #0d1117; }
 </style>
@@ -267,6 +269,7 @@ html, body { height: 100%; background: #0d1117; }
     <button id="hud-ms" class="btn" data-a="msBoard" style="display:none">🛸 모선 승선 (O)</button>
     <div id="hud-bl">
       <div class="hpwrap"><div id="hpbar"></div></div>
+      <div id="hud-shield"></div>
       <div id="hud-money"></div>
       <div id="hud-rank"></div>
       <div id="hud-wanted"></div>
@@ -282,7 +285,7 @@ html, body { height: 100%; background: #0d1117; }
       <div id="fh-pipper"></div><div id="fh-horizon"></div>
     </div>
     <div id="labels"></div>
-    <div id="hud-help">Y 위성 · H 위성포 · P 비상 · O 모선 승선 · U 분대탑승 · I 소나 · Tab 국가 · K 작전지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅 · E 탑승 · F 상호작용 · V 시점</div>
+    <div id="hud-help">Y 위성 · H 위성포 · P 비상 · O 모선 승선 · U 분대탑승 · I 소나 · B 방패 · Tab 국가 · K 작전지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅 · E 탑승 · F 상호작용 · V 시점</div>
     <div id="prompt"></div>
     <div id="clickhint">클릭하여 조작 시작 (마우스 잠금)</div>
     <div id="chat"><div id="chatlog"></div><input id="chatin" maxlength="200" placeholder="Enter: 전체 / Tab: 국가 채널 전환" class="hidden"></div>
@@ -309,10 +312,10 @@ html, body { height: 100%; background: #0d1117; }
   </div>
   <div id="loading" class="hidden">월드 생성 중...</div>
 
-  <script>window.BIGWAR_LOCAL = true; window.BIGWAR_VER = "2611290725"; window.BIGWAR_WORKER_URL = "worker.js?v=2611290725";</script>
-  <script charset="utf-8" src="shared/util.js?v=2611290725"></script>
-  <script charset="utf-8" src="shared/data.js?v=2611290725"></script>
-  <script charset="utf-8" src="shared/world.js?v=2611290725"></script>
-  <script charset="utf-8" src="shared/sim.js?v=2611290725"></script>
-  <script charset="utf-8" src="ui.js?v=2611290725"></script>
-  <script type="module" charset="utf-8" src="main.js?v=2611290725"></script>
+  <script>window.BIGWAR_LOCAL = true; window.BIGWAR_VER = "2611291346"; window.BIGWAR_WORKER_URL = "worker.js?v=2611291346";</script>
+  <script charset="utf-8" src="shared/util.js?v=2611291346"></script>
+  <script charset="utf-8" src="shared/data.js?v=2611291346"></script>
+  <script charset="utf-8" src="shared/world.js?v=2611291346"></script>
+  <script charset="utf-8" src="shared/sim.js?v=2611291346"></script>
+  <script charset="utf-8" src="ui.js?v=2611291346"></script>
+  <script type="module" charset="utf-8" src="main.js?v=2611291346"></script>

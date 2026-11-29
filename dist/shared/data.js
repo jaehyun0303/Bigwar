@@ -16,6 +16,8 @@
     nuc: { name: '핵', color: '#e5e04a' },
     trn: { name: '교통', color: '#7fd17f' },
     spc: { name: '우주 개발', color: '#8fb4ff' },
+    shd: { name: '방패·방어막', color: '#5fd0ff' },
+    mec: { name: '메카', color: '#ff7a3a' },
     fut: { name: '미래 과학', color: '#ff5fd2' },
   };
 
@@ -220,6 +222,21 @@
 
   // 미래 과학은 우주 개발의 끝(외계 문명 접촉) 이후 — 선행 조건에 추가 (외계 제국 몰락 조건은 sim.js 에서)
   T.forEach((x) => { if (x.br === 'fut' && !x.req.includes('spc_xeno')) x.req.push('spc_xeno'); });
+  // 방패 (개인 방패 · 기지 방어막)
+  t('shd_iron', 'shd', '철 방패', ['ind_steel'], {}, [], '강철 방패. 나무 방패보다 훨씬 단단하다. (B: 방패 들기)');
+  t('shd_mecha', 'shd', '메카 방패', ['shd_iron', 'ind_robot'], {}, [], '팔에 찬 작은 직육면체 장치가 방패로 전개된다.');
+  t('shd_blue', 'shd', '블루 에너지 쉴드', ['shd_mecha', 'fut_shield'], {}, [], '푸른 에너지 방패. 자동 재충전. 수도에 기지 방어막(돔)이 생긴다.');
+  t('shd_beam', 'shd', '빔 에너지 쉴드', ['shd_blue', 'fut_laser'], {}, [], '빔이 엮인 청록 에너지 방패. 모든 도시에 기지 방어막.');
+  t('shd_plasma', 'shd', '플라즈마 에너지 쉴드', ['shd_beam', 'fut_plasma'], {}, [], '보라색 플라즈마 방패. 저거넛 캐논을 막으면 부서지며 스턴·약간의 피해.');
+  t('shd_doom', 'shd', '둠 에너지 쉴드', ['shd_plasma', 'fut_juggernaut'], {}, [], '복잡한 주황 에너지 방패. 저거넛 캐논을 막아낸다.');
+  t('shd_jugg', 'shd', '저거넛 에너지 쉴드', ['shd_doom', 'fut_singularity'], {}, [], '단정한 적주황 방패. 최강. 저거넛 캐논을 막아낸다.');
+  T.forEach((x) => { if (x.br === 'shd' && x.id !== 'shd_iron' && x.id !== 'shd_mecha' && !x.req.includes('spc_xeno')) x.req.push('spc_xeno'); });
+  // 메카 (플래닛 인베이전 격퇴 후 해금)
+  t('mec_exo', 'mec', '외골격 메카슈트', ['ind_robot'], { powInf: 0.1 }, ['u_exosuit'], '사람이 입는 외골격 메카슈트. 기관포·점프·대시.');
+  t('mec_frame', 'mec', '보행 메카', ['mec_exo', 'arm_mbt3'], { powArm: 0.1 }, ['u_longarm', 'u_strider'], '팔이 긴 메카(소드·기관포)·다리가 긴 메카(레이저·에너지 캐논).');
+  t('mec_heavy', 'mec', '중장 전투 메카', ['mec_frame', 'fut_laser'], { powArm: 0.1 }, ['u_warmech'], '에너지 캐논·미사일 포드 중장 메카. 미사일 일제사격.');
+  t('mec_grav', 'mec', '반중력 메카', ['mec_heavy', 'fut_antigrav'], { powArm: 0.15 }, ['u_gravmech'], '반중력 장치로 떠다니는 메카. 초공간 도약·대시.');
+  t('mec_jugg', 'mec', '저거넛 메카', ['mec_grav', 'fut_juggernaut', 'shd_doom'], { powArm: 0.25 }, ['u_juggmech'], '최강 메카. 다리 없이 떠다니며 오른팔 저거넛 캐논·왼팔 기계 주먹과 저거넛 쉴드. 360도 회전 펀치·눈 레이저·돌진.');
   // tier/cost 계산
   const TECH = {};
   T.forEach((x) => (TECH[x.id] = x));
@@ -317,6 +334,12 @@
   u('u_gravcorvette', '반중력 초계함', 'fut_gravnavy', 'nav', 'powNav', 7000, 240, 100, { nav: 55, aa: 25, atk: 25, def: 15 });
   u('u_gravdestroyer', '반중력 구축함', 'fut_gravnavy', 'nav', 'powNav', 14000, 420, 220, { nav: 100, aa: 45, atk: 55, def: 35 });
   u('u_mothership', '모선', 'fut_mothership', 'nav', 'pow', 1000000, 20000, 20000, { nav: 3000, air: 1500, aa: 1500, atk: 3000, def: 3000, space: 8000 });
+  u('u_exosuit', '메카슈트 부대', 'mec_exo', 'arm', 'powArm', 3000, 90, 60, { atk: 30, def: 25 });
+  u('u_longarm', '장완 메카 대대', 'mec_frame', 'arm', 'powArm', 9000, 280, 60, { atk: 80, def: 60 });
+  u('u_strider', '장각 메카 대대', 'mec_frame', 'arm', 'powArm', 9000, 280, 60, { atk: 85, aa: 30, def: 50 });
+  u('u_warmech', '중장 메카 대대', 'mec_heavy', 'arm', 'powArm', 14000, 400, 80, { atk: 120, aa: 40, def: 90 });
+  u('u_gravmech', '반중력 메카 대대', 'mec_grav', 'arm', 'powArm', 20000, 520, 80, { atk: 150, aa: 60, def: 110 });
+  u('u_juggmech', '저거넛 메카', 'mec_jugg', 'arm', 'powArm', 60000, 1200, 100, { atk: 400, aa: 120, def: 350 });
   u('u_juggernaut', '저거넛 캐논', 'fut_juggernaut', 'nuke', 'pow', 30000, 700, 0, { nuke: 1 });
   u('u_antimatter', '반물질 탄두', 'fut_antimatter', 'nuke', 'pow', 40000, 900, 0, { nuke: 1 });
   G.UNITS = U;
@@ -339,6 +362,14 @@
     jcannon: { name: '저거넛 캐논포', dmg: 25000, splash: 110, rate: 0.15, spread: 0, speed: 70, range: 1200, mag: 1, reload: 9, proj: 'jugg', anti: true, charge: 3, price: 250000, tech: 'fut_jcannon' },
     v_jcannon: { name: '저거넛 캐논포', dmg: 40000, splash: 160, rate: 0.1, spread: 0, speed: 90, range: 3000, mag: 6, reload: 0, proj: 'jugg', anti: true, charge: 3, tech: 'fut_jcannon' },
     v_aturret: { name: '요새 방어 광선', dmg: 70, splash: 5, rate: 0.5, spread: 0.025, speed: 1100, range: 2500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
+    m_gun: { name: '메카 기관포', dmg: 70, rate: 10, spread: 0.012, speed: 1100, range: 900, mag: 200, reload: 3, auto: true, airHit: true, anti: true },
+    m_laser: { name: '메카 레이저', dmg: 110, rate: 9, spread: 0.002, speed: 20000, range: 1600, mag: 300, reload: 2, auto: true, airHit: true, proj: 'laser', anti: true },
+    m_ecannon: { name: '메카 에너지 캐논', dmg: 1400, splash: 12, rate: 0.9, spread: 0.004, speed: 900, range: 2000, mag: 12, reload: 4, proj: 'plasma', anti: true, airHit: true },
+    m_missile: { name: '미사일 포드', dmg: 700, splash: 10, rate: 3, spread: 0.05, speed: 420, range: 3000, mag: 16, reload: 6, proj: 'missile', homing: 'any', anti: true, airHit: true },
+    m_sword: { name: '메카 소드', dmg: 2600, rate: 1.6, range: 22, melee: true, mag: 9999, reload: 0, anti: true },
+    m_punch: { name: '기계팔 펀치', dmg: 4200, rate: 1.2, range: 26, melee: true, mag: 9999, reload: 0, anti: true, knock: 1 },
+    m_jcannon: { name: '저거넛 캐논 (팔)', dmg: 40000, splash: 160, rate: 0.12, spread: 0, speed: 120, range: 4000, mag: 4, reload: 12, proj: 'jugg', anti: true, charge: 2 },
+    a_beam: { name: '침략군 반중력포', dmg: 260, splash: 8, rate: 1.2, spread: 0.01, speed: 1300, range: 2500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
     v_alien: { name: '외계 광선', dmg: 90, splash: 6, rate: 3, spread: 0.01, speed: 1200, range: 1500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
     stinger: { name: '휴대용 대공미사일', dmg: 500, splash: 8, rate: 0.4, spread: 0, speed: 600, range: 4000, mag: 1, reload: 3, proj: 'missile', homing: 'air', airHit: true, price: 15000, tech: 'rkt_guided' },
     javelin: { name: '재블린 대전차미사일', dmg: 1100, splash: 6, rate: 0.35, spread: 0, speed: 220, range: 2500, mag: 1, reload: 4, proj: 'missile', homing: 'ground', anti: true, price: 18000, tech: 'inf_atgm' },
@@ -422,6 +453,13 @@
     gravsat: { name: '반중력 위성', kind: 'sat', hp: 1e9, L: 46, W: 46, H: 12, armor: 1, weapons: ['v_satcannon'] },
     aturret: { name: '외계 방어 포탑', kind: 'static', hp: 9000, L: 14, W: 14, H: 10, armor: 0.5, weapons: ['v_aturret'] },
     acore: { name: '요새 동력 코어', kind: 'static', hp: 150000, L: 60, W: 60, H: 60, armor: 0.3, weapons: [] },
+    exosuit: { name: '외골격 메카슈트', kind: 'mech', hp: 3500, speed: 13, L: 2.4, W: 1.6, H: 3.4, weapons: ['m_gun', 'm_missile'], armor: 0.5, rank: 4, units: ['u_exosuit'], jump: 14, skills: { q: 'stomp' } },
+    longarm: { name: '장완 메카', kind: 'mech', hp: 16000, speed: 16, L: 9, W: 7, H: 13, weapons: ['m_sword', 'm_gun'], armor: 0.65, rank: 7, units: ['u_longarm'], jump: 16, crush: true, skills: { q: 'spin', f: 'stomp' } },
+    strider: { name: '장각 메카', kind: 'mech', hp: 13000, speed: 30, L: 8, W: 6, H: 20, weapons: ['m_laser', 'm_ecannon'], armor: 0.6, rank: 7, units: ['u_strider'], jump: 22, crush: true, skills: { q: 'stomp', f: 'eyelaser' } },
+    warmech: { name: '중장 전투 메카', kind: 'mech', hp: 28000, speed: 14, L: 12, W: 10, H: 17, weapons: ['m_ecannon', 'm_missile', 'm_gun'], armor: 0.75, rank: 9, units: ['u_warmech'], jump: 12, crush: true, skills: { q: 'barrage', f: 'stomp' } },
+    gravmech: { name: '반중력 메카', kind: 'mech', hover: true, gf: true, hp: 30000, speed: 40, L: 11, W: 9, H: 15, weapons: ['m_laser', 'm_ecannon', 'm_missile'], armor: 0.75, rank: 10, units: ['u_gravmech'], crush: true, skills: { q: 'spin', f: 'eyelaser' } },
+    juggmech: { name: '저거넛 메카', kind: 'mech', hover: true, gf: true, jugg: true, hp: 160000, speed: 55, L: 16, W: 16, H: 22, weapons: ['m_jcannon', 'm_punch', 'm_laser'], armor: 0.9, rank: 12, units: ['u_juggmech'], crush: true, ram: true, shield: 'jugg', skills: { q: 'spin', f: 'eyelaser', c: 'charge' } },
+    aship: { name: '침략군 반중력 전함', kind: 'ship', grav: true, alien: true, hp: 40000, speed: 50, accel: 5, turn: 0.35, L: 140, W: 50, H: 30, weapons: ['a_beam', 'v_alien', 'v_alien'], armor: 0.8, turret: true },
     ufo: { name: '외계 전투정', kind: 'jet', vtol: true, alien: true, hp: 3000, speed: 300, stall: 0, thrust: 60, pitchRate: 3, rollRate: 5, yawRate: 2, L: 22, W: 22, H: 6, armor: 0.4, weapons: ['v_alien'] },
     mlrs: { name: '다연장 로켓 발사차량', kind: 'ground', hp: 1400, speed: 22, accel: 4, turn: 0.7, L: 9, W: 3, H: 3.2, weapons: ['v_mlrs', 'v_mg'], armor: 0.35, turret: true, rank: 6, units: ['u_mlrs'] },
     tel: { name: '이동식 미사일 발사차량', kind: 'ground', hp: 1600, speed: 20, accel: 3.5, turn: 0.6, L: 14, W: 3.4, H: 3.6, weapons: ['v_tbm', 'v_lcm'], armor: 0.3, turret: true, rank: 7, units: ['u_bm', 'u_cm'] },

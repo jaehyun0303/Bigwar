@@ -89,7 +89,7 @@ function stateFor(p) {
   const n = P.nation(p);
   return {
     t: 'state', day: S.day, daySec: S.settings.daySec, dayLeft: S.settings.daySec - dayT,
-    nations: S.nations, provinces: S.provinces, wars: S.wars, peaceOffers: S.peaceOffers, destroyed: S.destroyed, alliances: S.alliances || [], allyInvites: S.allyInvites || [], alien: Sim.alien(),
+    nations: S.nations, provinces: S.provinces, invasion: S.invasion || null, wars: S.wars, peaceOffers: S.peaceOffers, destroyed: S.destroyed, alliances: S.alliances || [], allyInvites: S.allyInvites || [], alien: Sim.alien(),
     orders: S.orders.filter((o) => o.status !== 'done' || (n && o.nid === n.id)).map((o) => (n && o.nid === n.id ? o : { id: o.id, nid: o.nid, vt: o.vt, count: o.alive, mission: '?', status: o.status })),
     players: Object.values(S.players).map((q) => ({ id: q.id, name: q.name, nation: q.nation, rank: q.rank, on: !!q.online, post: P.post(q) })),
     log: S.log.filter((e) => e.type === 'major' || e.nats.includes(p.nation)).slice(-150),
@@ -108,7 +108,7 @@ function snapFor(p, lastTm) {
     if (h.veh || (h.dead && !h.pid)) continue;
     if (Math.abs(h.x - cx) > 900 || Math.abs(h.y - cy) > 900) continue;
     const role = { player: 0, civ: 1, soldier: 2, bandit: 3, squad: 4 }[h.role];
-    e.push(['h', h.id, r1(h.x), r1(h.y), r1(h.z), r2(h.yaw), r2(h.pitch), r2(h.hp / h.maxHp), h.fac === null ? -1 : h.fac, role, G.PERSONAL_WEAPONS.indexOf(h.weapon), (h.moving ? 1 : 0) | (h.chute ? 2 : 0) | (h.dead ? 4 : 0) | (h.hitT > 0 ? 8 : 0), h.name || (h.color !== undefined ? h.color : 0)]);
+    e.push(['h', h.id, r1(h.x), r1(h.y), r1(h.z), r2(h.yaw), r2(h.pitch), r2(h.hp / h.maxHp), h.fac === null ? -1 : h.fac, role, G.PERSONAL_WEAPONS.indexOf(h.weapon), (h.moving ? 1 : 0) | (h.chute ? 2 : 0) | (h.dead ? 4 : 0) | (h.hitT > 0 ? 8 : 0) | (h.shUp ? 16 : 0) | (h.stunT > RT.t ? 32 : 0), h.name || (h.color !== undefined ? h.color : 0), h.sh ? h.sh.tier : -1]);
   }
   for (const v of RT.vehicles) {
     const air = v.d.kind !== 'ground' && v.d.kind !== 'ship';
@@ -116,7 +116,7 @@ function snapFor(p, lastTm) {
     const R = v.d.mother ? 45000 : v.fortress || v.sat !== undefined || v.d.giant ? 9000 : air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
     if (Math.abs(v.x - cx) > R || Math.abs(v.y - cy) > R) continue;
     const q = v.q ? [r2(v.q.x * 100) / 100, r2(v.q.y * 100) / 100, r2(v.q.z * 100) / 100, r2(v.q.w * 100) / 100] : null;
-    e.push(['v', v.id, v.vt, r1(v.x), r1(v.y), r1(v.z), r2(v.yaw), r2(v.pitch), r2(v.roll), r2(v.turret), r2(v.gunPitch), r2(v.hp / v.maxHp), v.fac === null ? -1 : v.fac, (v.driver ? 1 : 0) | (v.ai ? 2 : 0) | (v.flight ? 4 : 0) | (v.hitT > 0 ? 8 : 0) | (v.shieldOn ? 16 : 0), r1(v.spd), v.color, q, v.driver && v.driver.name ? v.driver.name : v.flight ? '#' + v.flight + '-' + v.slot : '']);
+    e.push(['v', v.id, v.vt, r1(v.x), r1(v.y), r1(v.z), r2(v.yaw), r2(v.pitch), r2(v.roll), r2(v.turret), r2(v.gunPitch), r2(v.hp / v.maxHp), v.fac === null ? -1 : v.fac, (v.driver ? 1 : 0) | (v.ai ? 2 : 0) | (v.flight ? 4 : 0) | (v.hitT > 0 ? 8 : 0) | (v.shieldOn || v.shUp ? 16 : 0) | (v.spinT > RT.t ? 32 : 0) | (v.eyeT > RT.t ? 64 : 0) | (v.meleeT > RT.t ? 128 : 0) | (v.meleeSlot === 1 ? 256 : 0) | (v.pend && Object.keys(v.pend).length ? 512 : 0), r1(v.spd), v.color, q, v.driver && v.driver.name ? v.driver.name : v.flight ? '#' + v.flight + '-' + v.slot : '']);
   }
   const pr = [];
   for (const q of RT.projs) {
@@ -132,6 +132,10 @@ function snapFor(p, lastTm) {
   { const ms = v && v.d.mother ? v : me.aboard; if (ms && !ms.dead) { meInfo.ms = ms.id; meInfo.st = v === ms ? 'pilot' : me.station || ''; meInfo.crew = Object.assign({ pilot: ms.driver ? ms.driver.name || '?' : '' }, Object.fromEntries(Object.entries(ms.crew || {}).map(([r, c]) => [r, c.name || '?']))); meInfo.mw = ms.mag; meInfo.mrl = ms.weapons.map((w, i) => Math.ceil(Math.max(ms.rl[i], ms.cd[i] > 1 ? ms.cd[i] : 0))); meInfo.mch = ms.weapons.map((w, i) => (ms.pend && ms.pend[i] ? Math.max(0.1, Math.round((ms.pend[i].t - RT.t) * 10) / 10) : 0)); if (me.aboard) meInfo.ab = 1; } }
   if (me.passenger) meInfo.pas = 1;
   if (v && v.d.kind === 'ship' && !v.d.mother) { meInfo.son = RT.sonarContacts(v, p); if (v.d.sub) meInfo.mdep = v.d.maxDepth; meInfo.gnd = Math.round(G.World.ground(v.x, v.y)); }
+  if (me.sh) meInfo.sh = [Math.round(me.sh.hp), RT.SHIELDS[me.sh.tier].hp, me.sh.tier, me.sh.brokeT > RT.t ? Math.ceil(me.sh.brokeT - RT.t) : 0];
+  if (me.stunT > RT.t) meInfo.stun = 1;
+  if (v && v.d.kind === 'mech') { meInfo.mech = 1; meInfo.skc = Object.fromEntries(Object.entries(v.d.skills || {}).map(([k0, sk]) => [k0, [sk, Math.max(0, Math.ceil(((v.skCd || {})[sk] || 0) - RT.t))]])); if (v.d.jugg) meInfo.smul = r2(v.spdMul || 1); if (v.sh) meInfo.sh = [Math.round(v.sh.hp), RT.SHIELDS[v.sh.tier].hp * 2, v.sh.tier, v.sh.brokeT > RT.t ? 1 : 0]; }
+  if (G.S.invasion && G.S.invasion.active) meInfo.inv = Math.round((G.S.invasion.hp / G.S.invasion.maxHp) * 1000) / 10;
   if (p._hj) meInfo.hj = Math.max(0, Math.ceil((p._hj.t - RT.t) * 10) / 10);
   if (v) Object.assign(meInfo, { v: v.id, vt: v.vt, vhp: Math.round(v.hp), vmax: v.maxHp, ws: v.weapons, vmag: v.mag, vrl: v.rl.map((x) => x > 0), thr: r2(v.thr), spd: r1(v.spd), agl: r1(v.z - G.World.surface(v.x, v.y)), fl: v.flight || 0 });
   return { t: 's', tm: RT.t, e, p: pr, fx, k: pk, me: meInfo };
@@ -303,6 +307,7 @@ const ACTS = {
   transit(p, a) { return RT.transit(p, a); },
   transitList(p, a) { const h = p._e; if (!h) return; const from = G.World.cities.find((c) => Math.hypot(h.x - c.stations[a.mode].x, h.y - c.stations[a.mode].y) < 30); if (!from) return '정류장/역 근처가 아닙니다.'; G.Net.send(p.id, { t: 'transit', mode: a.mode, cid: from.id, list: RT.transitDests(p, a.mode, from) }); },
   gov(p, a) { return RT.govAct(p, a); },
+  // 인베이전 상태 전달
   hjump(p, a) { return RT.hyperJump(p, +a.x, +a.y); },
   emergency(p) { return RT.emergency(p); },
   msUse(p) { return RT.msUse(p); },
@@ -410,6 +415,7 @@ ACTS.admin = function (p, a) {
     case 'peace': { const w = G.S.wars.find((x) => n && ((x.a === n.id && x.b === +v) || (x.b === n.id && x.a === +v))); if (w) Sim.makePeace(w, '(관리자)'); return; }
     case 'unwanted': p.wanted = {}; return say('수배 해제');
     case 'mother': { if (!n) return '국가 없음'; n.techs.fut_mothership = true; n.techs.fut_hyperjump = true; if (!n.mother) n.mother = { x: Math.round(h.x), y: Math.round(h.y), yaw: 0, alt: 800 }; RT.motherTick(); RT.msBoard(p, RT.msOf(n.id), h); return say('모선 출격 + 탑승'); }
+    case 'invasion': { if (v === 'win') { Sim.invasionStart(); Sim.invasionEnd(n ? n.id : -1, p.name); return say('플래닛 인베이전 격퇴 처리 (메카 해금)'); } return Sim.invasionStart('(관리자)') ? say('플래닛 인베이전 시작') : '이미 진행 중이거나 격퇴됨'; }
     case 'fort': { const F = RT.fortressState(); if (!F) return say('외계 제국 없음'); if (F.down) { F.down = false; F.turrets = 10; F.core = true; } if (h.veh) RT.exitVehicle(h.veh); h.x = F.x + 200; h.y = F.y; h.z = F.z + G.FORTRESS.deck; h.air = false; h.protect = RT.t + 8; return say('궤도 요새 갑판으로 이동'); }
     case 'alien': { const A = Sim.alien(); A.hp = 1; if (n) { n.techs.spc_xeno = true; n.expedition = true; n.stock.u_spacecruiser = (n.stock.u_spacecruiser || 0) + 5; } Sim.space(); return say('외계 제국 몰락 처리'); }
     case 'ufo': { if (!h) return; const a = Math.random() * 6.28, u = RT.mkVehicle('ufo', h.x + Math.cos(a) * 900, h.y + Math.sin(a) * 900, a + Math.PI, -7, 'aa', null); u.ai = 'mil'; u.z = G.World.surface(u.x, u.y) + 300; u.spd = 200; u.objective = { x: h.x, y: h.y }; RT.setEuler(u); return say('외계 전투정 소환'); }
