@@ -307,13 +307,14 @@ const ACTS = {
     Sim.log('🛸 ' + n.name + '의 모선이 출격했습니다! 하늘이 가려집니다.', 'major', Sim.alive().map((x) => x.id));
     return null;
   },
-  msBoard(p) {
+  msBoard(p, a) {
     const n = P.nation(p), h = p._e;
     if (!n || !h || h.dead) return;
     const v = RT.msOf(n.id);
     if (!v) return '출격한 모선이 없습니다.';
     if (n.leaderPid !== p.id && p.rank < 4) return G.RANKS[4].name + ' 이상만 모선에 승선할 수 있습니다.';
     RT.msBoard(p, v, h);
+    if (a && a.seat === 'pilot') { h.lx = RT.MS.stations.pilot[0] - 3; h.ly = 0; const w = RT.msToWorld(v, h.lx, h.ly); h.x = w.x; h.y = w.y; return RT.msUse(p); }
     return null;
   },
   orbit(p, a) {

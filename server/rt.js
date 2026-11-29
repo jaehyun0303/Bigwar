@@ -1617,21 +1617,32 @@ RT.giantTick = function () {
 
 // ------------------------------------------------------------ 초공간 도약 (지도 지정) · 비상 프로토콜
 RT.isGF = (v) => !!(v && v.d && v.d.gf);
+// 모선 탑승자(조종석·무장석·격납고)가 모선을 도약시킬 수 있는지: 조종사이거나, 조종석이 비었고 조종 자격이 있을 때
+RT.msJumper = function (p) {
+  const h = p._e, n = P.nation(p), v = h && (h.veh && h.veh.d.mother ? h.veh : h.aboard);
+  if (!v || !n || v.fac !== n.id) return null;
+  if (v.driver === h) return v;
+  if (v.driver && v.driver !== h) return null;
+  return n.leaderPid === p.id || p.rank >= 12 ? v : null;
+};
 RT.canHyper = function (p) {
   const h = p._e, n = P.nation(p);
   if (!h || h.dead || !n || !n.techs.fut_hyperjump) return false;
+  if (RT.msJumper(p)) return true;
   if (h.veh) return RT.isGF(h.veh);
   return !!(n.techs.fut_gravpack && !h.aboard && !h.station);
 };
 RT.hyperJump = function (p, x, y) {
   const h = p._e, n = P.nation(p);
   if (!n || !n.techs.fut_hyperjump) return '초공간 도약 항법 기술이 필요합니다. (미래 과학)';
+  const msV = RT.msJumper(p);
+  if (!msV && h && (h.aboard || (h.veh && h.veh.d.mother))) return (h.aboard || h.veh).driver ? '다른 승무원이 조종 중입니다. 조종사만 도약할 수 있습니다.' : G.RANKS[12].name + ' 이상 또는 국가 원수만 모선을 도약시킬 수 있습니다.';
   if (!RT.canHyper(p)) return '반중력 함대(전투기·함선·호버전차)에 탑승하거나 반중력 갑옷이 있어야 합니다.';
-  if (h.veh && h.veh.driver !== h) return '조종석에서만 가능합니다.';
+  if (!msV && h.veh && h.veh.driver !== h) return '조종석에서만 가능합니다.';
   if (p._hj) return '이미 도약 충전 중입니다.';
   if ((p._hjCd || 0) > RT.t) return '도약 엔진 냉각 중 (' + Math.ceil(p._hjCd - RT.t) + '초)';
   if (!(x >= 100 && y >= 100 && x <= W().PW - 100 && y <= W().PH - 100)) return '좌표 오류';
-  const v = h.veh, charge = v && v.d.mother ? 4 : v && v.d.giant ? 2.5 : 1.2;
+  const v = msV || h.veh, charge = v && v.d.mother ? 4 : v && v.d.giant ? 2.5 : 1.2;
   p._hj = { x, y, t: RT.t + charge };
   const e = v || h;
   RT.fxAdd({ k: 'hj', x: e.x, y: e.y, z: e.z + (v ? v.d.H * 0.3 : 1), r: v ? Math.min(400, v.d.L * 0.6) : 6, yaw: 1 });
@@ -1643,19 +1654,21 @@ RT.hyperTick = function (p) {
   if (!J || RT.t < J.t) return;
   p._hj = null;
   if (!h || h.dead || !RT.canHyper(p)) return;
-  const v = h.veh, e = v || h;
+  const v = RT.msJumper(p) || h.veh, e = v || h;
   RT.fxAdd({ k: 'hj', x: e.x, y: e.y, z: e.z, r: v ? Math.min(400, v.d.L * 0.6) : 6, yaw: 2 });
   let x = J.x, y = J.y;
   if (v) {
     const d = v.d, agl = v.z - W().surface(v.x, v.y);
-    if (d.kind === 'ground') { const q = W().randomWalkable(x, y, 0, 200); if (!q) return G.Net.notify(p.id, '도약 실패: 착지할 땅이 없습니다', 'bad'); x = q.x; y = q.y; v.x = x; v.y = y; v.z = W().surface(x, y); v.spd = 0; }
+    if (d.kind === 'ground' && !d.hover) { const q = W().randomWalkable(x, y, 0, 200); if (!q) return G.Net.notify(p.id, '도약 실패: 착지할 땅이 없습니다 (육지를 지정하세요)', 'bad'); x = q.x; y = q.y; v.x = x; v.y = y; v.z = W().surface(x, y); v.spd = 0; }
+    else if (d.kind === 'ground') { v.x = x; v.y = y; v.z = W().surface(x, y); v.spd = 0; }
     else if (d.kind === 'ship') { v.x = x; v.y = y; v.z = Math.max(W().surface(x, y), W().buildingH(x, y)) + (d.mother ? 1500 : d.giant ? 120 : 30) + (v.alt || 0); }
     else { v.x = x; v.y = y; v.z = W().surface(x, y) + Math.max(60, Math.min(agl, 3000)); }
   } else {
     const q = W().randomWalkable(x, y, 0, 120); if (!q) return G.Net.notify(p.id, '도약 실패: 착지할 땅이 없습니다', 'bad');
     h.x = q.x; h.y = q.y; h.z = W().ground(q.x, q.y); h.air = false; h.vz = 0; h.protect = Math.max(h.protect || 0, RT.t + 2);
   }
-  p._hjCd = RT.t + (v && v.d.mother ? 20 : 6);
+  p._hjCd = RT.t + (v && v.d.mother ? 12 : 6);
+  G.Net.notify(p.id, '🌀 초공간 도약 완료', 'good');
   RT.fxAdd({ k: 'hj', x: e.x, y: e.y, z: e.z + (v ? v.d.H * 0.3 : 1), r: v ? Math.min(400, v.d.L * 0.6) : 6, yaw: 3 });
 };
 // B: 초공간 대시 — 진행 방향으로 순식간에 돌진

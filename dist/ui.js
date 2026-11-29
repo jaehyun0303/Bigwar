@@ -274,7 +274,7 @@
     UI.renderPanel();
   };
   // ------------------------------------------------------------ 반중력 위성 태블릿
-  UI.canHyper = () => { const n = myNation(), m = G.Client.me; if (!n || !m || !n.techs.fut_hyperjump || m.dead) return false; if (m.v) return !!(G.VEHICLES[m.vt] && G.VEHICLES[m.vt].gf); return !!(n.techs.fut_gravpack && !m.ab && !m.st); };
+  UI.canHyper = () => { const n = myNation(), m = G.Client.me; if (!n || !m || !n.techs.fut_hyperjump || m.dead) return false; if (m.ms && (m.ab || m.st)) return true; if (m.v) return !!(G.VEHICLES[m.vt] && G.VEHICLES[m.vt].gf); return !!(n.techs.fut_gravpack && !m.ab && !m.st); };
   UI.canSat = () => { const n = myNation(), p = me(); return !!(n && p && n.techs.fut_gravsat && (n.leaderPid === p.id || (n.sat && n.sat.ops.includes(p.id)))); };
   UI.openSat = function () {
     const n = myNation(), p = me();
@@ -688,7 +688,7 @@
       return '<div>' + (d.kind === 'ship' ? '⚓ ' : '') + e(d.name) + ' — 재고 ' + Math.floor(st) + ' · ' + G.RANKS[d.rank].name + '+' + lo + (noPort ? ' <small>(항구 없음)</small>' : '') + ' ' + btn('reqV', k, d.kind === 'ship' ? '출항' : '출고', st < 1 || rk < d.rank || noPort) + '</div>';
     }).join('') + '</div>' + btn('heal', '', '탄약 보급 및 치료');
     { const ms = n.mother, st = Math.floor(n.stock.u_mothership || 0);
-      if (n.techs.fut_mothership || ms) h += '<div class="card"><h3>🛸 모선 (최종 병기)</h3>' + (ms ? '<p>출격 중 — 좌표 (' + Math.round(ms.x / 1000) + 'km, ' + Math.round(ms.y / 1000) + 'km) · 선체 ' + G.fmt(ms.hp || G.VEHICLES.mothership.hp) + '</p>' + btn('msBoard', '', '🛸 모선 승선 (전송 빔)') : '<p>보유 ' + st + '척</p>' + btn('msDeploy', '', '🛸 모선 출격', st < 1 || (n.leaderPid !== p.id && p.rank < 15), 'danger')) + '<p class="hint">대륙만 한 비행 모선. 내부 격납고에 전투기·전차·함선, 앞쪽 함교 콘솔(조종석·에너지 캐논·저거넛·핵·일반 탄두)에서 여러 명이 외부 스크린을 보며 조종합니다.</p></div>'; }
+      if (n.techs.fut_mothership || ms) h += '<div class="card"><h3>🛸 모선 (최종 병기)</h3>' + (ms ? '<p>출격 중 — 좌표 (' + Math.round(ms.x / 1000) + 'km, ' + Math.round(ms.y / 1000) + 'km) · 선체 ' + G.fmt(ms.hp || G.VEHICLES.mothership.hp) + '</p>' + btn('msBoard', '', '🛸 모선 승선 (전송 빔)') + btn('msPilot', '', '🎮 조종석으로 바로 승선', n.leaderPid !== p.id && p.rank < 12) : '<p>보유 ' + st + '척</p>' + btn('msDeploy', '', '🛸 모선 출격', st < 1 || (n.leaderPid !== p.id && p.rank < 15), 'danger')) + '<p class="hint">대륙만 한 비행 모선. 내부 격납고에 전투기·전차·함선, 앞쪽 함교 콘솔(조종석·에너지 캐논·저거넛·핵·일반 탄두)에서 여러 명이 외부 스크린을 보며 조종합니다.</p></div>'; }
     if (n.techs.fut_emergency) h += '<div class="card"><h3>🚨 비상 프로토콜</h3>' + btn('emergency', '', '🚨 비상 프로토콜 발동 (P)', false, 'danger') + '<p class="hint">반중력 함대가 초공간 도약으로 날아와 90초간 호위·공격 (재사용 120초).</p></div>';
     { const A = S().alien, sf = Math.floor(n.stock.u_spacefighter || 0);
       if (A && !A.fallen) h += '<div class="card"><h3>🌌 궤도 발사 — ' + e(A.name) + ' 궤도 요새 (고도 15km)</h3>' + (A.fortress && A.fortress.down ? '<p class="warn">요새 파괴됨 — 재건 중</p>' : '<p class="hint">우주 전투기로 즉시 궤도에 올라 요새 근처에 도착합니다. 포탑 10기와 중앙 코어를 파괴하면 제국 전력 -35%. 감속해서 갑판에 착륙한 뒤 E로 내려 보병전도 가능 (반중력 갑옷 권장 — 낙하하면 지상까지 떨어집니다).</p>' + (n.techs.spc_xeno ? btn('orbit', '', '🚀 궤도 발사 (우주 전투기 재고 ' + sf + ')', sf < 1 || rk < G.VEHICLES.spacefighter.rank, 'danger') : '<p class="warn">우주 개발 → 외계 문명 접촉 기술 필요</p>')) + '</div>'; }
@@ -749,6 +749,7 @@
     emergency() { act('emergency'); },
     msDeploy() { UI.ask('모선을 출격시킵니까? (국가 재고 1척 사용, 현재 위치 상공)', () => { act('msDeploy'); UI.closeAll(); }); },
     msBoard() { act('msBoard'); UI.closeAll(); },
+    msPilot() { act('msBoard', { seat: 'pilot' }); UI.closeAll(); },
     satDrop(v) { act('sat', { op: 'drop', v }); },
     satGrant(v) { act('sat', { op: 'grant', pid: v }); },
     satRevoke(v) { act('sat', { op: 'revoke', pid: v }); },
@@ -794,29 +795,35 @@
   document.addEventListener('mouseover', (ev) => { const t = ev.target.closest('[data-h]'); if (t) UI.techDetail(t.dataset.h); });
   document.addEventListener('focusin', (ev) => { if (ev.target.closest && ev.target.closest('#panel')) UI.editing = true; });
   document.addEventListener('focusout', () => { UI.editing = false; });
-  addEventListener('load', () => {
+  // 지도 클릭 (초공간 도약 · 관리자 순간이동) — 페이지 load 이후에 로드돼도 동작하도록 즉시 연결
+  const bmInit = () => {
     const bm = $('bigmapc');
+    if (!bm || bm._wired) return;
+    bm._wired = true;
+    const toWorld = (ev) => { const r = bm.getBoundingClientRect(), Wd = G.World; return { x: G.clamp((ev.clientX - r.left) / r.width, 0, 1) * Wd.PW, y: G.clamp((ev.clientY - r.top) / r.height, 0, 1) * Wd.PH }; };
     const bmPick = (ev) => {
-      const r = bm.getBoundingClientRect(), s = UI.bmScale || 1;
-      const tx = Math.floor((ev.clientX - r.left) / s), ty = Math.floor((ev.clientY - r.top) / s);
+      if (!G.World.prov) return;
+      const w = toWorld(ev), tx = Math.floor(w.x / G.World.T), ty = Math.floor(w.y / G.World.T);
       if (tx < 0 || ty < 0 || tx >= G.World.W || ty >= G.World.H) return;
       const id = G.World.prov[ty * G.World.W + tx];
       if (id !== UI.bmHover) { UI.bmHover = id; UI.drawBigmap(); }
     };
     bm.addEventListener('mousemove', bmPick);
     bm.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
       bmPick(ev);
+      const w = toWorld(ev);
       if (UI.jumpMode) {
-        const r = bm.getBoundingClientRect(), s0 = UI.bmScale || 1;
-        act('hjump', { x: ((ev.clientX - r.left) / s0) * G.World.T, y: ((ev.clientY - r.top) / s0) * G.World.T });
+        act('hjump', { x: Math.round(w.x), y: Math.round(w.y) });
+        UI.toast('🌀 도약 좌표 지정: ' + (w.x / 1000).toFixed(1) + 'km, ' + (w.y / 1000).toFixed(1) + 'km' + (G.World.isWater(w.x, w.y) ? ' (바다)' : ' (육지)'), 'info');
         UI.jumpMode = false; UI.closeAll(); return;
       }
       if (!UI.adminTp) return;
-      const r = bm.getBoundingClientRect(), s0 = UI.bmScale || 1;
-      const x = ((ev.clientX - r.left) / s0) * G.World.T, y = ((ev.clientY - r.top) / s0) * G.World.T;
       UI.adminTp = false;
-      act('admin', { op: 'tp', x, y });
+      act('admin', { op: 'tp', x: w.x, y: w.y });
       UI.closeAll();
     });
-  });
+  };
+  bmInit();
+  if (document.readyState !== 'complete') addEventListener('load', bmInit);
 })();
