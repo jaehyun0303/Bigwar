@@ -618,7 +618,6 @@ function buildBridge(g, fac, o) {
   add(box(0.15, 0.8, 0.7, mat('#1a1d22')), x - dp * 0.2 - 0.35, y + 0.85, z);
   // 승무원
   if (w > 3.5 && dp > 3) for (const s of [-1, 1]) { const cr = mkHuman(2, fac, 0); cr.position.set(x + dp / 2 - 1.1, y, z + s * w * 0.3); B.add(cr); }
-  const lamp = new THREE.PointLight(0xcfe6ff, 6, Math.max(w, dp) * 1.5, 2); lamp.position.set(x, y + h - 0.3, z); B.add(lamp);
   B.visible = false;
   g.add(B);
   return { group: B, eye: new THREE.Vector3(x + dp * 0.05, y + 1.7, z), closed: !!closed };
@@ -674,7 +673,6 @@ function mkVehicle(vt, fac, colorIdx) {
     const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0x3aa8ff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); g.add(beam);
     const dome = new THREE.Mesh(new THREE.SphereGeometry(240, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x55aaff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     g.add(dome);
-    const l = new THREE.PointLight(0x55aaff, 30, 400, 2); l.position.y = -10; g.add(l);
     g.userData = { sat: true, spin, beam, dome };
     return g;
   }
@@ -848,14 +846,12 @@ function mkProj(kind) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 26, 10), new THREE.MeshBasicMaterial({ color: 0xaee8ff })); m.rotation.x = Math.PI / 2;
     const g = new THREE.Group(); g.add(m);
     const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x2a8cff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); gl.scale.setScalar(16); g.add(gl);
-    const l = new THREE.PointLight(0x3a9cff, 60, 200, 2); g.add(l);
     return g;
   }
   if (kind === 10) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(4, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
     const g1 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xff3020, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g1.scale.setScalar(40); m.add(g1);
     const g2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xffb0a0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g2.scale.setScalar(14); m.add(g2);
-    const l = new THREE.PointLight(0xff2010, 400, 600, 2); m.add(l);
     return m;
   }
   if (kind === 8) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 7), new THREE.MeshBasicMaterial({ color: 0x66ffee })); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x33ffdd, blending: THREE.AdditiveBlending, depthWrite: false })); gl.scale.setScalar(3); m.add(gl); return m; }
@@ -887,12 +883,13 @@ function puff(x, y, z, o) {
   parts.push({ s, life: o.life || 2, t: 0, grow: o.grow || 1, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0.6, op: o.op || 0.6, size: o.size || 2 });
 }
 const lights = [];
+// 섬광: 조명 개수를 고정한 풀 사용 (조명 수가 바뀌면 모든 셰이더가 재컴파일되어 화면이 멈춤)
+const lightPool = Array.from({ length: 6 }, () => { const l = new THREE.PointLight(0xffaa55, 0, 1, 2); scene.add(l); return { l, t: 9 }; });
+let lightIdx = 0;
 function flash(x, y, z, int, dist) {
-  const l = new THREE.PointLight(0xffaa55, int, dist, 2);
-  toThree(x, y, z + 2, l.position);
-  scene.add(l);
-  lights.push({ l, t: 0 });
-  if (lights.length > 6) { const o = lights.shift(); scene.remove(o.l); }
+  const e = lightPool[lightIdx++ % lightPool.length];
+  e.l.intensity = Math.min(int, 200000); e.l.distance = dist; e.t = 0;
+  toThree(x, y, z + 2, e.l.position);
 }
 const wrecks = [];
 function onFx(f) {
@@ -971,6 +968,12 @@ function onFx(f) {
     applyDestroyed(f[5]);
     for (let i = 0; i < 18; i++) puff(x + G.rand(-12, 12), y + G.rand(-12, 12), z + G.rand(0, Math.max(5, r)), { color: i % 3 ? 0x8a8378 : 0x5a554e, op: 0.85, size: 8 + Math.random() * 8, life: 5 + Math.random() * 3, grow: 2, vz: 2 + Math.random() * 3 });
     Audio.boom(d, 25);
+  }
+  else if (k === 'bda') {
+    // 대규모 붕괴: 반경 내 건물을 한 번에 잔해로 (개별 이펙트 대신)
+    const Wd = W(), T = Wd.T, rt = Math.ceil(r / T), cx = Math.floor(x / T), cy = Math.floor(y / T);
+    for (let dy = -rt; dy <= rt; dy++) for (let dx = -rt; dx <= rt; dx++) { if (dx * dx + dy * dy > rt * rt) continue; const tx = cx + dx, ty = cy + dy; if (tx >= 0 && ty >= 0 && tx < Wd.W && ty < Wd.H) applyDestroyed(ty * Wd.W + tx); }
+    for (let i = 0; i < 16; i++) puff(x + G.rand(-r, r) * 0.6, y + G.rand(-r, r) * 0.6, z + G.rand(0, r * 0.15), { color: i % 3 ? 0x8a8378 : 0x5a554e, op: 0.8, size: r * 0.25 + 10, life: 7, grow: 1.8, vz: 4 });
   }
   else if (k === 'bl') { for (let i = 0; i < 6; i++) puff(x + G.rand(-r, r) * 0.4, y + G.rand(-r, r) * 0.4, z + G.rand(-1, 1), { color: 0x66ccff, add: true, op: 0.9, size: 1.2 + r * 0.6, life: 0.5, grow: 2.5, vz: 1 }); flash(x, y, z, 8, 25); Audio.noise(0.15, 0.08 / (1 + d / 60), 4000); }
   else if (k === 'i') puff(x, y, z, { color: 0x9a8f7a, op: 0.5, size: 0.6, life: 0.6, grow: 2, vz: 0.5 });
@@ -1431,7 +1434,7 @@ function devSync(m) {
 // 파괴된 건물 → 해당 청크 재생성
 function applyDestroyed(i) {
   const Wd = W();
-  if (i === undefined || Wd.tiles[i] === Wd.TT.RUBBLE) return;
+  if (i === undefined || Wd.tiles[i] !== Wd.TT.BUILD) return;
   Wd.tiles[i] = Wd.TT.RUBBLE; Wd.bht[i] = 0;
   const CH = world.CH, NC = Wd.W / CH, key = Math.floor((i % Wd.W) / CH) + Math.floor(Math.floor(i / Wd.W) / CH) * NC;
   world.dirty.add(key);
@@ -1616,7 +1619,7 @@ function frame() {
       p.s.scale.setScalar(p.size * (1 + k * p.grow));
       p.s.material.opacity = p.op * (1 - k);
     }
-    for (let i = lights.length - 1; i >= 0; i--) { const l = lights[i]; l.t += dt; l.l.intensity *= 0.85; if (l.t > 0.6) { scene.remove(l.l); lights.splice(i, 1); } }
+    for (const e of lightPool) { if (e.t > 0.6) continue; e.t += dt; e.l.intensity *= 0.85; if (e.t > 0.6) e.l.intensity = 0; }
     for (let i = wrecks.length - 1; i >= 0; i--) { const w = wrecks[i]; w.t += dt; if (Math.random() < 0.05) puff(w.x, w.y, w.z + 2, { color: 0x2a2a2a, op: 0.5, size: 3, life: 4, grow: 2.5, vz: 3 }); if (w.t > 40) { scene.remove(w.m); wrecks.splice(i, 1); } }
     if (Math.floor(tnow / 200) !== Math.floor((tnow - dt * 1000) / 200)) { updateFlags(); G.UI.hud(); }
     sky.position.copy(camera.position);

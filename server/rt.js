@@ -190,12 +190,14 @@ RT.damage = function (t, dmg, anti, att) {
   if (t.hp <= 0) RT.kill(t, att);
 };
 RT.bhp = {};
-RT.collapse = function (i) {
+RT.collapse = function (i, quiet) {
   const Wd = W(), TT = Wd.TT;
-  if (Wd.tiles[i] !== TT.BUILD) return;
+  if (Wd.tiles[i] !== TT.BUILD) return false;
   const h = Wd.bht[i], x = (i % Wd.W + 0.5) * Wd.T, y = (Math.floor(i / Wd.W) + 0.5) * Wd.T, z = Wd.el[i];
   Wd.tiles[i] = TT.RUBBLE; Wd.bht[i] = 0; delete RT.bhp[i];
   (G.S.destroyed = G.S.destroyed || []).push(i);
+  const pr0 = G.S.provinces[Wd.prov[i]];
+  if (quiet) { if (pr0) pr0.infra = Math.max(0.5, pr0.infra - 0.002 - h * 0.00005); return true; }
   RT.fxAdd({ k: 'bd', x, y, z, r: h, yaw: i });
   for (const e of RT.humans) if (!e.dead && !e.veh && Math.abs(e.x - x) < 14 && Math.abs(e.y - y) < 14 && e.z > z + 1) { e.air = true; e.vz = 0; }
   const pr = G.S.provinces[Wd.prov[i]];
@@ -1195,7 +1197,9 @@ RT.juggBlast = function (x, y, z, rad, dmg, att) {
   RT.fxAdd({ k: 'jx', x, y, z, r: rad });
   const Wd = W(), rt = Math.ceil(rad / Wd.T);
   const cx = Math.floor(x / Wd.T), cy = Math.floor(y / Wd.T);
-  for (let dy = -rt; dy <= rt; dy++) for (let dx = -rt; dx <= rt; dx++) { if (dx * dx + dy * dy > rt * rt) continue; const tx = cx + dx, ty = cy + dy; if (tx >= 0 && ty >= 0 && tx < Wd.W && ty < Wd.H) RT.collapse(ty * Wd.W + tx); }
+  let nC = 0;
+  for (let dy = -rt; dy <= rt; dy++) for (let dx = -rt; dx <= rt; dx++) { if (dx * dx + dy * dy > rt * rt) continue; const tx = cx + dx, ty = cy + dy; if (tx >= 0 && ty >= 0 && tx < Wd.W && ty < Wd.H && RT.collapse(ty * Wd.W + tx, true)) nC++; }
+  if (nC) RT.fxAdd({ k: 'bda', x, y, z, r: rad });
   for (const e of RT.humans) { if (e.dead || e.veh || e.aboard || Math.abs(e.z - z) > rad * 2) continue; const d = Math.hypot(e.x - x, e.y - y); if (d > rad * 1.6) continue; if (d < rad) RT.damage(e, dmg * (1 - d / (rad * 1.2)), true, att); e.air = true; e.vz = 30 * (1 - d / (rad * 1.6)) + 8; const a = Math.atan2(e.y - y, e.x - x); e.x += Math.cos(a) * 10; e.y += Math.sin(a) * 10; }
   for (const v of RT.vehicles) { if (v.dead || v.sat !== undefined || (v.z - v.d.H * 0.5 - z) > rad * 1.5) continue; const d = Math.hypot(v.x - x, v.y - y); if (d < rad * 1.3) { v.lastAtt = att; RT.damage(v, dmg * 2 * (1 - d / (rad * 1.5)), true, att); if (v.d.kind === 'ground') { v.spd = -20; v.yaw += G.rand(-2, 2); } } }
   RT.noise.push({ x, y, t: RT.t });
