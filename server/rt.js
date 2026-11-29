@@ -1233,8 +1233,8 @@ RT.updProjs = function (dt) {
   }
   RT.projs = RT.projs.filter((p) => !p.dead);
 };
-RT.juggBlast = function (x, y, z, rad, dmg, att) {
-  RT.fxAdd({ k: 'jx', x, y, z, r: rad });
+RT.juggBlast = function (x, y, z, rad, dmg, att, fxk) {
+  if (fxk !== false) RT.fxAdd({ k: fxk || 'jx', x, y, z, r: rad });
   const Wd = W(), rt = Math.ceil(rad / Wd.T);
   const cx = Math.floor(x / Wd.T), cy = Math.floor(y / Wd.T);
   let nC = 0;
@@ -2020,12 +2020,12 @@ RT.motherBeam = function (v, aim) {
       if (v.dead) return;
       const x = G.clamp(cx + ox, 5, W().PW - 5), y = G.clamp(cy + oy, 5, W().PH - 5), gz = W().surface(x, y);
       RT.fxAdd({ k: 'mb', x, y, z: gz, r: Math.max(100, v.z - v.d.H * 0.5 - gz), yaw: i === 0 ? 1 : 0 });
-      RT.juggBlast(x, y, gz + 2, i === 0 ? 520 : 380, i === 0 ? 400000 : 220000, att);
+      RT.juggBlast(x, y, gz + 2, i === 0 ? 520 : 380, i === 0 ? 400000 : 220000, att, 'mbx');
     }, 300 + i * 160);
   });
   setTimeout(() => {
     const gz = W().surface(cx, cy);
-    RT.fxAdd({ k: 'n', x: cx, y: cy, z: gz, r: 2200, yaw: 1 });
+    RT.fxAdd({ k: 'n', x: cx, y: cy, z: gz, r: 2400, yaw: 2 });
     const pr = G.S.provinces[W().provAt(cx, cy)];
     if (pr) { pr.pop = Math.max(10, pr.pop * 0.35); pr.infra = Math.max(0.5, pr.infra - 1.2); if (pr.owner >= 0 && pr.owner !== v.fac) { pr.control -= 70; if (pr.control <= 0 && v.fac >= 0 && Sim.atWar(v.fac, pr.owner)) Sim.transfer(pr, v.fac, 'war'); } }
     const nn = G.S.nations[v.fac];
@@ -2033,8 +2033,8 @@ RT.motherBeam = function (v, aim) {
   }, 300 + pts.length * 160 + 300);
 };
 RT.motherNuke = function (x, y, z, att) {
-  RT.fxAdd({ k: 'n', x, y, z, r: 900, yaw: 0 });
-  RT.juggBlast(x, y, z, 320, 120000, att);
+  RT.fxAdd({ k: 'n', x, y, z, r: 1000, yaw: 0 });
+  RT.juggBlast(x, y, z, 560, 150000, att, false);
   const pr = G.S.provinces[W().provAt(x, y)], an = att && att.fac >= 0 ? G.S.nations[att.fac] : null;
   if (pr) { pr.pop = Math.max(10, pr.pop * 0.6); pr.infra = Math.max(0.5, pr.infra - 0.6); if (pr.owner >= 0 && (!an || pr.owner !== an.id)) pr.control -= 40; }
   Sim.log('☢ ' + (an ? an.name + '의 ' + (att && att.d ? att.d.name : '모선') + '이(가) ' : '') + (pr ? pr.name : '') + '에 핵탄두를 ' + (att && att.d && att.d.sub ? '발사' : '투하') + '했습니다!', 'major', Sim.alive().map((q) => q.id));
@@ -2365,12 +2365,13 @@ RT.onNuke = function (prov, jg, arrived) {
   const c = W().cities[prov.id];
   if (jg && !arrived && RT.anyPlayerNear(c.px, c.py, 12000)) { RT.strikeProj('jugg', c.px, c.py, { dmg: 60000, splash: 260, strat: prov }); return; }
   if (!jg && !arrived && RT.anyPlayerNear(c.px, c.py, 12000)) { const pj = RT.strikeProj('ballistic', c.px, c.py, { dmg: 0, splash: 1, nukeOf: prov }); pj.kind = 'missile'; return; }
-  const R0 = jg ? 1400 : 700;
-  RT.fxAdd({ k: 'n', x: c.px, y: c.py, z: W().ground(c.px, c.py), r: jg ? 1400 : 600, yaw: jg ? 1 : 0 });
-  const Wd = W(), rt = Math.ceil((jg ? 900 : 450) / Wd.T);
-  for (let dy = -rt; dy <= rt; dy++) for (let dx = -rt; dx <= rt; dx++) { if (dx * dx + dy * dy > rt * rt) continue; const tx = c.x + dx, ty = c.y + dy; if (tx >= 0 && ty >= 0 && tx < Wd.W && ty < Wd.H && Math.random() < (jg ? 1 : 0.75)) RT.collapse(ty * Wd.W + tx); }
-  for (const h of RT.humans) { const dd = Math.hypot(h.x - c.px, h.y - c.py); if (dd < R0) RT.damage(h, 1200 * (1 - dd / (R0 * 1.15)), true, null); }
-  for (const v of RT.vehicles) { const dd = Math.hypot(v.x - c.px, v.y - c.py); if (dd < R0) RT.damage(v, 30000 * (1 - dd / (R0 * 1.15)), true, null); }
+  const R0 = jg ? 1900 : 1100, gz0 = W().ground(c.px, c.py);
+  RT.fxAdd({ k: 'n', x: c.px, y: c.py, z: gz0, r: jg ? 1600 : 1000, yaw: jg ? 1 : 0 });
+  const Wd = W(), rt = Math.ceil((jg ? 1200 : 700) / Wd.T);
+  for (let dy = -rt; dy <= rt; dy++) for (let dx = -rt; dx <= rt; dx++) { if (dx * dx + dy * dy > rt * rt) continue; const tx = c.x + dx, ty = c.y + dy; if (tx >= 0 && ty >= 0 && tx < Wd.W && ty < Wd.H && Math.random() < (jg ? 1 : 0.8)) RT.collapse(ty * Wd.W + tx, true); }
+  RT.fxAdd({ k: 'bda', x: c.px, y: c.py, z: gz0, r: jg ? 1200 : 700 });
+  for (const h of RT.humans) { if (h.aboard) continue; const dd = Math.hypot(h.x - c.px, h.y - c.py); if (dd < R0 && h.z - gz0 < R0) { RT.damage(h, 1500 * (1 - dd / (R0 * 1.15)), true, null); if (dd < R0 * 0.8) { h.air = true; h.vz = 25 * (1 - dd / R0); } } }
+  for (const v of RT.vehicles) { if (v.d.mother || v.sat !== undefined) continue; const dd = Math.hypot(v.x - c.px, v.y - c.py); if (dd < R0 && v.z - gz0 < R0) RT.damage(v, 40000 * (1 - dd / (R0 * 1.15)), true, null); }
 };
 
 module.exports = RT;
