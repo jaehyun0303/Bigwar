@@ -353,7 +353,7 @@ ACTS.admin = function (p, a) {
   const h = p._e, n = P.nation(p), v = a.v;
   const say = (m) => G.Net.notify(p.id, '🛠 ' + m, 'info');
   switch (a.op) {
-    case 'money': p.money += +v || 0; return say('자금 ' + G.money(+v));
+    case 'money': p.money += +v || 0; if (n && n.leaderPid === p.id) n.treasury += +v || 0; return say('자금 ' + G.money(+v) + (n && n.leaderPid === p.id ? ' (국고에도 지급)' : ''));
     case 'rank': p.rank = G.clamp(+v, 0, 17); p.merit = G.RANKS[p.rank].merit; return say('계급 → ' + G.RANKS[p.rank].name);
     case 'god': p.god = !p.god; return say('무적 ' + (p.god ? '켜짐' : '꺼짐'));
     case 'heal': if (h) { h.hp = h.maxHp; if (h.veh) { h.veh.hp = h.veh.maxHp; h.veh.mag = h.veh.weapons.map((w) => G.WEAPONS[w].mag); } } return say('치료·보급');

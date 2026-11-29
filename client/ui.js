@@ -275,34 +275,42 @@
   };
   // ------------------------------------------------------------ 반중력 위성 태블릿
   UI.canHyper = () => { const n = myNation(), m = G.Client.me; if (!n || !m || !n.techs.fut_hyperjump || m.dead) return false; if (m.ms && (m.ab || m.st)) return true; if (m.v) return !!(G.VEHICLES[m.vt] && G.VEHICLES[m.vt].gf); return !!(n.techs.fut_gravpack && !m.ab && !m.st); };
+  UI.satList = (n) => (n && n.sat ? [n.sat].concat(n.satX || []) : []);
   UI.canSat = () => { const n = myNation(), p = me(); return !!(n && p && n.techs.fut_gravsat && (n.leaderPid === p.id || (n.sat && n.sat.ops.includes(p.id)))); };
   UI.openSat = function () {
     const n = myNation(), p = me();
     if (!n || !n.techs.fut_gravsat) return UI.toast('반중력 위성이 없습니다. (테크: 미래 과학 → 반중력 위성)', 'bad');
     if (!UI.canSat()) return UI.toast('위성 조종 권한이 없습니다. 국가 원수에게 요청하세요.', 'bad');
-    const st = n.sat || { energy: 0, x: 0, y: 0, shield: true, auto: true, ops: [] }, lead = n.leaderPid === p.id;
-    let h = '<h2>🛰 반중력 위성 태블릿 — ' + e(n.name) + '</h2><div class="sattab"><div><canvas id="satmap" width="360" height="360"></canvas><p class="hint">지도를 클릭하면 위성이 그 지점 상공으로 초고속 이동합니다.</p></div><div>';
+    const list = UI.satList(n), lead = n.leaderPid === p.id;
+    UI.satIdx = G.clamp(UI.satIdx || 0, 0, Math.max(0, list.length - 1));
+    const st = list[UI.satIdx] || { energy: 0, x: 0, y: 0, shield: true, auto: true }, ops = (n.sat && n.sat.ops) || [];
+    let h = '<h2>🛰 반중력 위성 태블릿 — ' + e(n.name) + '</h2>';
+    h += '<div class="card">' + list.map((q, i) => btn('satSel', i, (i === UI.satIdx ? '▶ ' : '') + '🛰 위성 ' + (i + 1) + '호 · ' + Math.round(q.energy), false, i === UI.satIdx ? 'on' : '')).join('') + (lead && list.length < 3 ? btn('satLaunch', '', '🚀 위성 추가 발사 ($30,000) — ' + list.length + '/3') : '') + '</div>';
+    h += '<div class="sattab"><div><canvas id="satmap" width="360" height="360"></canvas><p class="hint">지도를 클릭하면 선택한 위성(' + (UI.satIdx + 1) + '호)이 그 지점 상공으로 초고속 이동합니다.</p></div><div>';
     h += '<div class="card"><h3>상태</h3>에너지 ' + Math.round(st.energy) + ' / 1000' + bar(st.energy, 1000, '#3aa8ff') + '<p>방어막 ' + (st.shield ? '🛡 전개 (위성 아래 반경 240m의 적 공격 흡수)' : '해제') + ' · 자동 방어 ' + (st.auto ? '켜짐' : '꺼짐') + '</p></div>';
     h += '<div class="card"><h3>기동</h3>' + btn('satOp', 'call', '📍 내 위치로 호출') + btn('satOp', 'shield', st.shield ? '🛡 방어막 해제' : '🛡 방어막 전개') + btn('satOp', 'auto', st.auto ? '자동 방어 끄기' : '자동 방어 켜기') + '</div>';
-    h += '<div class="card"><h3>🌀 텔레포트 장치</h3>' + btn('satOp', 'tele', '위성 아래로 순간이동 (에너지 60)') + '<p class="hint">분대원도 함께 이동. 차량(지상·헬기)에 탄 채로도 가능.</p></div>';
+    h += '<div class="card"><h3>🌀 텔레포트 장치</h3>' + btn('satOp', 'tele', '위성 아래로 순간이동 (에너지 60)') + (n.mother ? btn('satOp', 'msTele', '🛸 모선을 위성 아래로 순간이동 (에너지 300)', false, 'danger') : '') + '<p class="hint">분대원도 함께 이동. 차량(지상·헬기)에 탄 채로도 가능.' + (n.mother ? ' 모선 전송: 3초 후 모선 전체가 이 위성 아래로 순간이동 (탑승자 포함).' : '') + '</p></div>';
     h += '<div class="card"><h3>📦 물자 이동 장치</h3>' + btn('satOp', 'supply', '보급 빔 — 위성 아래 아군 치료·재보급 (150)') + '<div>' + G.MIL_VEHICLES.filter((k) => { const d = G.VEHICLES[k]; return d.kind === 'ground' || d.kind === 'heli'; }).filter((k) => G.VEHICLES[k].units.some((u) => (n.stock[u] || 0) >= 1)).map((k) => btn('satDrop', k, '⬇ ' + e(G.VEHICLES[k].name))).join('') + '</div><p class="hint">국가 재고의 장비를 위성 아래로 전송 (에너지 200).</p></div>';
     h += '<div class="card"><h3>⚡ 공격 장치 — 푸른 에너지 캐논</h3><p><b>H</b> (모바일: 위성포 버튼) — 조준점에 포격. 멀면 위성이 자동으로 날아가 쏩니다. 발당 에너지 40.</p></div>';
-    if (lead) h += '<div class="card"><h3>🔑 태블릿 권한</h3>' + (S().players.filter((q) => q.nation === n.id && q.id !== p.id).map((q) => '<div>' + e(q.name) + ' (' + G.RANKS[q.rank].name + ')' + (q.on ? ' 🟢' : '') + ' ' + (st.ops.includes(q.id) ? btn('satRevoke', q.id, '권한 회수', false, 'danger') : btn('satGrant', q.id, '권한 부여')) + '</div>').join('') || '<p class="hint">권한을 줄 자국 플레이어가 없습니다.</p>') + '</div>';
+    if (lead) h += '<div class="card"><h3>🔑 태블릿 권한</h3>' + (S().players.filter((q) => q.nation === n.id && q.id !== p.id).map((q) => '<div>' + e(q.name) + ' (' + G.RANKS[q.rank].name + ')' + (q.on ? ' 🟢' : '') + ' ' + (ops.includes(q.id) ? btn('satRevoke', q.id, '권한 회수', false, 'danger') : btn('satGrant', q.id, '권한 부여')) + '</div>').join('') || '<p class="hint">권한을 줄 자국 플레이어가 없습니다.</p>') + '</div>';
     h += '</div></div>';
     UI.modal(h, 'sat');
     UI.drawSatMap();
     const cv = $('satmap');
-    cv.onclick = (ev) => { const r = cv.getBoundingClientRect(), Wd = G.World; act('sat', { op: 'move', x: ((ev.clientX - r.left) / r.width) * Wd.PW, y: ((ev.clientY - r.top) / r.height) * Wd.PH }); UI.toast('🛰 위성 이동', 'info'); };
+    cv.onclick = (ev) => { const r = cv.getBoundingClientRect(), Wd = G.World; act('sat', { op: 'move', idx: UI.satIdx, x: ((ev.clientX - r.left) / r.width) * Wd.PW, y: ((ev.clientY - r.top) / r.height) * Wd.PH }); UI.toast('🛰 위성 이동', 'info'); };
   };
   UI.drawSatMap = function () {
     const cv = $('satmap'); if (!cv) return;
     const c = cv.getContext('2d'), Wd = G.World, n = myNation(), m = G.Client.me, sz = cv.width, k = sz / Wd.PW;
     c.imageSmoothingEnabled = false; c.drawImage(UI.ownerMap(), 0, 0, sz, sz);
     if (m) { c.fillStyle = '#ffd700'; c.beginPath(); c.arc(m.x * k, m.y * k, 4, 0, 7); c.fill(); }
-    let sx = n && n.sat ? n.sat.x : 0, sy = n && n.sat ? n.sat.y : 0;
-    for (const r of G.Client.ents.values()) if (r.vt === 'gravsat' && r.fac === (n && n.id) && r.pos) { sx = r.pos.x; sy = r.pos.y; }
-    c.strokeStyle = '#3aa8ff'; c.lineWidth = 2; c.beginPath(); c.arc(sx * k, sy * k, 7, 0, 7); c.stroke(); c.fillStyle = '#aee8ff'; c.fillRect(sx * k - 2, sy * k - 2, 4, 4);
-    c.font = 'bold 11px sans-serif'; c.fillStyle = '#aee8ff'; c.fillText('🛰', sx * k + 8, sy * k - 6);
+    if (n && n.mother) { c.fillStyle = 'rgba(160,220,255,0.5)'; c.beginPath(); c.arc(n.mother.x * k, n.mother.y * k, 9, 0, 7); c.fill(); c.font = 'bold 11px sans-serif'; c.fillStyle = '#dff4ff'; c.fillText('🛸', n.mother.x * k - 6, n.mother.y * k + 4); }
+    UI.satList(n).forEach((q, i) => {
+      const sel = i === UI.satIdx, sx = q.x, sy = q.y;
+      c.strokeStyle = sel ? '#ffffff' : '#3aa8ff'; c.lineWidth = sel ? 3 : 2; c.beginPath(); c.arc(sx * k, sy * k, sel ? 9 : 7, 0, 7); c.stroke(); c.fillStyle = '#aee8ff'; c.fillRect(sx * k - 2, sy * k - 2, 4, 4);
+      if (q.tx !== undefined && Math.hypot(q.tx - sx, q.ty - sy) > 50) { c.setLineDash([4, 3]); c.beginPath(); c.moveTo(sx * k, sy * k); c.lineTo(q.tx * k, q.ty * k); c.stroke(); c.setLineDash([]); }
+      c.font = 'bold 12px sans-serif'; c.fillStyle = sel ? '#ffffff' : '#aee8ff'; c.fillText('🛰' + (i + 1), sx * k + 9, sy * k - 6);
+    });
   };
   setInterval(() => { if (UI.modalKind === 'sat' && !$('modal').classList.contains('hidden')) UI.drawSatMap(); }, 300);
   // ------------------------------------------------------------ 대중교통
@@ -741,7 +749,9 @@
     revolution() { act('revolution', { name: $('revname').value, gov: $('revgov').value }); },
     dropM(v) { act('dropM', { v: +v }); },
     trackM(v) { UI.trackIdx = +v; UI.renderPanel(true); },
-    satOp(v) { act('sat', { op: v }); },
+    satOp(v) { act('sat', { op: v, idx: UI.satIdx || 0 }); if (v === 'msTele') UI.closeAll(); },
+    satSel(v) { UI.satIdx = +v; UI.openSat(); },
+    satLaunch() { UI.ask('국고 $30,000로 반중력 위성을 추가 발사합니까?', () => act('sat', { op: 'launch' })); },
     gov(v) { if (v === 'soe' && !(myNation() || {}).soe) UI.ask('국가 비상사태를 선포합니까?', () => act('gov', { op: v })); else act('gov', { op: v }); setTimeout(() => G.Net.act('hq'), 400); },
     capMove() { const v = $('capsel').value; UI.ask(S().provinces[v].name + '(으)로 수도를 이전합니까?', () => { act('gov', { op: 'capMove', v: +v }); setTimeout(() => G.Net.act('hq'), 400); }); },
     transit(v) { const [mode, to] = v.split(':'); act('transit', { mode, to: +to }); UI.closeAll(); },
@@ -750,7 +760,7 @@
     msDeploy() { UI.ask('모선을 출격시킵니까? (국가 재고 1척 사용, 현재 위치 상공)', () => { act('msDeploy'); UI.closeAll(); }); },
     msBoard() { act('msBoard'); UI.closeAll(); },
     msPilot() { act('msBoard', { seat: 'pilot' }); UI.closeAll(); },
-    satDrop(v) { act('sat', { op: 'drop', v }); },
+    satDrop(v) { act('sat', { op: 'drop', v, idx: UI.satIdx || 0 }); },
     satGrant(v) { act('sat', { op: 'grant', pid: v }); },
     satRevoke(v) { act('sat', { op: 'revoke', pid: v }); },
     adm(v) { const [op, val] = v.split(':'); act('admin', { op, v: val }); },

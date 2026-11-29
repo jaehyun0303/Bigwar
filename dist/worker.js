@@ -2212,7 +2212,7 @@ RT.vehFire = function (v, i, dx, dy, dz, tgt) {
   const d = v.d;
   let ox, oy, oz;
   if (d.mother) {
-    if (W0.proj === 'mbeam') { RT.motherBeam(v, v._aimPt); return true; }
+    if (W0.proj === 'mbeam') { RT.motherBeam(v, v._aimPt); if (v.mag[i] <= 0 && W0.reload) v.rl[i] = W0.reload; return true; }
     const o = RT.msOrigin(v, wk, i); ox = o.x; oy = o.y; oz = o.z;
     if (v._aimPt) { dx = v._aimPt[0] - ox; dy = v._aimPt[1] - oy; dz = v._aimPt[2] - oz; }
   } else if (d.kind === 'static') { ox = v.x + dx * 8; oy = v.y + dy * 8; oz = v.z + 8 + dz * 8; }
@@ -2569,7 +2569,7 @@ RT.controlPlayer = function (p, h, dt) {
   RT.hyperTick(p);
   if (RT.transitTick(p)) { h.moving = 0; return; }
   if (h.veh) return RT.drivePlayer(p, h.veh, inp, dt);
-  if (h.station && h.aboard) { h.yaw = inp.cy || 0; if (inp.f1) RT.motherFire(h.aboard, h.station, inp.aim, p.id); return; }
+  if (h.station && h.aboard) { h.yaw = inp.cy || 0; if (inp.f1) RT.motherFire(h.aboard, h.station, inp.aim, p.id, !p._sfPrev); p._sfPrev = !!inp.f1; return; }
   if (h.chute) return;
   const cy = inp.cy || 0;
   let mf = (k.w ? 1 : 0) - (k.s ? 1 : 0), ms = (k.d ? 1 : 0) - (k.a ? 1 : 0);
@@ -2665,7 +2665,9 @@ RT.drivePlayer = function (p, v, inp, dt) {
     v.gunPitch = G.clamp(Math.atan2(aim[2] - (v.z + d.H * 0.35), hd), -0.1, 0.8);
     if (d.mother) {
       const roles = ['beam', 'jugg', 'nuke', 'msl'];
-      [inp.f1, inp.f2, inp.f3, inp.f4].forEach((on, i) => { const r = roles[i]; if (on && !(v.crew && v.crew[r])) RT.motherFire(v, r, inp.aim || aim, p.id); });
+      const prev = p._mfPrev || [];
+      [inp.f1, inp.f2, inp.f3, inp.f4].forEach((on, i) => { const r = roles[i]; if (on && !(v.crew && v.crew[r])) RT.motherFire(v, r, inp.aim || aim, p.id, !prev[i]); });
+      p._mfPrev = [!!inp.f1, !!inp.f2, !!inp.f3, !!inp.f4];
       return;
     }
     [inp.f1, inp.f2, inp.f3, inp.f4].forEach((on, i) => {
@@ -3508,7 +3510,9 @@ RT.spawner = function () {
 
 // ------------------------------------------------------------ 반중력 위성 (국가 전략 자산)
 RT.SAT = { alt: 650, speed: 2600, dome: 240, maxE: 1000 };
-RT.satOf = (nid) => RT.vehicles.find((v) => v.sat === nid && !v.dead);
+RT.SAT_MAX = 3;
+RT.satOf = (nid, k) => RT.vehicles.find((v) => v.sat === nid && (v.satIdx || 0) === (k || 0) && !v.dead);
+RT.satList = (n) => (n.sat ? [n.sat].concat(n.satX || []) : []);
 RT.satState = function (n) {
   if (!n.sat) { const c = G.World.cities[n.capital] || G.World.cities[0]; n.sat = { x: c.px, y: c.py, tx: c.px, ty: c.py, energy: RT.SAT.maxE, shield: true, auto: true, ops: [] }; }
   return n.sat;
@@ -3517,14 +3521,21 @@ RT.satCan = (p, n) => !!(n && n.techs.fut_gravsat && (n.leaderPid === p.id || (n
 RT.satTick = function (dt) {
   for (const n of G.S.nations) {
     if (n.dead || !n.techs.fut_gravsat) { const v0 = n && RT.satOf(n.id); if (v0) v0.dead = true; continue; }
-    const S0 = RT.satState(n);
-    let v = RT.satOf(n.id);
-    if (!v) { v = RT.mkVehicle('gravsat', S0.x, S0.y, 0, n.id, 'aa', n); v.sat = n.id; v.ai = 'sat'; v.keep = true; v.z = RT.satGround(S0.x, S0.y) + RT.SAT.alt; }
+    RT.satState(n);
+    RT.satList(n).forEach((S0, k) => RT.satTickOne(n, S0, k, dt));
+  }
+  RT.vehicles.forEach((v) => { if (v.sat !== undefined && !v.dead) { const n = G.S.nations[v.sat]; if (!n || !RT.satList(n)[v.satIdx || 0]) v.dead = true; } });
+};
+RT.satTickOne = function (n, S0, k, dt) {
+  {
+    let v = RT.satOf(n.id, k);
+    if (!v) { v = RT.mkVehicle('gravsat', S0.x, S0.y, 0, n.id, 'aa', n); v.sat = n.id; v.satIdx = k; v.ai = 'sat'; v.keep = true; v.z = RT.satGround(S0.x, S0.y) + RT.SAT.alt; }
     // 자동 모드: 수도 또는 위협받는 접경 도시 상공
     if (S0.auto && !(v.cmdT > RT.t)) {
       const ws = Sim.warsOf(n.id);
       let goal = G.World.cities[n.capital];
-      if (ws.length) { const fr = Sim.provsOf(n.id).find((p) => G.World.adj[p.id].some((q) => Sim.atWar(n.id, G.S.provinces[q].owner))); if (fr) goal = G.World.cities[fr.id]; }
+      if (ws.length) { const frs = Sim.provsOf(n.id).filter((p) => G.World.adj[p.id].some((q) => Sim.atWar(n.id, G.S.provinces[q].owner))); const fr = frs[k % Math.max(1, frs.length)]; if (fr) goal = G.World.cities[fr.id]; }
+      else if (k > 0) { const own = Sim.provsOf(n.id).filter((p) => p.id !== n.capital); if (own[k - 1]) goal = G.World.cities[own[k - 1].id]; }
       if (goal && !(v.autoGoalT > RT.t)) { S0.tx = goal.px; S0.ty = goal.py; v.autoGoalT = RT.t + 20; }
     }
     // 고기동: 목표로 초고속 이동
@@ -3569,7 +3580,8 @@ RT.satAbsorb = function (p) {
     else if (p.owner) hostile = p.owner.fac !== v.fac && RT.hostile(p.owner, v);
     else hostile = p.fac !== undefined && p.fac !== v.fac && p.fac !== -1;
     if (!hostile) continue;
-    const S0 = G.S.nations[v.sat].sat, cost = Math.min(400, 5 + (p.dmg || 50) / 20);
+    const S0 = RT.satList(G.S.nations[v.sat])[v.satIdx || 0], cost = Math.min(400, 5 + (p.dmg || 50) / 20);
+    if (!S0) continue;
     if (S0.energy < cost) continue;
     S0.energy -= cost * 0.5;
     p.dead = true;
@@ -3581,8 +3593,22 @@ RT.satAbsorb = function (p) {
 RT.satAct = function (p, a) {
   const n = P.nation(p), h = p._e;
   if (!n || !n.techs.fut_gravsat) return '반중력 위성 기술이 없습니다. (미래 과학 → 반중력 위성)';
-  const S0 = RT.satState(n), v = RT.satOf(n.id);
-  const lead = n.leaderPid === p.id;
+  RT.satState(n);
+  const lead = n.leaderPid === p.id, list = RT.satList(n);
+  let k = G.clamp(+a.idx || 0, 0, list.length - 1);
+  if (a.op === 'fire' && a.idx === undefined) { let bd = 1e12; list.forEach((q, j) => { const d = Math.hypot(q.x - +a.x, q.y - +a.y); if (d < bd) { bd = d; k = j; } }); }
+  const S0 = list[k], v = RT.satOf(n.id, k);
+  if (a.op === 'launch') {
+    if (!lead) return '국가 원수만 위성을 추가 발사할 수 있습니다.';
+    if (list.length >= RT.SAT_MAX) return '반중력 위성은 최대 ' + RT.SAT_MAX + '기까지 운용할 수 있습니다.';
+    const cost = 30000;
+    if (n.treasury < cost) return '국고 부족 ($30,000 필요)';
+    n.treasury -= cost;
+    const c = G.World.cities[n.capital] || G.World.cities[0];
+    n.satX = n.satX || []; n.satX.push({ x: c.px, y: c.py, tx: c.px, ty: c.py, energy: RT.SAT.maxE, shield: true, auto: true });
+    Sim.log('🛰 ' + n.name + '이(가) ' + (list.length + 1) + '번째 반중력 위성을 궤도에 올렸습니다.', 'info', [n.id]);
+    return null;
+  }
   if (a.op === 'grant' || a.op === 'revoke') {
     if (!lead) return '국가 원수만 권한을 부여할 수 있습니다.';
     const q = G.S.players[a.pid];
@@ -3600,6 +3626,19 @@ RT.satAct = function (p, a) {
   switch (a.op) {
     case 'move': { const x = +a.x, y = +a.y; if (!(x >= 0 && y >= 0 && x <= W().PW && y <= W().PH)) return '좌표 오류'; S0.tx = x; S0.ty = y; return null; }
     case 'call': if (!h) return; S0.tx = h.x; S0.ty = h.y; return null;
+    case 'msTele': {
+      const ms = RT.msOf(n.id);
+      if (!ms) return '출격한 모선이 없습니다.';
+      if (S0.energy < 300) return '위성 에너지가 부족합니다 (300 필요).';
+      if (Math.hypot(S0.tx - v.x, S0.ty - v.y) > 30) return '위성이 이동 중입니다. 도착 후 사용하세요.';
+      if (ms._satTp) return '모선 전송이 이미 진행 중입니다.';
+      S0.energy -= 300;
+      ms._satTp = { t: RT.t + 3, x: v.x, y: v.y, by: p.id };
+      RT.fxAdd({ k: 'hj', x: ms.x, y: ms.y, z: ms.z, r: 400, yaw: 1 });
+      RT.fxAdd({ k: 'tb', x: v.x, y: v.y, z: RT.satGround(v.x, v.y), r: RT.SAT.alt });
+      G.Net.notify(p.id, '🛰 위성 ' + (k + 1) + '호가 모선 전송 좌표를 고정했습니다 — 3초 후 모선이 위성 아래로 순간이동', 'major');
+      return null;
+    }
     case 'shield': S0.shield = !S0.shield; G.Net.notify(p.id, '🛡 위성 방어막 ' + (S0.shield ? '전개' : '해제'), 'info'); return null;
     case 'auto': S0.auto = !S0.auto; G.Net.notify(p.id, '🛰 자동 방어 ' + (S0.auto ? '켜짐' : '꺼짐'), 'info'); return null;
     case 'fire': {
@@ -3818,8 +3857,16 @@ RT.motherTick = function () {
     const live = (c) => c && !c.dead && c.pid && G.S.players[c.pid] && G.S.players[c.pid]._e === c && G.S.players[c.pid].online !== false;
     for (const r in v.crew) { const c = v.crew[r]; if (!live(c) || c.station !== r || c.aboard !== v) delete v.crew[r]; }
     if (v.driver && (!live(v.driver) || v.driver.veh !== v)) { if (v.driver.veh === v) v.driver.veh = null; v.driver = null; v.in = {}; }
+    if (v._satTp && RT.t >= v._satTp.t) {
+      const T0 = v._satTp; v._satTp = null;
+      RT.fxAdd({ k: 'hj', x: v.x, y: v.y, z: v.z, r: 400, yaw: 2 });
+      v.x = G.clamp(T0.x, 200, W().PW - 200); v.y = G.clamp(T0.y, 200, W().PH - 200);
+      v.z = Math.max(W().surface(v.x, v.y), W().buildingH(v.x, v.y)) + 1500 + (v.alt || 0); v.spd = 0;
+      RT.fxAdd({ k: 'hj', x: v.x, y: v.y, z: v.z, r: 400, yaw: 3 });
+      G.Net.notify(T0.by, '🛸 모선이 위성 좌표로 순간이동했습니다!', 'good');
+    }
     // 충전 무장: 한 번 누르면 충전 완료 시 자동 발사
-    if (v.pend) for (const i in v.pend) { const P0 = v.pend[i]; if (RT.t >= P0.t) { delete v.pend[i]; v._aimPt = P0.aim; const ok = RT.vehFire(v, +i, P0.aim[0] - v.x, P0.aim[1] - v.y, P0.aim[2] - v.z); if (ok && P0.by) G.Net.notify(P0.by, '💥 ' + G.WEAPONS[v.weapons[i]].name + ' 발사!', 'major'); } }
+    if (v.pend) for (const i in v.pend) { const P0 = v.pend[i]; if (RT.t >= P0.t) { delete v.pend[i]; v._aimPt = P0.aim; v.chargeT = v.chargeT || {}; if (!(v.chargeT[i] > 0)) v.chargeT[i] = RT.t - 0.01; const ok = RT.vehFire(v, +i, P0.aim[0] - v.x, P0.aim[1] - v.y, P0.aim[2] - v.z); if (P0.by) G.Net.notify(P0.by, ok ? '💥 ' + G.WEAPONS[v.weapons[i]].name + ' 발사!' : '⚠ ' + G.WEAPONS[v.weapons[i]].name + ' 발사 실패 (재장전 ' + Math.ceil(Math.max(v.rl[i], v.cd[i])) + '초 남음) — 준비되면 다시 누르세요', ok ? 'major' : 'bad'); } }
   }
 };
 // 탑승자 위치를 모선 좌표계로 유지
@@ -3899,7 +3946,7 @@ RT.msUse = function (p) {
   return null;
 };
 // 모선 무장 발사 (조준점 기준)
-RT.motherFire = function (v, role, aim, by) {
+RT.motherFire = function (v, role, aim, by, edge) {
   const wk = RT.MS.roleW[role], i = v.weapons.indexOf(wk);
   if (i < 0) return;
   const W0 = G.WEAPONS[wk];
@@ -3917,6 +3964,8 @@ RT.motherFire = function (v, role, aim, by) {
   if (W0.charge) {
     v.pend = v.pend || {};
     if (v.pend[i]) { v.pend[i].aim = aim; return; }
+    if (edge === false) return; // 누르고 있는 동안 자동 재예약 방지 — 다시 눌러야 다음 발사 예약
+    if (v.mag[i] <= 0 && !(v.rl[i] > 0)) v.rl[i] = W0.reload;
     const wait = Math.max(0, v.cd[i], v.rl[i] > 0 ? v.rl[i] : 0, v.mag[i] <= 0 && !(v.rl[i] > 0) ? W0.reload : 0);
     v.chargeT = v.chargeT || {}; v.chargeT[i] = RT.t + wait + W0.charge;
     v.pend[i] = { t: RT.t + wait + W0.charge + 0.05, aim, by };
@@ -4812,7 +4861,7 @@ ACTS.admin = function (p, a) {
   const h = p._e, n = P.nation(p), v = a.v;
   const say = (m) => G.Net.notify(p.id, '🛠 ' + m, 'info');
   switch (a.op) {
-    case 'money': p.money += +v || 0; return say('자금 ' + G.money(+v));
+    case 'money': p.money += +v || 0; if (n && n.leaderPid === p.id) n.treasury += +v || 0; return say('자금 ' + G.money(+v) + (n && n.leaderPid === p.id ? ' (국고에도 지급)' : ''));
     case 'rank': p.rank = G.clamp(+v, 0, 17); p.merit = G.RANKS[p.rank].merit; return say('계급 → ' + G.RANKS[p.rank].name);
     case 'god': p.god = !p.god; return say('무적 ' + (p.god ? '켜짐' : '꺼짐'));
     case 'heal': if (h) { h.hp = h.maxHp; if (h.veh) { h.veh.hp = h.veh.maxHp; h.veh.mag = h.veh.weapons.map((w) => G.WEAPONS[w].mag); } } return say('치료·보급');
