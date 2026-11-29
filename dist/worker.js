@@ -3854,18 +3854,28 @@ RT.msOf = (nid) => RT.vehicles.find((v) => v.mother === nid && !v.dead);
 RT.msToWorld = (v, lx, ly) => { const c = Math.cos(v.yaw), s = Math.sin(v.yaw); return { x: v.x + c * lx - s * ly, y: v.y + s * lx + c * ly }; };
 RT.msToLocal = (v, x, y) => { const c = Math.cos(v.yaw), s = Math.sin(v.yaw), dx = x - v.x, dy = y - v.y; return { lx: c * dx + s * dy, ly: -s * dx + c * dy }; };
 RT.motherTick = function () {
+  // 1) 국가 기록 → 모선 개체 보장
   for (const n of G.S.nations) {
     if (!n.mother) continue;
     if (n.dead) { n.mother = null; continue; }
-    let v = RT.msOf(n.id);
-    if (!v) {
-      if (n.mother.lost) { n.mother = null; continue; }
-      v = RT.mkVehicle('mothership', n.mother.x, n.mother.y, n.mother.yaw || 0, n.id, 'aa', n);
-      v.mother = n.id; v.keep = true; v.alt = n.mother.alt || 1000; v.crew = {}; v.unit = 'u_mothership';
-      v.z = Math.max(W().surface(v.x, v.y), W().buildingH(v.x, v.y)) + 1500 + v.alt;
-      if (n.mother.hp) v.hp = n.mother.hp;
+    if (RT.msOf(n.id)) continue;
+    if (n.mother.lost) { n.mother = null; continue; }
+    const v = RT.mkVehicle('mothership', n.mother.x, n.mother.y, n.mother.yaw || 0, n.id, 'aa', n);
+    v.mother = n.id; v.keep = true; v.alt = n.mother.alt || 1000; v.crew = {}; v.unit = 'u_mothership';
+    v.z = Math.max(W().surface(v.x, v.y), W().buildingH(v.x, v.y)) + 1500 + v.alt;
+    if (n.mother.hp) v.hp = n.mother.hp;
+  }
+  // 2) 모든 모선 개체를 직접 처리 (소유 국가 기록이 어긋나도 무장·승무원·착함이 멈추지 않게)
+  for (const v of RT.vehicles) {
+    if (v.dead || !v.d.mother) continue;
+    let n = G.S.nations[v.mother];
+    if (!n || n.dead || !n.mother || (RT.msOf(n.id) && RT.msOf(n.id) !== v)) {
+      const dn = v.driver && v.driver.pid && G.S.players[v.driver.pid] ? G.S.nations[G.S.players[v.driver.pid].nation] : null;
+      const cand = [dn, G.S.nations[v.fac], n].find((x) => x && !x.dead && (!x.mother || !RT.msOf(x.id) || RT.msOf(x.id) === v));
+      if (cand) { n = cand; v.mother = n.id; v.fac = n.id; n.mother = n.mother || { x: Math.round(v.x), y: Math.round(v.y), yaw: v.yaw, alt: v.alt || 0 }; }
     }
-    n.mother.x = Math.round(v.x); n.mother.y = Math.round(v.y); n.mother.yaw = v.yaw; n.mother.alt = v.alt; n.mother.hp = Math.round(v.hp);
+    v.crew = v.crew || {};
+    if (n && n.mother && RT.msOf(n.id) === v) { n.mother.x = Math.round(v.x); n.mother.y = Math.round(v.y); n.mother.yaw = v.yaw; n.mother.alt = v.alt; n.mother.hp = Math.round(v.hp); }
     const live = (c) => c && !c.dead && c.pid && G.S.players[c.pid] && G.S.players[c.pid]._e === c && G.S.players[c.pid].online !== false;
     for (const r in v.crew) { const c = v.crew[r]; if (!live(c) || c.station !== r || c.aboard !== v) delete v.crew[r]; }
     if (v.driver && (!live(v.driver) || v.driver.veh !== v)) { if (v.driver.veh === v) v.driver.veh = null; v.driver = null; v.in = {}; }
