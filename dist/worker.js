@@ -2373,6 +2373,7 @@ RT.damage = function (t, dmg, anti, att) {
   if (t.kind === 'h' && t.veh) return;
   if (t.protect > RT.t) return;
   if (t.pid && G.S.players[t.pid] && G.S.players[t.pid].god) return;
+  if (RT.msSpare(t)) return;
   if (t.shUp) { dmg = RT.shieldBlock(t, dmg, att); if (dmg <= 0) return; }
   const tn = t.fac >= 0 ? G.S.nations[t.fac] : null;
   if (tn && !tn.dead && t.role !== 'civ') { const ef = Sim.eff(tn); if (t.kind === 'h' && ef.garmor) dmg *= 1 - ef.garmor * (anti ? 0.5 : 1); if (t.kind === 'v' && ef.varmor && t.d.units) dmg *= 1 - ef.varmor; }
@@ -2424,6 +2425,7 @@ RT.explode = function (x, y, z, dmg, rad, att, anti) {
   for (const v of RT.vehicles) { const m = rad + 30 + (v.d.kind === 'ship' ? v.d.L / 2 : 0); if (!v.dead && Math.abs(v.x - x) < m && Math.abs(v.y - y) < m) hit(v); }
 };
 RT.onPlayerHit = function (p, t) {
+  if (RT._dmgCtx && RT._dmgCtx.msFac !== null && RT._dmgCtx.msFac !== undefined) return;
   let f = t.fac;
   if (t.role === 'civ') f = G.S.provinces[W().provAt(t.x, t.y)].owner;
   if (f === null || f === undefined || f < 0 || RT.playerHostile(p, f)) return;
@@ -2458,6 +2460,8 @@ RT.kill = function (t, att) {
 };
 RT.onPlayerKill = function (p, t, mult) {
   const S = G.S;
+  const msK = RT._dmgCtx && RT._dmgCtx.msFac !== null && RT._dmgCtx.msFac !== undefined;
+  if (msK && (t.role === 'civ' || t.fac === null || t.fac === undefined || t.fac < 0 || !(p.nation >= 0 && Sim.atWar(p.nation, t.fac)))) { if (mult === 1) p.kills++; return; }
   if (mult === 1) p.kills++;
   const f = t.role === 'civ' ? S.provinces[W().provAt(t.x, t.y)].owner : t.fac;
   if (t.role === 'civ') {
@@ -3430,7 +3434,7 @@ RT.updProjs = function (dt) {
   RT.projs = RT.projs.filter((p) => !p.dead);
 };
 RT.juggBlast = function (x, y, z, rad, dmg, att, fxk) {
-  const ctx0 = RT._dmgCtx; RT._dmgCtx = { x, y, jugg: true };
+  const ctx0 = RT._dmgCtx; RT._dmgCtx = { x, y, jugg: true, msFac: ctx0 && ctx0.msFac !== undefined ? ctx0.msFac : RT.msFacOf(att) };
   try { RT.juggBlast0(x, y, z, rad, dmg, att, fxk); } finally { RT._dmgCtx = ctx0; }
 };
 RT.juggBlast0 = function (x, y, z, rad, dmg, att, fxk) {
@@ -3438,14 +3442,26 @@ RT.juggBlast0 = function (x, y, z, rad, dmg, att, fxk) {
   const Wd = W(), rt = Math.ceil(rad / Wd.T);
   const cx = Math.floor(x / Wd.T), cy = Math.floor(y / Wd.T);
   let nC = 0;
-  for (let dy = -rt; dy <= rt; dy++) for (let dx = -rt; dx <= rt; dx++) { if (dx * dx + dy * dy > rt * rt) continue; const tx = cx + dx, ty = cy + dy; if (tx >= 0 && ty >= 0 && tx < Wd.W && ty < Wd.H && RT.collapse(ty * Wd.W + tx, true)) nC++; }
+  for (let dy = -rt; dy <= rt; dy++) for (let dx = -rt; dx <= rt; dx++) { if (dx * dx + dy * dy > rt * rt) continue; const tx = cx + dx, ty = cy + dy; if (tx >= 0 && ty >= 0 && tx < Wd.W && ty < Wd.H && !RT.msSpareTile(ty * Wd.W + tx) && RT.collapse(ty * Wd.W + tx, true)) nC++; }
   if (nC) RT.fxAdd({ k: 'bda', x, y, z, r: rad });
-  for (const e of RT.humans) { if (e.dead || e.veh || e.aboard || Math.abs(e.z - z) > rad * 2) continue; const d = Math.hypot(e.x - x, e.y - y); if (d > rad * 1.6) continue; if (d < rad) RT.damage(e, dmg * (1 - d / (rad * 1.2)), true, att); e.air = true; e.vz = 30 * (1 - d / (rad * 1.6)) + 8; const a = Math.atan2(e.y - y, e.x - x); e.x += Math.cos(a) * 10; e.y += Math.sin(a) * 10; }
+  for (const e of RT.humans) { if (e.dead || e.veh || e.aboard || Math.abs(e.z - z) > rad * 2 || RT.msSpare(e)) continue; const d = Math.hypot(e.x - x, e.y - y); if (d > rad * 1.6) continue; if (d < rad) RT.damage(e, dmg * (1 - d / (rad * 1.2)), true, att); e.air = true; e.vz = 30 * (1 - d / (rad * 1.6)) + 8; const a = Math.atan2(e.y - y, e.x - x); e.x += Math.cos(a) * 10; e.y += Math.sin(a) * 10; }
   for (const v of RT.vehicles) { if (v.dead || v.sat !== undefined || (v.z - v.d.H * 0.5 - z) > rad * 1.5) continue; const d = Math.hypot(v.x - x, v.y - y); if (d < rad * 1.3) { v.lastAtt = att; RT.damage(v, dmg * 2 * (1 - d / (rad * 1.5)), true, att); if (v.d.kind === 'ground') { v.spd = -20; v.yaw += G.rand(-2, 2); } } }
   RT.noise.push({ x, y, t: RT.t });
 };
+// 모선 아군 보호: 같은 나라·동맹의 병력·민간인·건물은 모선 무장에 피해를 입지 않고 수배도 붙지 않음
+RT.friendFac = (a, b) => a >= 0 && b >= 0 && (a === b || Sim.allied(a, b));
+RT.msFacOf = (src) => { if (!src) return null; if (src.d && src.d.mother) return src.fac; if (src.aboard && src.aboard.d && src.aboard.d.mother) return src.aboard.fac; if (src.veh && src.veh.d && src.veh.d.mother) return src.veh.fac; return null; };
+RT.msSpare = function (t) {
+  const C0 = RT._dmgCtx; if (!C0 || C0.msFac === undefined || C0.msFac === null) return false;
+  const f = C0.msFac;
+  if (t.kind === 'h') { if (t.role === 'civ') { const o = G.S.provinces[W().provAt(t.x, t.y)].owner; return o < 0 || RT.friendFac(f, o); } if (t.pid) { const q = G.S.players[t.pid]; return !!q && RT.friendFac(f, q.nation); } return RT.friendFac(f, t.fac); }
+  if (t.d && t.d.mother) return true;
+  if (t.fac === null || t.fac === undefined) { const o = G.S.provinces[W().provAt(t.x, t.y)].owner; return o < 0 || RT.friendFac(f, o); }
+  return RT.friendFac(f, t.fac);
+};
+RT.msSpareTile = (i) => { const C0 = RT._dmgCtx; if (!C0 || C0.msFac === undefined || C0.msFac === null) return false; const o = G.S.provinces[W().prov[i]].owner; return o < 0 ? false : RT.friendFac(C0.msFac, o); };
 RT.impact = function (p, hit) {
-  RT._dmgCtx = { x: p.x - (p.vx || 0) * 0.05, y: p.y - (p.vy || 0) * 0.05, jugg: p.kind === 'jugg' };
+  RT._dmgCtx = { x: p.x - (p.vx || 0) * 0.05, y: p.y - (p.vy || 0) * 0.05, jugg: p.kind === 'jugg', msFac: RT.msFacOf(p.owner) };
   try { RT.impact0(p, hit); } finally { RT._dmgCtx = null; }
 };
 RT.impact0 = function (p, hit) {
@@ -4226,14 +4242,14 @@ RT.motherBeam = function (v, aim) {
       if (v.dead) return;
       const x = G.clamp(cx + ox, 5, W().PW - 5), y = G.clamp(cy + oy, 5, W().PH - 5), gz = W().surface(x, y);
       RT.fxAdd({ k: 'mb', x, y, z: gz, r: Math.max(100, v.z - v.d.H * 0.5 - gz), yaw: i === 0 ? 1 : 0 });
-      RT.juggBlast(x, y, gz + 2, i === 0 ? 520 : 380, i === 0 ? 400000 : 220000, att, 'mbx');
+      const c0 = RT._dmgCtx; RT._dmgCtx = { x, y, jugg: true, msFac: v.fac }; try { RT.juggBlast(x, y, gz + 2, i === 0 ? 520 : 380, i === 0 ? 400000 : 220000, att, 'mbx'); } finally { RT._dmgCtx = c0; }
     }, 300 + i * 160);
   });
   setTimeout(() => {
     const gz = W().surface(cx, cy);
     RT.fxAdd({ k: 'n', x: cx, y: cy, z: gz, r: 2400, yaw: 2 });
     const pr = G.S.provinces[W().provAt(cx, cy)];
-    if (pr) { pr.pop = Math.max(10, pr.pop * 0.35); pr.infra = Math.max(0.5, pr.infra - 1.2); if (pr.owner >= 0 && pr.owner !== v.fac) { pr.control -= 70; if (pr.control <= 0 && v.fac >= 0 && Sim.atWar(v.fac, pr.owner)) Sim.transfer(pr, v.fac, 'war'); } }
+    if (pr && !(pr.owner >= 0 && RT.friendFac(v.fac, pr.owner))) { pr.pop = Math.max(10, pr.pop * 0.35); pr.infra = Math.max(0.5, pr.infra - 1.2); if (pr.owner >= 0 && pr.owner !== v.fac) { pr.control -= 70; if (pr.control <= 0 && v.fac >= 0 && Sim.atWar(v.fac, pr.owner)) Sim.transfer(pr, v.fac, 'war'); } }
     const nn = G.S.nations[v.fac];
     Sim.log('🛸 ' + (nn ? nn.name : '?') + '의 모선이 ' + (pr ? pr.name : '?') + ' 일대에 모선 에너지 캐논을 발사했습니다! 대지가 증발했습니다.', 'major', Sim.alive().map((x) => x.id));
   }, 300 + pts.length * 160 + 300);
@@ -4242,7 +4258,7 @@ RT.motherNuke = function (x, y, z, att) {
   RT.fxAdd({ k: 'n', x, y, z, r: 1000, yaw: 0 });
   RT.juggBlast(x, y, z, 560, 150000, att, false);
   const pr = G.S.provinces[W().provAt(x, y)], an = att && att.fac >= 0 ? G.S.nations[att.fac] : null;
-  if (pr) { pr.pop = Math.max(10, pr.pop * 0.6); pr.infra = Math.max(0.5, pr.infra - 0.6); if (pr.owner >= 0 && (!an || pr.owner !== an.id)) pr.control -= 40; }
+  if (pr && !(an && pr.owner >= 0 && RT.friendFac(an.id, pr.owner))) { pr.pop = Math.max(10, pr.pop * 0.6); pr.infra = Math.max(0.5, pr.infra - 0.6); if (pr.owner >= 0 && (!an || pr.owner !== an.id)) pr.control -= 40; }
   Sim.log('☢ ' + (an ? an.name + '의 ' + (att && att.d ? att.d.name : '모선') + '이(가) ' : '') + (pr ? pr.name : '') + '에 핵탄두를 ' + (att && att.d && att.d.sub ? '발사' : '투하') + '했습니다!', 'major', Sim.alive().map((q) => q.id));
 };
 
