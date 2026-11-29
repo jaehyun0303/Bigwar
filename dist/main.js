@@ -1147,6 +1147,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyY') { e.preventDefault(); if (!$('modal').classList.contains('hidden') && UI.modalKind === 'sat') UI.closeAll(); else { document.exitPointerLock(); UI.openSat(); } return; }
   if (e.code === 'KeyH') { satFire(); return; }
   if (e.code === 'KeyP') { G.Net.act('emergency'); return; }
+  if (e.code === 'KeyO') { const n = G.S.nations[G.S.player.nation]; if (n && n.mother && !(C.me && (C.me.ab || C.me.st))) G.Net.act('msBoard'); else if (n && n.mother) G.UI.toast('이미 모선에 타고 있습니다.', 'info'); else G.UI.toast('출격한 모선이 없습니다. (병기창 → 모선 출격)', 'bad'); return; }
   if (e.code === 'KeyN' && G.S.player && G.S.player.missions.length > 1) { UI.trackIdx = (UI.trackIdx + 1) % G.S.player.missions.length; return; }
   if (e.code === 'KeyM') { const bm = $('bigmap'); if (bm.classList.contains('hidden')) { document.exitPointerLock(); UI.openBigmap(); } else bm.classList.add('hidden'); return; }
   if (UI.anyOpen()) return;
@@ -1586,7 +1587,7 @@ function msTick() {
     const crew = me.crew || {};
     $('ms-title').textContent = '🛸 모선 외부 스크린 — ' + R[me.st] + (me.st === 'pilot' ? ' (W/S 추진 · A/D 선회 · Space/Z 고도 · B 대시 · M 지도 도약)' : ' (좌클릭 발사)') + ' · F 일어나기';
     $('ms-crew').innerHTML = Object.keys(R).map((r) => '<div' + (r === me.st ? ' class="on"' : '') + '>' + R[r] + ': ' + (crew[r] ? '<b>' + crew[r] + '</b>' : '<i>' + (r !== 'pilot' && crew.pilot ? '조종사 겸임' : '공석') + '</i>') + '</div>').join('');
-    $('ms-weap').innerHTML = ws.map((w, i) => { const W0 = G.WEAPONS[w], mine = me.st === roles[i] || (me.st === 'pilot' && !crew[roles[i]]); return '<div class="' + (mine ? 'mine' : '') + '">' + (me.st === 'pilot' && !crew[roles[i]] ? '[' + keys[i] + '] ' : mine ? '[좌클릭] ' : '') + W0.name + ' — ' + (me.mrl && me.mrl[i] > 0 ? '재장전 ' + me.mrl[i] + '초' : (me.mw ? me.mw[i] : '?') + '/' + W0.mag) + (W0.charge ? ' (충전 ' + W0.charge + '초 — 누르고 유지)' : '') + '</div>'; }).join('');
+    $('ms-weap').innerHTML = ws.map((w, i) => { const W0 = G.WEAPONS[w], mine = me.st === roles[i] || (me.st === 'pilot' && !crew[roles[i]]); return '<div class="' + (mine ? 'mine' : '') + '">' + (me.st === 'pilot' && !crew[roles[i]] ? '[' + keys[i] + '] ' : mine ? '[좌클릭] ' : '') + W0.name + ' — ' + (me.mch && me.mch[i] > 0 ? '⚡ 충전 중 ' + me.mch[i] + '초' : me.mrl && me.mrl[i] > 0 ? '재장전 ' + me.mrl[i] + '초' : (me.mw ? me.mw[i] : '?') + '/' + W0.mag) + (W0.charge ? ' (누르면 ' + W0.charge + '초 충전 후 자동 발사' + (w === 'm_beam' ? ', 함체 아래로' : '') + ')' : '') + '</div>'; }).join('');
   } else el.style.display = 'none';
 }
 function frame() {
@@ -1757,6 +1758,7 @@ if (C.touch) (function () {
       <button class="tb" data-tap="satfire" id="tb-sat" style="display:none">위성포</button>
       <button class="tb" data-tap="emerg" id="tb-emerg" style="display:none">🚨비상</button>
       <button class="tb" data-tap="hjump" id="tb-hjump" style="display:none">🌀도약</button>
+      <button class="tb" data-tap="msboard" id="tb-msboard" style="display:none">🛸승선</button>
     </div>`;
   document.body.appendChild(root);
   C.locked = true;
@@ -1811,6 +1813,7 @@ if (C.touch) (function () {
     else if (t === 'ads') { C.ads = !C.ads; b.classList.toggle('on', C.ads); }
     else if (t === 'satfire') satFire();
     else if (t === 'emerg') G.Net.act('emergency');
+    else if (t === 'msboard') G.Net.act('msBoard');
     else if (t === 'hjump') { G.UI.jumpMode = true; G.UI.openBigmap(); }
   }));
   root.querySelectorAll('#tc-menu button').forEach((b) => b.addEventListener('click', () => {
@@ -1825,7 +1828,7 @@ if (C.touch) (function () {
     const me = C.me;
     root.style.display = C.built && me ? 'block' : 'none';
     if (!me) return;
-    { const cs = G.UI.canSat(); $('tc-sat').style.display = cs ? '' : 'none'; $('tb-sat').style.display = cs ? '' : 'none'; const nn = G.S.nations[G.S.player.nation]; $('tb-emerg').style.display = nn && nn.techs.fut_emergency ? '' : 'none'; $('tb-hjump').style.display = G.UI.canHyper() ? '' : 'none'; }
+    { const cs = G.UI.canSat(); $('tc-sat').style.display = cs ? '' : 'none'; $('tb-sat').style.display = cs ? '' : 'none'; const nn = G.S.nations[G.S.player.nation]; $('tb-emerg').style.display = nn && nn.techs.fut_emergency ? '' : 'none'; $('tb-hjump').style.display = G.UI.canHyper() ? '' : 'none'; $('tb-msboard').style.display = nn && nn.mother && !me.ab && !me.st ? '' : 'none'; }
     const d = me.vt ? G.VEHICLES[me.vt] : null, kind = d ? d.kind : 'foot';
     const show = (id, v) => { $(id).style.display = v ? '' : 'none'; };
     const nw = d ? (me.ws || []).length : 0;

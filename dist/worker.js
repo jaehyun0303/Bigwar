@@ -2569,7 +2569,7 @@ RT.controlPlayer = function (p, h, dt) {
   RT.hyperTick(p);
   if (RT.transitTick(p)) { h.moving = 0; return; }
   if (h.veh) return RT.drivePlayer(p, h.veh, inp, dt);
-  if (h.station && h.aboard) { h.yaw = inp.cy || 0; if (inp.f1 && inp.aim) RT.motherFire(h.aboard, h.station, inp.aim); return; }
+  if (h.station && h.aboard) { h.yaw = inp.cy || 0; if (inp.f1) RT.motherFire(h.aboard, h.station, inp.aim, p.id); return; }
   if (h.chute) return;
   const cy = inp.cy || 0;
   let mf = (k.w ? 1 : 0) - (k.s ? 1 : 0), ms = (k.d ? 1 : 0) - (k.a ? 1 : 0);
@@ -2665,7 +2665,7 @@ RT.drivePlayer = function (p, v, inp, dt) {
     v.gunPitch = G.clamp(Math.atan2(aim[2] - (v.z + d.H * 0.35), hd), -0.1, 0.8);
     if (d.mother) {
       const roles = ['beam', 'jugg', 'nuke', 'msl'];
-      [inp.f1, inp.f2, inp.f3, inp.f4].forEach((on, i) => { const r = roles[i]; if (on && !(v.crew && v.crew[r])) RT.motherFire(v, r, aim); });
+      [inp.f1, inp.f2, inp.f3, inp.f4].forEach((on, i) => { const r = roles[i]; if (on && !(v.crew && v.crew[r])) RT.motherFire(v, r, inp.aim || aim, p.id); });
       return;
     }
     [inp.f1, inp.f2, inp.f3, inp.f4].forEach((on, i) => {
@@ -3815,7 +3815,11 @@ RT.motherTick = function () {
       if (n.mother.hp) v.hp = n.mother.hp;
     }
     n.mother.x = Math.round(v.x); n.mother.y = Math.round(v.y); n.mother.yaw = v.yaw; n.mother.alt = v.alt; n.mother.hp = Math.round(v.hp);
-    for (const r in v.crew) { const c = v.crew[r]; if (!c || c.dead || c.station !== r || c.aboard !== v) delete v.crew[r]; }
+    const live = (c) => c && !c.dead && c.pid && G.S.players[c.pid] && G.S.players[c.pid]._e === c && G.S.players[c.pid].online !== false;
+    for (const r in v.crew) { const c = v.crew[r]; if (!live(c) || c.station !== r || c.aboard !== v) delete v.crew[r]; }
+    if (v.driver && (!live(v.driver) || v.driver.veh !== v)) { if (v.driver.veh === v) v.driver.veh = null; v.driver = null; v.in = {}; }
+    // 충전 무장: 한 번 누르면 충전 완료 시 자동 발사
+    if (v.pend) for (const i in v.pend) { const P0 = v.pend[i]; if (RT.t >= P0.t) { delete v.pend[i]; v._aimPt = P0.aim; const ok = RT.vehFire(v, +i, P0.aim[0] - v.x, P0.aim[1] - v.y, P0.aim[2] - v.z); if (ok && P0.by) G.Net.notify(P0.by, '💥 ' + G.WEAPONS[v.weapons[i]].name + ' 발사!', 'major'); } }
   }
 };
 // 탑승자 위치를 모선 좌표계로 유지
@@ -3861,6 +3865,7 @@ RT.msUse = function (p) {
     if (!q) return '모선 아래에 착지할 땅이 없습니다 (바다 위).';
     h.aboard = null; h.station = null; h.x = q.x; h.y = q.y; h.z = W().ground(q.x, q.y); h.protect = Math.max(h.protect || 0, RT.t + 2);
     RT.fxAdd({ k: 'tb', x: q.x, y: q.y, z: h.z, r: v.z - h.z });
+    G.Net.notify(p.id, '⬇ 지상 강하 완료 — 다시 타려면 O (모바일: 🛸승선 버튼) · 어디서든 전송 빔으로 승선', 'info');
     return null;
   }
   if (!own) return '자국 모선이 아닙니다.';
@@ -3894,12 +3899,31 @@ RT.msUse = function (p) {
   return null;
 };
 // 모선 무장 발사 (조준점 기준)
-RT.motherFire = function (v, role, aim) {
+RT.motherFire = function (v, role, aim, by) {
   const wk = RT.MS.roleW[role], i = v.weapons.indexOf(wk);
-  if (i < 0 || !aim) return;
-  v._aimPt = aim;
+  if (i < 0) return;
   const W0 = G.WEAPONS[wk];
-  if (Math.hypot(aim[0] - v.x, aim[1] - v.y) > W0.range + v.d.L * 0.5) return;
+  if (!aim) aim = [v.x + Math.cos(v.yaw) * 3000, v.y + Math.sin(v.yaw) * 3000, 0];
+  aim = aim.slice();
+  // 사거리 밖 조준점: 에너지 캐논은 함체 바로 아래, 나머지는 최대 사거리 지점으로 보정
+  const dist = Math.hypot(aim[0] - v.x, aim[1] - v.y), maxR = wk === 'm_beam' ? v.d.L * 0.5 : W0.range;
+  if (dist > maxR) {
+    if (wk === 'm_beam') { aim[0] = v.x; aim[1] = v.y; }
+    else { const k = (maxR * 0.98) / dist; aim[0] = v.x + (aim[0] - v.x) * k; aim[1] = v.y + (aim[1] - v.y) * k; }
+    aim[2] = W().surface(aim[0], aim[1]);
+  }
+  aim[0] = G.clamp(aim[0], 10, W().PW - 10); aim[1] = G.clamp(aim[1], 10, W().PH - 10);
+  v._aimPt = aim;
+  if (W0.charge) {
+    v.pend = v.pend || {};
+    if (v.pend[i]) { v.pend[i].aim = aim; return; }
+    const wait = Math.max(0, v.cd[i], v.rl[i] > 0 ? v.rl[i] : 0, v.mag[i] <= 0 && !(v.rl[i] > 0) ? W0.reload : 0);
+    v.chargeT = v.chargeT || {}; v.chargeT[i] = RT.t + wait + W0.charge;
+    v.pend[i] = { t: RT.t + wait + W0.charge + 0.05, aim, by };
+    RT.fxAdd({ k: 'ch', x: v.x, y: v.y, z: v.z - v.d.H * 0.5, r: W0.charge, yaw: v.id });
+    if (by) G.Net.notify(by, '⚡ ' + W0.name + (wait > 0.2 ? ' 재장전 ' + Math.ceil(wait) + '초 후 ' : ' ') + '충전 ' + W0.charge + '초 → 자동 발사', 'info');
+    return;
+  }
   RT.vehFire(v, i, aim[0] - v.x, aim[1] - v.y, aim[2] - v.z);
 };
 RT.msOrigin = function (v, wk, i) {
@@ -4562,7 +4586,7 @@ function snapFor(p, lastTm) {
   const pk = RT.pickups.filter((k) => Math.abs(k.x - cx) < 300 && Math.abs(k.y - cy) < 300).map((k) => [k.id, r1(k.x), r1(k.y), r1(k.z)]);
   const v = me.veh;
   const meInfo = { e: me.id, dead: !!me.dead, hp: Math.round(me.hp), maxHp: Math.round(me.maxHp), w: me.weapon, mag: me.mag, rl: me.rl > 0, money: Math.floor(p.money), wanted: p.wanted, prot: me.protect > RT.t + 0.5 ? Math.ceil(me.protect - RT.t) : 0, air: !!me.air, hits: p._hits || 0, kills: p.kills, x: r1(me.x), y: r1(me.y), z: r1(me.z) };
-  { const ms = v && v.d.mother ? v : me.aboard; if (ms && !ms.dead) { meInfo.ms = ms.id; meInfo.st = v === ms ? 'pilot' : me.station || ''; meInfo.crew = Object.assign({ pilot: ms.driver ? ms.driver.name || '?' : '' }, Object.fromEntries(Object.entries(ms.crew || {}).map(([r, c]) => [r, c.name || '?']))); meInfo.mw = ms.mag; meInfo.mrl = ms.rl.map((x) => Math.ceil(x)); if (me.aboard) meInfo.ab = 1; } }
+  { const ms = v && v.d.mother ? v : me.aboard; if (ms && !ms.dead) { meInfo.ms = ms.id; meInfo.st = v === ms ? 'pilot' : me.station || ''; meInfo.crew = Object.assign({ pilot: ms.driver ? ms.driver.name || '?' : '' }, Object.fromEntries(Object.entries(ms.crew || {}).map(([r, c]) => [r, c.name || '?']))); meInfo.mw = ms.mag; meInfo.mrl = ms.weapons.map((w, i) => Math.ceil(Math.max(ms.rl[i], ms.cd[i] > 1 ? ms.cd[i] : 0))); meInfo.mch = ms.weapons.map((w, i) => (ms.pend && ms.pend[i] ? Math.max(0.1, Math.round((ms.pend[i].t - RT.t) * 10) / 10) : 0)); if (me.aboard) meInfo.ab = 1; } }
   if (p._hj) meInfo.hj = Math.max(0, Math.ceil((p._hj.t - RT.t) * 10) / 10);
   if (v) Object.assign(meInfo, { v: v.id, vt: v.vt, vhp: Math.round(v.hp), vmax: v.maxHp, ws: v.weapons, vmag: v.mag, vrl: v.rl.map((x) => x > 0), thr: r2(v.thr), spd: r1(v.spd), agl: r1(v.z - G.World.surface(v.x, v.y)), fl: v.flight || 0 });
   return { t: 's', tm: RT.t, e, p: pr, fx, k: pk, me: meInfo };
