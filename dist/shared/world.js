@@ -204,6 +204,37 @@
       c.stations = { bus: { x: c.x * T + 4, y: (c.y - 1.5) * T }, metro: { x: (c.x - 1.5) * T, y: (c.y + 1.5) * T }, rail: { x: (c.x - 4.5) * T, y: (c.y + 1.5) * T } };
       c.px = (c.x + 0.5) * T; c.py = (c.y + 0.5) * T;
     }
+    // 5.2) 소도시·마을: 도시 사이의 빈 땅을 채움 (별도 난수 — 기존 도시·지역 배치는 그대로)
+    const towns = [];
+    {
+      const r2 = G.rng(seed * 7 + 13), landOk = (t) => t === TT.GRASS || t === TT.FOREST || t === TT.DESERT || t === TT.TUNDRA || t === TT.JUNGLE;
+      for (const c of cities) {
+        const n0 = 5 + Math.floor(r2() * 4);
+        for (let k = 0; k < n0; k++) {
+          for (let tries = 0; tries < 12; tries++) {
+            const a = r2() * 6.283, d = c.rr + 22 + r2() * 48, tx = Math.round(c.x + Math.cos(a) * d), ty = Math.round(c.y + Math.sin(a) * d);
+            if (tx < 20 || ty < 20 || tx >= W - 20 || ty >= H - 20) continue;
+            const i0 = ty * W + tx;
+            if (!landOk(tiles[i0]) || el[i0] > 700) continue;
+            if (cities.some((o) => Math.hypot(o.x - tx, o.y - ty) < o.rr + 14) || towns.some((o) => Math.hypot(o.x - tx, o.y - ty) < 18)) continue;
+            const tr = 4 + Math.floor(r2() * 4), big = r2() < 0.35;
+            towns.push({ x: tx, y: ty, r: tr, city: c.id });
+            for (let dy = -tr; dy <= tr; dy++) for (let dx = -tr; dx <= tr; dx++) {
+              const dd = Math.hypot(dx, dy); if (dd > tr + 0.4) continue;
+              const x = tx + dx, y = ty + dy, i = y * W + x;
+              if (!landOk(tiles[i]) && tiles[i] !== TT.ROAD) continue;
+              if (mod(dx, 4) === 0 || mod(dy, 4) === 0) { setRoad(x, y); continue; }
+              if (r2() < 0.82) { tiles[i] = TT.BUILD; bht[i] = Math.round(5 + r2() * (big ? 22 : 9) * (1 - dd / (tr + 1))); }
+              else tiles[i] = TT.PARK;
+            }
+            // 주변 농경지(숲을 개간) + 도시로 가는 도로
+            for (let dy = -tr - 5; dy <= tr + 5; dy++) for (let dx = -tr - 5; dx <= tr + 5; dx++) { const i = (ty + dy) * W + tx + dx; if (tiles[i] === TT.FOREST || tiles[i] === TT.JUNGLE) tiles[i] = TT.GRASS; }
+            if (d < 75) line(tx, ty, c.x, c.y);
+            break;
+          }
+        }
+      }
+    }
     for (let i = 0; i < N; i++) { if (tiles[i] === TT.BRIDGE) el[i] = 6; else if (tiles[i] !== TT.WATER) el[i] = Math.max(0.6, el[i]); }
     // 5.5) 해저 지형: 해안 거리 → 대륙붕(얕음) · 대륙사면 · 심해 평원 · 해구
     {
@@ -281,7 +312,7 @@
       c.port = { x: (best.x + 0.5) * T, y: (best.y + 0.5) * T, yaw: Math.atan2(best.y - c.y, best.x - c.x) };
       if (pier) c.pier = { x: (pier.x + 0.5) * T, y: (pier.y + 0.5) * T, wx: (px + 0.5) * T, wy: (py + 0.5) * T };
     }
-    Object.assign(World, { seed, tiles, bh, bht, el, vh, prov, cities, adj: adj.map((s) => [...s]), borders, coastal: water.map((w) => w > 3000), sea });
+    Object.assign(World, { seed, towns, tiles, bh, bht, el, vh, prov, cities, adj: adj.map((s) => [...s]), borders, coastal: water.map((w) => w > 3000), sea });
     World.ownerDirty = true;
     World.bht0 = bht.slice(); World.devApplied = {}; World._dev = null;
   };
@@ -321,8 +352,16 @@
     });
     return true;
   };
+  World.restoreTile = function (i) {
+    if (World.tiles[i] !== TT.RUBBLE) return false;
+    World.tiles[i] = TT.BUILD;
+    const pid = World.prov[i], lvl = World.devApplied ? World.devApplied[pid] : undefined;
+    World.bht[i] = Math.min(250, Math.max(4, Math.round((World.bht0 ? World.bht0[i] : 10) * (lvl !== undefined ? World.DEV_MUL[lvl] : 1))));
+    return true;
+  };
   World.devTiles = (pid) => { const D = World.devIndex(); return D.build[pid].concat(D.exp[pid]); };
 
+  World.GEN_VER = 2;
   World.tile = (tx, ty) => (tx < 0 || ty < 0 || tx >= W || ty >= H ? TT.WATER : World.tiles[ty * W + tx]);
   World.tileAt = (x, y) => World.tile(Math.floor(x / T), Math.floor(y / T));
   World.idx = (x, y) => G.clamp(Math.floor(y / T), 0, H - 1) * W + G.clamp(Math.floor(x / T), 0, W - 1);

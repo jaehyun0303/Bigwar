@@ -39,6 +39,7 @@ function boot() {
     host.log('new world seed ' + seed);
   }
   G.S.players = G.S.players || {};
+  if (G.S.genVer !== G.World.GEN_VER) { G.S.destroyed = []; G.S.genVer = G.World.GEN_VER; for (const n of G.S.nations) { if (n.seabase) delete n.seabase; } }
   G.S.destroyed = G.S.destroyed || [];
   for (const i of G.S.destroyed) { G.World.tiles[i] = G.World.TT.RUBBLE; G.World.bht[i] = 0; }
   Sim.updateDev();
@@ -59,6 +60,7 @@ G.Hooks = {
   loseLeadership: (n, msg, coup) => P.loseLeadership(n, msg, coup),
   frontBonus: (nid, pid) => Cmd.frontBonus(nid, pid),
   onNuke: (prov, jg) => RT.onNuke(prov, jg),
+  rebuild: (i) => { if (G.World.restoreTile(i)) { const W0 = G.World; RT.fxAdd({ k: 'rb', x: (i % W0.W + 0.5) * W0.T, y: (Math.floor(i / W0.W) + 0.5) * W0.T, z: W0.el[i], r: W0.bht[i], yaw: i }); } },
   onStrike: (prov, k) => RT.onStrike(prov, k),
   onLog: (e) => {
     for (const [pid, ws] of clients) {
@@ -108,11 +110,12 @@ function snapFor(p, lastTm) {
     if (h.veh || (h.dead && !h.pid)) continue;
     if (Math.abs(h.x - cx) > 900 || Math.abs(h.y - cy) > 900) continue;
     const role = { player: 0, civ: 1, soldier: 2, bandit: 3, squad: 4 }[h.role];
-    e.push(['h', h.id, r1(h.x), r1(h.y), r1(h.z), r2(h.yaw), r2(h.pitch), r2(h.hp / h.maxHp), h.fac === null ? -1 : h.fac, role, G.PERSONAL_WEAPONS.indexOf(h.weapon), (h.moving ? 1 : 0) | (h.chute ? 2 : 0) | (h.dead ? 4 : 0) | (h.hitT > 0 ? 8 : 0) | (h.shUp ? 16 : 0) | (h.stunT > RT.t ? 32 : 0), h.name || (h.color !== undefined ? h.color : 0), h.sh ? h.sh.tier : -1]);
+    e.push(['h', h.id, r1(h.x), r1(h.y), r1(h.z), r2(h.yaw), r2(h.pitch), r2(h.hp / h.maxHp), h.fac === null ? -1 : h.fac, role, G.PERSONAL_WEAPONS.indexOf(h.weapon), (h.moving ? 1 : 0) | (h.chute ? 2 : 0) | (h.dead ? 4 : 0) | (h.hitT > 0 ? 8 : 0) | (h.shUp ? 16 : 0) | (h.stunT > RT.t ? 32 : 0) | (h.agFast ? 64 : 0) | (h.agDash > RT.t ? 128 : 0), h.name || (h.color !== undefined ? h.color : 0), h.sh ? h.sh.tier : -1]);
   }
   for (const v of RT.vehicles) {
     const air = v.d.kind !== 'ground' && v.d.kind !== 'ship';
     if (v.d.sub && v.z < -15 && v !== me.veh && v.fac !== p.nation && !(v.revealT > RT.t) && Math.hypot(v.x - cx, v.y - cy) > 700) continue;
+    if (v.secret && v.fac !== p.nation && !(p.nation >= 0 && v.fac >= 0 && Sim.allied(v.fac, p.nation)) && Math.hypot(v.x - cx, v.y - cy) > 600) continue;
     const R = v.d.mother ? 45000 : v.fortress || v.sat !== undefined || v.d.giant ? 9000 : air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
     if (Math.abs(v.x - cx) > R || Math.abs(v.y - cy) > R) continue;
     const q = v.q ? [r2(v.q.x * 100) / 100, r2(v.q.y * 100) / 100, r2(v.q.z * 100) / 100, r2(v.q.w * 100) / 100] : null;
@@ -124,7 +127,7 @@ function snapFor(p, lastTm) {
     if (Math.abs(q.x - cx) > PR || Math.abs(q.y - cy) > PR) continue;
     pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav', 'jugg', 'sbeam'].indexOf(q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
   }
-  const BIGFX = { mb: 15000, mbx: 15000, n: 30000, jx: 12000, hj: 6000, tb: 6000, bda: 6000 };
+  const BIGFX = { rb: 4000, mb: 15000, mbx: 15000, n: 30000, jx: 12000, hj: 6000, tb: 6000, bda: 6000 };
   const fx = RT.fx.filter((f) => { const R = BIGFX[f.k] || 3000; return f.tm > lastTm && Math.abs(f.x - cx) < R && Math.abs(f.y - cy) < R; }).map((f) => [f.k, r1(f.x), r1(f.y), r1(f.z), f.r || f.vt || 0, f.yaw || f.id || 0]);
   const pk = RT.pickups.filter((k) => Math.abs(k.x - cx) < 300 && Math.abs(k.y - cy) < 300).map((k) => [k.id, r1(k.x), r1(k.y), r1(k.z)]);
   const v = me.veh;
@@ -132,6 +135,7 @@ function snapFor(p, lastTm) {
   { const ms = v && v.d.mother ? v : me.aboard; if (ms && !ms.dead) { meInfo.ms = ms.id; meInfo.st = v === ms ? 'pilot' : me.station || ''; meInfo.crew = Object.assign({ pilot: ms.driver ? ms.driver.name || '?' : '' }, Object.fromEntries(Object.entries(ms.crew || {}).map(([r, c]) => [r, c.name || '?']))); meInfo.mw = ms.mag; meInfo.mrl = ms.weapons.map((w, i) => Math.ceil(Math.max(ms.rl[i], ms.cd[i] > 1 ? ms.cd[i] : 0))); meInfo.mch = ms.weapons.map((w, i) => (ms.pend && ms.pend[i] ? Math.max(0.1, Math.round((ms.pend[i].t - RT.t) * 10) / 10) : 0)); if (me.aboard) meInfo.ab = 1; } }
   if (me.passenger) meInfo.pas = 1;
   if (v && v.d.kind === 'ship' && !v.d.mother) { meInfo.son = RT.sonarContacts(v, p); if (v.d.sub) meInfo.mdep = v.d.maxDepth; meInfo.gnd = Math.round(G.World.ground(v.x, v.y)); }
+  if (me.room) { const R = me.room; meInfo.room = { k: R.kind, key: R.key, x: r1(R.x), y: r1(R.y), z: r1(R.z), w: R.w, d: R.d, h: R.h, name: R.name, v: R.var || 0, own: R.fac === p.nation, base: R.baseId || 0, cid: R.cid }; }
   if (me.sh) meInfo.sh = [Math.round(me.sh.hp), RT.SHIELDS[me.sh.tier].hp, me.sh.tier, me.sh.brokeT > RT.t ? Math.ceil(me.sh.brokeT - RT.t) : 0];
   if (me.stunT > RT.t) meInfo.stun = 1;
   if (v && v.d.kind === 'mech') { meInfo.mech = 1; meInfo.skc = Object.fromEntries(Object.entries(v.d.skills || {}).map(([k0, sk]) => [k0, [sk, Math.max(0, Math.ceil(((v.skCd || {})[sk] || 0) - RT.t))]])); if (v.d.jugg) meInfo.smul = r2(v.spdMul || 1); if (v.sh) meInfo.sh = [Math.round(v.sh.hp), RT.SHIELDS[v.sh.tier].hp * 2, v.sh.tier, v.sh.brokeT > RT.t ? 1 : 0]; }
@@ -157,6 +161,7 @@ const ACTS = {
     const h = p._e;
     if (!h || h.dead) return;
     if (h.aboard || (h.veh && h.veh.d.mother)) return RT.msUse(p);
+    if (h.room) return RT.exitRoom(p);
     if (h.veh && h.passenger) { const v0 = h.veh; RT.disembark(h, v0); G.Net.notify(p.id, v0.d.name + '에서 하차', 'info'); return; }
     if (!h.veh) { // 아군이 운전 중인 차량·함선에 승객으로 탑승
       const ally = RT.vehicles.find((v) => !v.dead && v.driver && v.driver !== h && !v.aboardMs && RT.seats(v) > RT.passengers(v).length && Math.hypot(v.x - h.x, v.y - h.y) - Math.max(v.d.L, v.d.W) / 2 < 5 && Math.abs(v.z - h.z) < 6 && (v.fac === p.nation && p.nation >= 0) && !RT.vehicles.some((o) => !o.dead && !o.driver && !o.ai && Math.hypot(o.x - h.x, o.y - h.y) - Math.max(o.d.L, o.d.W) / 2 < 4));
@@ -166,6 +171,7 @@ const ACTS = {
     let best = null, bd = 4;
     for (const v of RT.vehicles) { if (v.dead || v.driver || (v.ai && v.ai !== 'traffic')) continue; const d = Math.hypot(v.x - h.x, v.y - h.y) - Math.max(v.d.L, v.d.W) / 2; if (d < bd && Math.abs(v.z - h.z) < 4) { bd = d; best = v; } }
     if (best) RT.enterVehicle(h, best);
+    else return RT.enterRoom(p);
   },
   reload(p) { const h = p._e; if (h && !h.veh) { const W0 = G.WEAPONS[h.weapon]; if (h.mag < W0.mag && h.rl <= 0) h.rl = W0.reload; } },
   weapon(p, a) { const i = +a.v; if (p.weapons[i] && p._e) { p.cur = i; p._e.weapon = p.weapons[i]; p._e.mag = Math.min(p._e.mag, G.WEAPONS[p.weapons[i]].mag); p._e.rl = G.WEAPONS[p.weapons[i]].reload * 0.5; } },
@@ -303,6 +309,29 @@ const ACTS = {
   strike(p, a) { const n = leaderN(p), pr = G.S.provinces[+a.v]; if (!n) return '권한 없음'; if (!pr || !Sim.atWar(n.id, pr.owner)) return '전쟁 중인 국가의 지역만 타격할 수 있습니다.'; return Sim.missileStrike(n, pr, a.u); },
   sat(p, a) { return RT.satAct(p, a); },
   crewUp(p) { return RT.crewUp(p); },
+  enterRoom(p) { return RT.enterRoom(p); },
+  roomUse(p, a) { return RT.roomUse(p, a); },
+  baseBuild(p, a) {
+    const n = P.nation(p);
+    if (!n || n.leaderPid !== p.id) return '국가 원수만 기지를 건설할 수 있습니다.';
+    const e = Sim.buildBase(n, a.type, +a.x, +a.y, { secret: !!a.secret, name: a.name ? String(a.name).slice(0, 24) : null });
+    if (!e) G.Net.notify(p.id, G.BASE_TYPES[a.type].icon + ' ' + G.BASE_TYPES[a.type].name + ' 건설 완료!', 'good');
+    return e;
+  },
+  baseDemolish(p, a) {
+    const n = P.nation(p);
+    if (!n || n.leaderPid !== p.id) return '국가 원수만 가능합니다.';
+    const b = Sim.bases(n).find((q) => q.id === +a.v); if (!b) return;
+    n.bases = n.bases.filter((q) => q !== b); RT.vehicles.forEach((v) => { if (v.baseId === b.id) v.dead = true; });
+    G.Net.notify(p.id, b.name + ' 철거', 'info');
+  },
+  baseSecret(p, a) {
+    const n = P.nation(p);
+    if (!n || n.leaderPid !== p.id) return '국가 원수만 가능합니다.';
+    if (!n.techs.bas_secret) return '비밀 기지 기술이 필요합니다.';
+    const b = Sim.bases(n).find((q) => q.id === +a.v); if (!b) return;
+    b.secret = !b.secret; RT.vehicles.forEach((v) => { if (v.baseId === b.id) v.secret = b.secret; });
+  },
   sonar(p) { return RT.sonarAct(p); },
   transit(p, a) { return RT.transit(p, a); },
   transitList(p, a) { const h = p._e; if (!h) return; const from = G.World.cities.find((c) => Math.hypot(h.x - c.stations[a.mode].x, h.y - c.stations[a.mode].y) < 30); if (!from) return '정류장/역 근처가 아닙니다.'; G.Net.send(p.id, { t: 'transit', mode: a.mode, cid: from.id, list: RT.transitDests(p, a.mode, from) }); },

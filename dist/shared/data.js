@@ -18,6 +18,7 @@
     spc: { name: '우주 개발', color: '#8fb4ff' },
     shd: { name: '방패·방어막', color: '#5fd0ff' },
     mec: { name: '메카', color: '#ff7a3a' },
+    bas: { name: '기지', color: '#c8b070' },
     fut: { name: '미래 과학', color: '#ff5fd2' },
   };
 
@@ -231,6 +232,24 @@
   t('shd_doom', 'shd', '둠 에너지 쉴드', ['shd_plasma', 'fut_juggernaut'], {}, [], '복잡한 주황 에너지 방패. 저거넛 캐논을 막아낸다.');
   t('shd_jugg', 'shd', '저거넛 에너지 쉴드', ['shd_doom', 'fut_singularity'], {}, [], '단정한 적주황 방패. 최강. 저거넛 캐논을 막아낸다.');
   T.forEach((x) => { if (x.br === 'shd' && x.id !== 'shd_iron' && x.id !== 'shd_mecha' && !x.req.includes('spc_xeno')) x.req.push('spc_xeno'); });
+  // 기지 (원하는 위치에 건설 · 공격/방어/보호 장치 강화)
+  t('bas_fort', 'bas', '요새 건설', ['arm_medium'], {}, [], '영토 안 원하는 곳에 요새를 건설. 성벽·포탑·병영(내부 진입 가능: 무기고·의무실).');
+  t('bas_lab', 'bas', '국립 연구소', ['ele_computer'], {}, [], '연구소 건설 — 연구소 1곳당 연구 속도 +15%. 내부에서 테크트리 열람.');
+  t('bas_bank', 'bas', '금융 센터', ['eco_bank'], {}, [], '금융 센터(자본) 건설 — 1곳당 GDP +8%. 내부 금고에서 국고 관리.');
+  t('bas_factory', 'bas', '군수 공장', ['ind_mass'], {}, [], '공장 건설 — 1곳당 생산력 +10%.');
+  t('bas_naval', 'bas', '해양 기지', ['nav_sub'], {}, [], '해안에 잠수함 기지 건설 — 잠수함 엔·함선 출항·함정 수리. 내부 진입 가능.');
+  t('bas_fleet', 'bas', '함대 기지', ['fut_gravfleet'], {}, [], '모선·반중력 함대가 모이는 거대 기지. 모선 귀환·함대 출격·수리.');
+  t('bas_secret', 'bas', '비밀 기지', ['ele_ai', 'bas_fort'], {}, [], '기지를 비밀로 지정 — 다른 나라 지도에 표시되지 않고, 가까이 오기 전까지 포탑이 숨어 있음.');
+  t('bas_atk1', 'bas', '기지 공격장치 Ⅰ: 기관포 포탑', ['bas_fort'], {}, [], '기지 포탑 설치.');
+  t('bas_atk2', 'bas', '기지 공격장치 Ⅱ: 미사일 포탑', ['bas_atk1', 'rkt_guided'], {}, [], '유도 미사일 포탑.');
+  t('bas_atk3', 'bas', '기지 공격장치 Ⅲ: 레일건 포탑', ['bas_atk2', 'fut_railgun'], {}, [], '레일건 포탑.');
+  t('bas_atk4', 'bas', '기지 공격장치 Ⅳ: 에너지 캐논 포탑', ['bas_atk3', 'fut_laser'], {}, [], '최강 에너지 캐논 포탑.');
+  t('bas_def1', 'bas', '기지 방어장치 Ⅰ: 강화 방벽', ['bas_fort', 'ind_steel'], {}, [], '포탑·기지 내구도 +100%.');
+  t('bas_def2', 'bas', '기지 방어장치 Ⅱ: 자동 수리', ['bas_def1', 'ind_robot'], {}, [], '포탑·기지 자동 수리.');
+  t('bas_def3', 'bas', '기지 방어장치 Ⅲ: 복합 장갑', ['bas_def2', 'arm_composite'], {}, [], '포탑·기지 내구도 +200%·피해 감소.');
+  t('bas_pro1', 'bas', '기지 보호장치 Ⅰ: 요격망', ['bas_fort', 'rkt_guided'], {}, [], '기지로 날아오는 미사일·포탄을 요격하는 소형 방어막.');
+  t('bas_pro2', 'bas', '기지 보호장치 Ⅱ: 에너지 방어막', ['bas_pro1', 'fut_shield'], {}, [], '기지 전체를 덮는 에너지 돔.');
+  t('bas_pro3', 'bas', '기지 보호장치 Ⅲ: 저거넛 방어막', ['bas_pro2', 'shd_jugg'], {}, [], '저거넛 캐논까지 막아내는 최강 돔.');
   // 메카 (플래닛 인베이전 격퇴 후 해금)
   t('mec_exo', 'mec', '외골격 메카슈트', ['ind_robot'], { powInf: 0.1 }, ['u_exosuit'], '사람이 입는 외골격 메카슈트. 기관포·점프·대시.');
   t('mec_frame', 'mec', '보행 메카', ['mec_exo', 'arm_mbt3'], { powArm: 0.1 }, ['u_longarm', 'u_strider'], '팔이 긴 메카(소드·기관포)·다리가 긴 메카(레이저·에너지 캐논).');
@@ -369,6 +388,10 @@
     m_sword: { name: '메카 소드', dmg: 2600, rate: 1.6, range: 22, melee: true, mag: 9999, reload: 0, anti: true },
     m_punch: { name: '기계팔 펀치', dmg: 4200, rate: 1.2, range: 26, melee: true, mag: 9999, reload: 0, anti: true, knock: 1 },
     m_jcannon: { name: '저거넛 캐논 (팔)', dmg: 40000, splash: 160, rate: 0.12, spread: 0, speed: 260, range: 4000, mag: 4, reload: 12, proj: 'jugg', anti: true, charge: 2 },
+    bt_mg: { name: '기지 기관포', dmg: 45, rate: 8, spread: 0.01, speed: 1100, range: 1500, mag: 9999, reload: 0, auto: true, airHit: true, anti: true },
+    bt_msl: { name: '기지 미사일', dmg: 700, splash: 10, rate: 1, spread: 0.02, speed: 450, range: 3500, mag: 9999, reload: 0, proj: 'missile', homing: 'any', anti: true, airHit: true },
+    bt_rail: { name: '기지 레일건', dmg: 1800, splash: 4, rate: 0.6, spread: 0.002, speed: 5000, range: 4000, mag: 9999, reload: 0, proj: 'shell', anti: true, airHit: true },
+    bt_energy: { name: '기지 에너지 캐논', dmg: 3200, splash: 16, rate: 0.7, spread: 0.003, speed: 1600, range: 4500, mag: 9999, reload: 0, proj: 'sbeam', anti: true, airHit: true },
     a_beam: { name: '침략군 반중력포', dmg: 260, splash: 8, rate: 1.2, spread: 0.01, speed: 1300, range: 2500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
     v_alien: { name: '외계 광선', dmg: 90, splash: 6, rate: 3, spread: 0.01, speed: 1200, range: 1500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
     stinger: { name: '휴대용 대공미사일', dmg: 500, splash: 8, rate: 0.4, spread: 0, speed: 600, range: 4000, mag: 1, reload: 3, proj: 'missile', homing: 'air', airHit: true, price: 15000, tech: 'rkt_guided' },
@@ -459,6 +482,8 @@
     warmech: { name: '중장 전투 메카', kind: 'mech', hp: 28000, speed: 14, L: 12, W: 10, H: 17, weapons: ['m_ecannon', 'm_missile', 'm_gun'], armor: 0.75, rank: 9, units: ['u_warmech'], jump: 12, crush: true, skills: { q: 'barrage', f: 'stomp' } },
     gravmech: { name: '반중력 메카', kind: 'mech', hover: true, gf: true, hp: 30000, speed: 40, L: 11, W: 9, H: 15, weapons: ['m_laser', 'm_ecannon', 'm_missile'], armor: 0.75, rank: 10, units: ['u_gravmech'], crush: true, skills: { q: 'spin', f: 'eyelaser' } },
     juggmech: { name: '저거넛 메카', kind: 'mech', hover: true, gf: true, jugg: true, hp: 160000, speed: 85, L: 16, W: 16, H: 22, weapons: ['m_jcannon', 'm_punch', 'm_laser'], armor: 0.9, rank: 12, units: ['u_juggmech'], crush: true, ram: true, shield: 'jugg', skills: { q: 'spin', f: 'eyelaser', c: 'charge' } },
+    bturret: { name: '기지 포탑', kind: 'static', hp: 6000, L: 8, W: 8, H: 7, armor: 0.6, weapons: ['bt_mg'] },
+    bcore: { name: '기지 본관', kind: 'static', hp: 40000, L: 40, W: 40, H: 20, armor: 0.6, weapons: [] },
     aship: { name: '침략군 반중력 전함', kind: 'ship', grav: true, alien: true, hp: 40000, speed: 50, accel: 5, turn: 0.35, L: 140, W: 50, H: 30, weapons: ['a_beam', 'v_alien', 'v_alien'], armor: 0.8, turret: true },
     ufo: { name: '외계 전투정', kind: 'jet', vtol: true, alien: true, hp: 3000, speed: 300, stall: 0, thrust: 60, pitchRate: 3, rollRate: 5, yawRate: 2, L: 22, W: 22, H: 6, armor: 0.4, weapons: ['v_alien'] },
     mlrs: { name: '다연장 로켓 발사차량', kind: 'ground', hp: 1400, speed: 22, accel: 4, turn: 0.7, L: 9, W: 3, H: 3.2, weapons: ['v_mlrs', 'v_mg'], armor: 0.35, turret: true, rank: 6, units: ['u_mlrs'] },
@@ -473,6 +498,14 @@
     gravint: { name: '반중력 요격기', kind: 'jet', vtol: true, gf: true, hp: 2400, speed: 520, stall: 0, thrust: 60, pitchRate: 2.8, rollRate: 5.5, yawRate: 1.4, L: 15, W: 9, H: 3, armor: 0.3, stealth: true, rank: 12, units: ['u_gravint'], loadouts: { aa: ['v_laser_a', 'v_gmsl', 'v_aam'], ag: ['v_laser_a', 'v_gmsl', 'v_gplasma'] } },
     gravbomber: { name: '반중력 폭격기', kind: 'jet', vtol: true, gf: true, hp: 6000, speed: 340, stall: 0, thrust: 30, pitchRate: 1.4, rollRate: 2.5, yawRate: 0.8, L: 30, W: 40, H: 6, armor: 0.45, stealth: true, rank: 13, units: ['u_gravbomber'], loadouts: { bomb: ['v_laser_a', 'v_gbomb', 'v_gmsl'] } },
     bomber: { name: '전략 폭격기', kind: 'jet', hp: 3000, speed: 200, stall: 60, thrust: 12, pitchRate: 0.6, rollRate: 1.0, yawRate: 0.3, L: 30, W: 40, H: 8, armor: 0.1, rank: 11, units: ['u_bomber'], loadouts: { bomb: ['v_bomb', 'v_mg'] } },
+  };
+  G.BASE_TYPES = {
+    fort: { name: '요새', icon: '🏰', tech: 'bas_fort', cost: 40000, turrets: 8, R: 120 },
+    lab: { name: '연구소', icon: '🔬', tech: 'bas_lab', cost: 30000, turrets: 2, R: 60 },
+    bank: { name: '금융 센터', icon: '🏦', tech: 'bas_bank', cost: 30000, turrets: 2, R: 50 },
+    factory: { name: '군수 공장', icon: '🏭', tech: 'bas_factory', cost: 30000, turrets: 2, R: 70 },
+    naval: { name: '해양 기지', icon: '⚓', tech: 'bas_naval', cost: 50000, turrets: 4, R: 110, water: true },
+    fleet: { name: '함대 기지', icon: '🛸', tech: 'bas_fleet', cost: 80000, turrets: 6, R: 260 },
   };
   G.MIL_VEHICLES = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].units);
   G.FORTRESS = { z: 15000, r: 520, deck: 30 };

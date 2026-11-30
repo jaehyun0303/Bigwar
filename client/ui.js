@@ -64,7 +64,8 @@
     }
     let pr2 = '';
     if (!m.dead) {
-      if (m.pas) pr2 = '🧍 승객으로 탑승 중 — [E] 하차';
+      if (m.room) { const pt = G.Client.roomPoint(); pr2 = pt ? '[F] ' + pt[1] : '🏠 ' + m.room.name + ' — 시설 앞에서 F · [E] 나가기'; }
+      else if (m.pas) pr2 = '🧍 승객으로 탑승 중 — [E] 하차';
       else if (m.ms && m.st) pr2 = '';
       else if (m.ms && m.ab) { const r = G.Client.ents.get(m.ms); if (r && r.pos) { const a = r.data[6], dx = m.x - r.pos.x, dy = m.y - r.pos.y, lx = Math.cos(a) * dx + Math.sin(a) * dy, ly = -Math.sin(a) * dx + Math.cos(a) * dy; const I = G.Client.MSI; let best = null, bd = 16; for (const [k, q] of Object.entries(I.stations).concat(Object.entries(I.pads))) { const d = Math.hypot(q[0] - lx, q[1] - ly); if (d < bd) { bd = d; best = k; } } pr2 = best ? '[F] ' + I.names[best] : '🛸 모선 격납고 — 앞쪽 함교 콘솔(조종·무장) · 뒤쪽 발진/강하 패드'; } }
       else if (m.v && myNation() && myNation().mother && ['jet', 'heli'].includes(G.VEHICLES[m.vt].kind) && G.Client.ents.get(m.v) && [...G.Client.ents.values()].some((r) => r.vt === 'mothership' && r.pos && Math.hypot(r.pos.x - m.x, r.pos.y - m.y) < 6000)) pr2 = '🛬 모선 하부의 푸른 착함 유도빔 속으로 날아 들어가면 격납고에 착함합니다';
@@ -74,9 +75,11 @@
         let nv = null, bd = 5;
         for (const [, r] of G.Client.ents) { if (r.type !== 'v' || !r.pos || (r.data[13] & 1) || ((r.data[13] & 2) && !(r.data[13] & 4) && r.data[12] >= 0)) continue; const dd = Math.hypot(r.pos.x - m.x, r.pos.y - m.y) - G.VEHICLES[r.vt].L / 2; if (dd < bd) { bd = dd; nv = r; } }
         if (nv) pr2 = '[E] ' + G.VEHICLES[nv.vt].name + ' 탑승';
-        if (np.hq) pr2 = '[F] ' + np.hq.name + ' 정부 청사';
+        if (np.hq) pr2 = '[F] ' + np.hq.name + ' 정부 청사 · [E] 청사 안으로';
         if (np.armory) pr2 = '[F] 군 병기창 · 활주로';
         if (np.shop) pr2 = '[F] 암시장';
+        { const myN = me().nation; for (const n of S().nations) for (const b of (n.bases || [])) { if (!b.down && Math.hypot(b.x - m.x, b.y - m.y) < (G.BASE_TYPES[b.type].water ? 160 : 70) && (n.id === myN || (myN >= 0 && Sim().allied(n.id, myN)))) pr2 = '[E] ' + G.BASE_TYPES[b.type].icon + ' ' + b.name + ' 입장'; } }
+        if (!pr2 && !m.air && Math.abs((m.z || 0) - G.World.ground(m.x, m.y)) < 1.5) { const W0 = G.World, a = G.Client.yaw; for (let d0 = 2; d0 < 10; d0 += 2) { const i = W0.idx(m.x + Math.cos(a) * d0, m.y + Math.sin(a) * d0); if (W0.tiles[i] === W0.TT.BUILD) { pr2 = '[E] 건물 안으로 들어가기'; break; } } }
         if (np.station) pr2 = '[F] ' + UI.TRN[np.station.mode][0] + ' ' + UI.TRN[np.station.mode][1] + (np.station.mode === 'bus' ? ' 정류장' : '역') + ' — 목적지 선택';
         if (np.hq && S().nations[S().provinces[np.hq.id].owner] && S().nations[S().provinces[np.hq.id].owner].capital === np.hq.id) pr2 = '[F] 🏛 ' + np.hq.name + ' 정부 본부 (수도)';
       }
@@ -201,6 +204,7 @@
     }
     { const A = S().alien, F = A && !A.fallen && A.fortress;
       if (F && !F.down) { const x = R + (F.x / Wd.T - cx) * sc, y = R + (F.y / Wd.T - cy) * sc, rr = Math.max(4, (G.FORTRESS.r / Wd.T) * sc); c.strokeStyle = '#c070ff'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, rr, 0, 7); c.stroke(); } }
+    { const myN = me().nation; for (const n of S().nations) { if (n.dead || !n.bases) continue; for (const b of n.bases) { if (b.down || (b.secret && n.id !== myN && !(myN >= 0 && Sim().allied(n.id, myN)))) continue; const x = R + (b.x / Wd.T - cx) * sc, y = R + (b.y / Wd.T - cy) * sc; c.fillStyle = n.color; c.fillRect(x - 3, y - 3, 6, 6); c.strokeStyle = '#fff'; c.lineWidth = 1; c.strokeRect(x - 3, y - 3, 6, 6); } } }
     const ob = UI.objective();
     if (ob && ob.target) {
       let tx = R + (ob.target.x / Wd.T - cx) * sc, ty = R + (ob.target.y / Wd.T - cy) * sc;
@@ -250,6 +254,8 @@
     if (m) { c2.fillStyle = '#ffd700'; c2.beginPath(); c2.arc((m.x / Wd.T) * s, (m.y / Wd.T) * s, 6, 0, 7); c2.fill(); c2.strokeStyle = '#000'; c2.lineWidth = 2; c2.stroke(); }
     // 모선
     for (const r of G.Client.ents.values()) if (r.vt === 'mothership' && r.pos) { const x = (r.pos.x / Wd.T) * s, y = (r.pos.y / Wd.T) * s, L = (G.VEHICLES.mothership.L / Wd.T) * s * 0.5, a = r.data[6]; c2.save(); c2.translate(x, y); c2.rotate(a); c2.fillStyle = 'rgba(120,200,255,0.35)'; c2.strokeStyle = '#9fe0ff'; c2.lineWidth = 2; c2.beginPath(); c2.moveTo(L, 0); c2.lineTo(-L, L * 0.65); c2.lineTo(-L * 0.7, 0); c2.lineTo(-L, -L * 0.65); c2.closePath(); c2.fill(); c2.stroke(); c2.restore(); c2.fillStyle = '#dff4ff'; c2.font = 'bold 13px sans-serif'; c2.fillText('🛸 모선', x, y - L * 0.7 - 4); }
+    { const myN = me().nation; for (const n of S().nations) { if (n.dead || !n.bases) continue; for (const b of n.bases) { if (b.secret && n.id !== myN && !(myN >= 0 && Sim().allied(n.id, myN))) continue; const x = (b.x / Wd.T) * s, y = (b.y / Wd.T) * s; c2.font = '15px sans-serif'; c2.fillStyle = b.down ? '#777' : '#fff'; c2.fillText((b.secret ? '🕵' : G.BASE_TYPES[b.type].icon), x, y + 5); c2.strokeStyle = n.color; c2.lineWidth = 2; c2.beginPath(); c2.arc(x, y, 9, 0, 7); c2.stroke(); } } }
+    if (UI.basePlace) { cv.style.cursor = 'crosshair'; c2.fillStyle = 'rgba(255,200,80,0.1)'; c2.fillRect(0, 0, cv.width, cv.height); c2.font = 'bold 18px sans-serif'; c2.fillStyle = '#ffe08a'; c2.fillText(G.BASE_TYPES[UI.basePlace].icon + ' ' + G.BASE_TYPES[UI.basePlace].name + ' 건설 위치를 클릭하세요 (자국 영토, 도시 밖' + (G.BASE_TYPES[UI.basePlace].water ? ', 해안 바다' : '') + ')', cv.width / 2, 26); }
     if (UI.jumpMode) { cv.style.cursor = 'crosshair'; c2.fillStyle = 'rgba(30,120,255,0.12)'; c2.fillRect(0, 0, cv.width, cv.height); c2.font = 'bold 18px sans-serif'; c2.fillStyle = '#9fe0ff'; c2.fillText('🌀 초공간 도약 — 도착 지점을 클릭하세요', cv.width / 2, 26); } else cv.style.cursor = '';
     const jb = UI.canHyper() ? '<div class="card">' + btn('jumpMode', '', UI.jumpMode ? '🌀 도약 지점을 클릭 (취소)' : '🌀 초공간 도약 모드', false, UI.jumpMode ? 'danger' : '') + '</div>' : '';
     const id = UI.bmHover, info = $('bigmapinfo');
@@ -262,7 +268,7 @@
   UI.legend = () => '<h3>국가</h3>' + Sim().alive().map((n) => '<div><span style="color:' + n.color + '">■</span> ' + e(n.name) + ' (' + Sim().provsOf(n.id).length + ')' + (n.leaderPid ? ' 👑 ' + e(n.leader) : '') + '</div>').join('');
 
   // ------------------------------------------------------------ 패널
-  const TABS = [['career', '내 정보'], ['nation', '국가 현황'], ['policy', '정책'], ['command', '작전 지휘'], ['tech', '테크트리'], ['military', '군수·생산'], ['diplo', '외교·전쟁'], ['world', '세계 정세'], ['missions', '임무'], ['revolution', '혁명'], ['log', '기록'], ['settings', '설정']];
+  const TABS = [['career', '내 정보'], ['nation', '국가 현황'], ['policy', '정책'], ['command', '작전 지휘'], ['tech', '테크트리'], ['military', '군수·생산'], ['bases', '🏰 기지'], ['diplo', '외교·전쟁'], ['world', '세계 정세'], ['missions', '임무'], ['revolution', '혁명'], ['log', '기록'], ['settings', '설정']];
   UI.viewN = function () {
     let id = UI.view;
     const p = me();
@@ -542,6 +548,26 @@
     svg.innerHTML = s;
   };
 
+  UI.tabs.bases = function (n) {
+    const p = me(), lead = n && n.leaderPid === p.id && n.id === p.nation;
+    if (!n) return '<p>소속 국가가 없습니다.</p>';
+    const lv = (arr) => arr.filter((t) => n.techs[t]).length;
+    let h = '<div class="card"><h3>🏰 기지 기술 수준</h3><p>공격장치 ' + lv(['bas_atk1', 'bas_atk2', 'bas_atk3', 'bas_atk4']) + '/4 (' + (n.techs.bas_atk4 ? '에너지 캐논' : n.techs.bas_atk3 ? '레일건' : n.techs.bas_atk2 ? '미사일' : n.techs.bas_atk1 ? '기관포' : '포탑 없음(요새는 기관포)') + ' 포탑) · 방어장치 ' + lv(['bas_def1', 'bas_def2', 'bas_def3']) + '/3 (내구도 ×' + (1 + (n.techs.bas_def1 ? 1 : 0) + (n.techs.bas_def3 ? 2 : 0)) + (n.techs.bas_def2 ? ', 자동 수리' : '') + ') · 보호장치 ' + lv(['bas_pro1', 'bas_pro2', 'bas_pro3']) + '/3 (' + (n.techs.bas_pro3 ? '저거넛 방어막' : n.techs.bas_pro2 ? '에너지 방어막' : n.techs.bas_pro1 ? '요격망' : '없음') + ')</p><p class="hint">테크트리 "기지" 분야를 연구하면 포탑·내구도·방어막이 강해집니다. 기지 입구에서 E로 들어가 시설을 사용합니다.</p></div>';
+    if (lead) {
+      h += '<div class="card"><h3>🏗 기지 건설 — 종류를 고른 뒤 지도에서 위치 클릭</h3><label><input type="checkbox" id="basesecret"' + (n.techs.bas_secret ? '' : ' disabled') + '> 🕵 비밀 기지로 건설' + (n.techs.bas_secret ? '' : ' (비밀 기지 기술 필요)') + '</label><div>';
+      for (const [k, T0] of Object.entries(G.BASE_TYPES)) h += btn('basePlace', k, T0.icon + ' ' + T0.name + ' $' + G.fmt(T0.cost), !n.techs[T0.tech] || n.treasury < T0.cost) + (n.techs[T0.tech] ? '' : '<small>🔒' + e(G.TECH[T0.tech].name) + '</small> ');
+      h += '</div><p class="hint">요새: 성벽·포탑·병영(무기고·의무실) · 연구소: 연구 +15% · 금융 센터: GDP +8% · 군수 공장: 생산 +10% · 해양 기지(해안 바다): 잠수함·함선 출항·수리 · 함대 기지: 모선 귀환·반중력 함대 출격·수리</p></div>';
+    }
+    const bs = n.bases || [];
+    h += '<div class="card"><h3>기지 목록 (' + bs.length + '/14)</h3>' + (bs.length ? bs.map((b) => { const T0 = G.BASE_TYPES[b.type]; return '<div>' + (b.secret ? '🕵 ' : T0.icon + ' ') + e(b.name) + ' <small>(' + T0.name + ', ' + Math.round(b.x / 1000) + 'km,' + Math.round(b.y / 1000) + 'km' + (b.down ? ', <span class="bad">파괴됨</span>' : '') + ')</small> ' + (lead ? (n.techs.bas_secret ? btn('baseSecret', b.id, b.secret ? '공개로' : '비밀로') : '') + btn('baseDemolish', b.id, '철거', false, 'danger') : '') + '</div>'; }).join('') : '<p class="hint">아직 기지가 없습니다.</p>') + '</div>';
+    return h;
+  };
+  UI.openLaunch = function (kind) {
+    const n = myNation(); if (!n) return;
+    const list = kind === 'launch' ? ['deepsub', 'ssn', 'ssbn', 'sub', 'aegis', 'destroyer', 'patrol', 'gravcorvette', 'gravfrigate'] : ['gravcorvette', 'gravfrigate', 'gravdestroyer', 'gravcruiser', 'dreadnought', 'skycarrier', 'titan'];
+    let h = '<h2>' + (kind === 'launch' ? '⚓ 출항' : '🚀 반중력 함대 출격') + '</h2><div class="card">' + list.map((k) => { const d = G.VEHICLES[k], st = d.units.reduce((a, u) => a + (n.stock[u] || 0), 0); return '<div>' + e(d.name) + ' — 재고 ' + Math.floor(st) + ' ' + btn('roomLaunch', kind + ':' + k, '출격', st < 1) + '</div>'; }).join('') + '</div>';
+    UI.modal(h, 'launch');
+  };
   UI.tabs.military = function (n) {
     if (!n) return '';
     const ed = UI.canEdit(), pw = Sim().power(n), st = n.stats || {};
@@ -648,7 +674,7 @@
     h += '<div class="card"><h3>기술 · 재고</h3>' + btn('adm', 'tech:nofut', '현대 기술 전부') + btn('adm', 'tech:all', '미래 기술까지 전부') + '<br><select id="adm-tech" data-op="tech">' + opt(G.TECHS.map((t) => [t.id, '[' + G.BRANCHES[t.br].name + '] ' + t.name])) + '</select> ' + btn('admSel', 'adm-tech', '해금 (선행 포함)');
     h += '<br><select id="adm-unit">' + opt(G.UNIT_ORDER.map((u) => [u, G.UNITS[u].name])) + '</select> <input id="adm-cnt" type="number" value="10" min="1" style="width:70px"> ' + btn('admStock', '', '재고 지급') + '</div>';
     h += '<div class="card"><h3>국가 · 외교</h3><select id="adm-nat">' + nats + '</select><br>' + btn('admNat', 'join', '이 국가 소속') + btn('admNat', 'war', '선전포고') + btn('admNat', 'peace', '강화') + '<br>' + btn('adm', 'leader:', '내 국가의 지도자 되기');
-    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + btn('adm', 'ufo:', '외계 전투정') + '<h3>우주</h3>' + btn('adm', 'tech:fut_gravsat', '🛰 반중력 위성 해금') + btn('adm', 'spawn:skycarrier', '천공 모함 소환') + btn('adm', 'spawn:titan', '타이탄 전함 소환') + btn('adm', 'mother:', '🛸 모선 출격 + 탑승') + '<h3>방패·메카</h3>' + btn('adm', 'tech:shd_plasma', '플라즈마 쉴드까지') + btn('adm', 'tech:shd_jugg', '저거넛 쉴드까지') + btn('adm', 'invasion:', '👽 플래닛 인베이전 시작') + btn('adm', 'invasion:win', '인베이전 격퇴(메카 해금)') + btn('adm', 'spawn:exosuit', '메카슈트') + btn('adm', 'spawn:longarm', '장완 메카') + btn('adm', 'spawn:strider', '장각 메카') + btn('adm', 'spawn:warmech', '중장 메카') + btn('adm', 'spawn:gravmech', '반중력 메카') + btn('adm', 'spawn:juggmech', '저거넛 메카') + '<h3>기타</h3>' + btn('adm', 'tech:fut_emergency', '🚨 비상 프로토콜·초공간 도약 해금') + btn('adm', 'spawn:gravint', '반중력 요격기') + btn('adm', 'spawn:gravtank', '반중력 강습전차') + btn('adm', 'spawn:gravdestroyer', '반중력 구축함') + btn('adm', 'fort:', '👽 궤도 요새 갑판으로 이동') + btn('adm', 'alien:', '외계 제국 몰락 (미래 과학 해금)') + '</div>';
+    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + btn('adm', 'ufo:', '외계 전투정') + '<h3>우주</h3>' + btn('adm', 'tech:fut_gravsat', '🛰 반중력 위성 해금') + btn('adm', 'spawn:skycarrier', '천공 모함 소환') + btn('adm', 'spawn:titan', '타이탄 전함 소환') + btn('adm', 'mother:', '🛸 모선 출격 + 탑승') + btn('adm', 'tech:bas_pro3', '🏰 기지 기술 전부') + btn('adm', 'money:500000', '💰 $500,000 (국고 포함)') + '<h3>방패·메카</h3>' + btn('adm', 'tech:shd_plasma', '플라즈마 쉴드까지') + btn('adm', 'tech:shd_jugg', '저거넛 쉴드까지') + btn('adm', 'invasion:', '👽 플래닛 인베이전 시작') + btn('adm', 'invasion:win', '인베이전 격퇴(메카 해금)') + btn('adm', 'spawn:exosuit', '메카슈트') + btn('adm', 'spawn:longarm', '장완 메카') + btn('adm', 'spawn:strider', '장각 메카') + btn('adm', 'spawn:warmech', '중장 메카') + btn('adm', 'spawn:gravmech', '반중력 메카') + btn('adm', 'spawn:juggmech', '저거넛 메카') + '<h3>기타</h3>' + btn('adm', 'tech:fut_emergency', '🚨 비상 프로토콜·초공간 도약 해금') + btn('adm', 'spawn:gravint', '반중력 요격기') + btn('adm', 'spawn:gravtank', '반중력 강습전차') + btn('adm', 'spawn:gravdestroyer', '반중력 구축함') + btn('adm', 'fort:', '👽 궤도 요새 갑판으로 이동') + btn('adm', 'alien:', '외계 제국 몰락 (미래 과학 해금)') + '</div>';
     h += '<div class="card"><h3>시간</h3>' + btn('adm', 'days:1', '+1일') + btn('adm', 'days:10', '+10일') + btn('adm', 'days:100', '+100일') + '<br><label>하루 길이(초) <input id="adm-ds" type="number" value="' + S().daySec + '" style="width:80px"></label> ' + btn('admDs', '', '적용') + '</div></div>';
     return h;
   };
@@ -757,6 +783,10 @@
     dropM(v) { act('dropM', { v: +v }); },
     trackM(v) { UI.trackIdx = +v; UI.renderPanel(true); },
     satOp(v) { act('sat', { op: v, idx: UI.satIdx || 0 }); if (v === 'msTele') UI.closeAll(); },
+    basePlace(v) { UI.basePlace = v; UI.baseSecret = !!($('basesecret') && $('basesecret').checked); UI.closeAll(); UI.openBigmap(); },
+    baseSecret(v) { act('baseSecret', { v: +v }); },
+    baseDemolish(v) { UI.ask('이 기지를 철거합니까?', () => act('baseDemolish', { v: +v })); },
+    roomLaunch(v) { const [k, vt] = v.split(':'); act('roomUse', { v: k, vt }); UI.closeAll(); },
     satSel(v) { UI.satIdx = +v; UI.openSat(); },
     satLaunch() { UI.ask('국고 $30,000로 반중력 위성을 추가 발사합니까?', () => act('sat', { op: 'launch' })); },
     gov(v) { if (v === 'soe' && !(myNation() || {}).soe) UI.ask('국가 비상사태를 선포합니까?', () => act('gov', { op: v })); else act('gov', { op: v }); setTimeout(() => G.Net.act('hq'), 400); },
@@ -831,6 +861,7 @@
       ev.preventDefault();
       bmPick(ev);
       const w = toWorld(ev);
+      if (UI.basePlace) { act('baseBuild', { type: UI.basePlace, x: Math.round(w.x), y: Math.round(w.y), secret: UI.baseSecret }); UI.basePlace = null; UI.closeAll(); UI.openPanel('bases'); return; }
       if (UI.jumpMode) {
         act('hjump', { x: Math.round(w.x), y: Math.round(w.y) });
         UI.toast('🌀 도약 좌표 지정: ' + (w.x / 1000).toFixed(1) + 'km, ' + (w.y / 1000).toFixed(1) + 'km' + (G.World.isWater(w.x, w.y) ? ' (바다)' : ' (육지)'), 'info');

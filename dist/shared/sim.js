@@ -154,17 +154,79 @@
   // 도시 발전 단계: 국가 기술 시대 + 인프라 + 인구 + 수도
   Sim.devOf = (p) => { const n = Sim.N(p.owner); if (!n) return p.infra > 1.3 ? 1 : 0; return G.clamp(Math.round(G.era(n) * 1.1 + (p.infra - 1) * 1.6 + (p.pop > 1500 ? 0.5 : 0) + (n.capital === p.id ? 0.8 : 0) + 0.6), 0, Math.min(5, G.era(n) + 2)); };
   Sim.updateDev = function () { for (const p of G.S.provinces) { const d = Sim.devOf(p); if (p.dev !== d) { if (p.dev !== undefined && d > p.dev && Sim.N(p.owner)) Sim.log('🏙 ' + p.name + '이(가) 발전했습니다 (' + d + '단계)', 'info', [p.owner]); p.dev = d; } if (G.World.applyDev) G.World.applyDev(p.id, p.dev); } };
+  // ---------------------------------------------------------------- 기지 (원하는 위치에 건설)
+  Sim.bases = (n) => (n.bases = n.bases || []);
+  Sim.baseCount = (n, type) => Sim.bases(n).filter((b) => b.type === type && !b.down).length;
+  Sim.baseCheck = function (n, type, x, y) {
+    const T0 = G.BASE_TYPES[type], Wd = G.World;
+    if (!T0) return '기지 종류 오류';
+    if (!n.techs[T0.tech]) return G.TECH[T0.tech].name + ' 기술이 필요합니다.';
+    if (!(x > 300 && y > 300 && x < Wd.PW - 300 && y < Wd.PH - 300)) return '맵 가장자리에는 지을 수 없습니다.';
+    if (Sim.bases(n).length >= 14) return '기지는 최대 14곳까지 지을 수 있습니다.';
+    const pid = Wd.provAt(x, y), pr = G.S.provinces[pid];
+    if (T0.water) {
+      if (!Wd.isWater(x, y)) return '해양 기지는 바다(해안 근처)에 지어야 합니다.';
+      if (!Wd.nearWater(x, y, 10) || Wd.ground(x, y) < -400) return '너무 깊습니다 — 해안 가까운 바다를 고르세요.';
+      let land = null; for (let r = 50; r < 1200 && !land; r += 50) for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.283, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (!Wd.isWater(px, py)) { land = Wd.provAt(px, py); break; } }
+      if (land === null || G.S.provinces[land].owner !== n.id) return '자국 해안 1.2km 이내 바다여야 합니다.';
+    } else {
+      if (!pr || pr.owner !== n.id) return '자국 영토 안에만 지을 수 있습니다.';
+      if (Wd.isWater(x, y)) return '육지에 지어야 합니다.';
+      const c = Wd.cities[pid]; if (Math.hypot(c.px - x, c.py - y) < c.rr * Wd.T + 60) return '도심과 너무 가깝습니다 — 도시 밖에 지으세요.';
+    }
+    for (const m of Sim.alive()) for (const b of Sim.bases(m)) if (Math.hypot(b.x - x, b.y - y) < 500) return '다른 기지와 너무 가깝습니다 (500m 이상).';
+    return null;
+  };
+  Sim.buildBase = function (n, type, x, y, opts) {
+    const e = Sim.baseCheck(n, type, x, y); if (e) return e;
+    const T0 = G.BASE_TYPES[type];
+    if (n.treasury < T0.cost) return '국고 부족 ($' + G.fmt(T0.cost) + ' 필요)';
+    n.treasury -= T0.cost;
+    G.S.baseSeq = (G.S.baseSeq || 0) + 1;
+    const pr = G.S.provinces[G.World.provAt(x, y)];
+    const b = { id: G.S.baseSeq, type, x: Math.round(x), y: Math.round(y), name: (opts && opts.name) || (pr ? pr.name : '') + ' ' + T0.name, secret: !!(opts && opts.secret && n.techs.bas_secret), down: false, built: G.S.day };
+    Sim.bases(n).push(b);
+    Sim.log((b.secret ? '🕵 ' : T0.icon + ' ') + n.name + '이(가) ' + (b.secret ? '비밀 ' : '') + T0.name + '을(를) 건설했습니다' + (b.secret ? '' : ' — ' + b.name), b.secret ? 'info' : 'info', [n.id]);
+    return null;
+  };
+  Sim.baseAI = function (n) {
+    if ((G.S.day + n.id * 3) % 25 !== 0 || n.treasury < 60000 || Sim.bases(n).length >= 6) return;
+    const types = Object.keys(G.BASE_TYPES).filter((t) => n.techs[G.BASE_TYPES[t].tech] && t !== 'fleet' && Sim.baseCount(n, t) < (t === 'fort' ? 3 : 1));
+    if (!types.length) return;
+    const type = G.pick(types), ps = Sim.provsOf(n.id); if (!ps.length) return;
+    for (let k = 0; k < 20; k++) {
+      const c = G.World.cities[G.pick(ps).id], a = Math.random() * 6.283, d = c.rr * G.World.T + 250 + Math.random() * 900;
+      let x = c.px + Math.cos(a) * d, y = c.py + Math.sin(a) * d;
+      if (G.BASE_TYPES[type].water) { const w = G.World.randomWater ? G.World.randomWater(c.px, c.py, 300, 1200) : null; if (!w) continue; x = w.x; y = w.y; }
+      if (!Sim.buildBase(n, type, x, y, { secret: n.techs.bas_secret && Math.random() < 0.3 })) return;
+    }
+  };
   Sim.day = function (offline) {
     const S = G.S;
     S.day++;
     for (const n of Sim.alive()) Sim.economy(n);
     Sim.wars();
-    for (const n of Sim.alive()) Sim.ai(n);
+    for (const n of Sim.alive()) { Sim.ai(n); if (Sim.auto(n, 'autoProduction')) Sim.baseAI(n); }
+    for (const n of Sim.alive()) for (const b of Sim.bases(n)) { if (b.down && S.day - b.downDay >= 10) { b.down = false; Sim.log('🏗 ' + n.name + '의 ' + b.name + ' 재건 완료', 'info', [n.id]); } const pr = S.provinces[G.World.provAt(b.x, b.y)]; if (!G.BASE_TYPES[b.type].water && pr && pr.owner !== n.id && pr.owner >= 0) { const nn = Sim.N(pr.owner); n.bases = n.bases.filter((q) => q !== b); if (nn) { Sim.bases(nn).push(b); Sim.log('🏴 ' + nn.name + '이(가) ' + n.name + '의 ' + b.name + '을(를) 점령했습니다!', 'war', [n.id, nn.id]); } } }
     Sim.politics();
     Sim.space();
     Sim.allianceAI();
     Sim.updateDev();
     Sim.invasionDay();
+    // 파괴된 건물 복구: 소유국이 국고로 재건 (무주지는 천천히 자연 복구)
+    if (S.destroyed && S.destroyed.length) {
+      const W0 = G.World, keep = [], rebuilt = {};
+      for (const i of S.destroyed) {
+        const pr = S.provinces[W0.prov[i]], n = pr ? Sim.N(pr.owner) : null;
+        const atWar = n && Sim.warsOf(n.id).some(() => true) && pr.control < 60;
+        const chance = n ? (atWar ? 0.05 : 0.22) * (n.techs.ind_auto ? 1.5 : 1) * (n.techs.fut_megastruct ? 2 : 1) : 0.04;
+        if (Math.random() < chance && (!n || n.treasury > 50)) { if (n) n.treasury -= 25 + (W0.bht0 ? W0.bht0[i] : 10) * 2; rebuilt[pr ? pr.id : -1] = (rebuilt[pr ? pr.id : -1] || 0) + 1; if (H().rebuild) H().rebuild(i); }
+        else keep.push(i);
+      }
+      S.destroyed = keep;
+      const tot = Object.values(rebuilt).reduce((a, b) => a + b, 0);
+      if (tot > 30) for (const pid in rebuilt) if (rebuilt[pid] > 15 && S.provinces[pid]) Sim.log('🏗 ' + S.provinces[pid].name + '에서 무너진 건물 ' + rebuilt[pid] + '채를 재건했습니다.', 'info', [S.provinces[pid].owner]);
+    }
     for (const n of Sim.alive()) if (n.domes) { const mx = 15000 * Math.max(1, Sim.domeTier(n) - 2); for (const k in n.domes) n.domes[k] = Math.min(mx, n.domes[k] + mx * 0.3); }
     if (H().daily) H().daily(offline);
     for (const n of S.nations) if (!n.dead && !Sim.provsOf(n.id).length) Sim.kill(n);
@@ -182,8 +244,8 @@
       ic += p.pop * 0.025 * (0.5 + 0.5 * p.infra) * cf;
       pop += p.pop;
     }
-    gdp *= (1 + eff.gdp) * gov.gdp * (1 + cs.gdp) * (atWar ? 0.95 : 1);
-    ic *= (1 + eff.ind) * gov.ind;
+    gdp *= (1 + eff.gdp) * gov.gdp * (1 + cs.gdp) * (atWar ? 0.95 : 1) * (1 + 0.08 * Math.min(4, Sim.baseCount(n, 'bank')));
+    ic *= (1 + eff.ind) * gov.ind * (1 + 0.1 * Math.min(4, Sim.baseCount(n, 'factory')));
     const revenue = gdp * pol.tax * (1 + eff.tax);
     let upkeep = 0;
     for (const u in n.stock) upkeep += n.stock[u] * G.UNITS[u].cost * 0.003;
@@ -192,7 +254,7 @@
     const b = pol.budget, bs = Math.max(100, b.mil + b.res + b.infra + b.welfare + b.security);
     const mil = (pool * b.mil) / bs, res = (pool * b.res) / bs, inf = (pool * b.infra) / bs, wel = (pool * b.welfare) / bs, sec = (pool * b.security) / bs;
     n.treasury -= res + inf + wel + sec;
-    const rp = (3 + Math.sqrt(res) * 1.6) * (1 + eff.res) * gov.res;
+    const rp = (3 + Math.sqrt(res) * 1.6) * (1 + eff.res) * gov.res * (1 + 0.15 * Math.min(4, Sim.baseCount(n, 'lab')));
     Sim.research(n, rp);
     const spent = Sim.produce(n, ic, mil);
     n.treasury -= spent;
