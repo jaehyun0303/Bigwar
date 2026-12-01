@@ -253,6 +253,23 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 #hud-shield { display: none; font-size: 12px; margin: 4px 0; }
 #hud-shield .pbar { height: 5px; margin-top: 2px; }
 
+/* 마더쉽 인베이드 · 다크 디멘션 · 통신 교란 · 워 메카 */
+#hud-minv { display: none; margin-top: 6px; padding: 6px 8px; background: rgba(40, 10, 40, 0.75); border: 1px solid #ff3a8a; border-radius: 6px; font-size: 12px; max-width: 360px; pointer-events: auto; }
+#hud-minv .btn { padding: 2px 8px; font-size: 12px; margin: 4px 4px 0 0; }
+#hud-war { display: none; font-size: 12px; margin: 4px 0; max-width: 320px; }
+#hud-war .pbar { height: 6px; margin: 2px 0; }
+#jam { display: none; position: absolute; right: 12px; top: 96px; color: #ff6a6a; font-weight: bold; text-shadow: 0 0 4px #000; pointer-events: none; z-index: 3; }
+#dark { display: none; position: fixed; inset: 0; z-index: 40; pointer-events: none; background: radial-gradient(ellipse at center, rgba(30, 0, 60, 0.55) 0%, rgba(5, 0, 12, 0.96) 70%); animation: darkpulse 3s ease-in-out infinite; }
+#dark-t { position: absolute; top: 18%; width: 100%; text-align: center; color: #d8c0ff; font-size: 20px; text-shadow: 0 0 12px #8a5cff; }
+#dark-vis { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); width: min(92vw, 900px); display: flex; gap: 16px; color: #e0d0ff; font-size: 13px; }
+#dark-vis > div { flex: 1; background: rgba(20, 0, 40, 0.5); border: 1px solid rgba(160, 120, 255, 0.4); border-radius: 8px; padding: 8px 10px; max-height: 48vh; overflow: hidden; animation: visfade 2s ease-out; }
+#dark-vis .past { color: #a8c8ff; }
+#dark-vis .future { color: #ffb0e8; }
+#dark-vis div div { margin: 3px 0; opacity: 0.9; }
+@keyframes darkpulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.88; } }
+@keyframes visfade { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: none; } }
+@media (max-width: 700px) { #dark-vis { flex-direction: column; top: 26%; } #hud-minv { max-width: 70vw; } }
+
 html, body { height: 100%; background: #0d1117; }
 </style>
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
@@ -262,14 +279,16 @@ html, body { height: 100%; background: #0d1117; }
   <div id="uwtint"></div>
 
   <div id="hud" class="hidden">
-    <div id="hud-tl"><div id="hud-date"></div><div id="hud-loc"></div><div id="hud-missions"></div></div>
+    <div id="hud-tl"><div id="hud-date"></div><div id="hud-loc"></div><div id="hud-missions"></div><div id="hud-minv"></div></div>
     <div id="hud-obj"></div>
     <div id="wp"><div id="wp-mark">◆</div><div id="wp-txt"></div></div>
     <canvas id="minimap" width="220" height="220"></canvas>
+    <div id="jam">📡 통신 교란</div>
     <button id="hud-ms" class="btn" data-a="msBoard" style="display:none">🛸 모선 승선 (O)</button>
     <div id="hud-bl">
       <div class="hpwrap"><div id="hpbar"></div></div>
       <div id="hud-shield"></div>
+      <div id="hud-war"></div>
       <div id="hud-money"></div>
       <div id="hud-rank"></div>
       <div id="hud-wanted"></div>
@@ -279,13 +298,14 @@ html, body { height: 100%; background: #0d1117; }
     <div id="hitm"></div>
     <canvas id="sonar" width="180" height="180"></canvas>
     <div id="firecam"></div>
+    <div id="dark"><div id="dark-t"></div><div id="dark-vis"></div></div>
     <div id="msscreen"><div id="ms-title"></div><div id="ms-crew"></div><div id="ms-weap"></div><div id="ms-pip"><span>하부 카메라</span></div></div>
     <div id="flighthud" class="hidden">
       <div id="fh-spd"></div><div id="fh-alt"></div><div id="fh-hdg"></div><div id="fh-thr"></div><div id="fh-wpn"></div>
       <div id="fh-pipper"></div><div id="fh-horizon"></div>
     </div>
     <div id="labels"></div>
-    <div id="hud-help">Y 위성 · H 위성포 · P 비상 · O 모선 승선 · U 분대탑승 · I 소나 · B 방패 · Tab 국가 · K 작전지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅 · E 탑승 · F 상호작용 · V 시점</div>
+    <div id="hud-help">Y 위성 · H 위성포 · P 비상 · O 모선 승선 · U 분대탑승 · I 소나 · B 방패 · L 다크게이트 · Shift+L 다크디멘션 · Tab 국가 · K 작전지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅 · E 탑승 · F 상호작용 · V 시점</div>
     <div id="prompt"></div>
     <div id="clickhint">클릭하여 조작 시작 (마우스 잠금)</div>
     <div id="chat"><div id="chatlog"></div><input id="chatin" maxlength="200" placeholder="Enter: 전체 / Tab: 국가 채널 전환" class="hidden"></div>
@@ -312,10 +332,10 @@ html, body { height: 100%; background: #0d1117; }
   </div>
   <div id="loading" class="hidden">월드 생성 중...</div>
 
-  <script>window.BIGWAR_LOCAL = true; window.BIGWAR_VER = "2611301339"; window.BIGWAR_WORKER_URL = "worker.js?v=2611301339";</script>
-  <script charset="utf-8" src="shared/util.js?v=2611301339"></script>
-  <script charset="utf-8" src="shared/data.js?v=2611301339"></script>
-  <script charset="utf-8" src="shared/world.js?v=2611301339"></script>
-  <script charset="utf-8" src="shared/sim.js?v=2611301339"></script>
-  <script charset="utf-8" src="ui.js?v=2611301339"></script>
-  <script type="module" charset="utf-8" src="main.js?v=2611301339"></script>
+  <script>window.BIGWAR_LOCAL = true; window.BIGWAR_VER = "2612011503"; window.BIGWAR_WORKER_URL = "worker.js?v=2612011503";</script>
+  <script charset="utf-8" src="shared/util.js?v=2612011503"></script>
+  <script charset="utf-8" src="shared/data.js?v=2612011503"></script>
+  <script charset="utf-8" src="shared/world.js?v=2612011503"></script>
+  <script charset="utf-8" src="shared/sim.js?v=2612011503"></script>
+  <script charset="utf-8" src="ui.js?v=2612011503"></script>
+  <script type="module" charset="utf-8" src="main.js?v=2612011503"></script>

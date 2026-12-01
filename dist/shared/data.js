@@ -20,6 +20,8 @@
     mec: { name: '메카', color: '#ff7a3a' },
     bas: { name: '기지', color: '#c8b070' },
     fut: { name: '미래 과학', color: '#ff5fd2' },
+    dd: { name: '다크 디멘션·시간', color: '#8a5cff' },
+    wm: { name: '워 메카', color: '#c0305a' },
   };
 
   const T = [];
@@ -256,6 +258,12 @@
   t('mec_heavy', 'mec', '중장 전투 메카', ['mec_frame', 'fut_laser'], { powArm: 0.1 }, ['u_warmech'], '에너지 캐논·미사일 포드 중장 메카. 미사일 일제사격.');
   t('mec_grav', 'mec', '반중력 메카', ['mec_heavy', 'fut_antigrav'], { powArm: 0.15 }, ['u_gravmech'], '반중력 장치로 떠다니는 메카. 초공간 도약·대시.');
   t('mec_jugg', 'mec', '저거넛 메카', ['mec_grav', 'fut_juggernaut', 'shd_doom'], { powArm: 0.25 }, ['u_juggmech'], '최강 메카. 다리 없이 떠다니며 오른팔 저거넛 캐논·왼팔 기계 주먹과 저거넛 쉴드. 360도 회전 펀치·눈 레이저·돌진.');
+  // --- 마더쉽 인베이드 클리어 후 해금 (Sim.techAvail 에서 minvWon 검사)
+  t('fut_msup', 'fut', '모선 강화: 외계 코어 이식', ['fut_mothership', 'fut_singularity'], { pow: 0.15 }, [], '[마더쉽 인베이드 클리어 필요] 외계 마더쉽에서 회수한 코어를 이식한다. 모선 선체 2배·무장 위력 1.5배·재장전 단축.');
+  t('dd_dark', 'dd', '다크 디멘션', ['fut_hyperjump', 'fut_singularity', 'shd_jugg', 'mec_jugg'], { res: 0.1 }, [], '[마더쉽 인베이드 클리어 필요] 암흑 차원을 지나 원하는 곳으로 이동한다(Shift+L). 오래 머무르면 과거와 미래가 보인다. L: 다크 게이트 — 적 공격만 부분 순간이동시켜 되돌려 보낸다(반사).');
+  t('dd_time', 'dd', '타임머신', ['dd_dark', 'fut_agi', 'fut_qnet', 'fut_antimatter'], { res: 0.5 }, [], '시간 연구소. 내가 전쟁하던 과거로 일시적으로 돌아가기·하루 속도 가속·연구 속도 가속(연구 +50%, 가속 모드 ×3).');
+  t('wm_frame', 'wm', '워 메카 골격', ['mec_jugg', 'fut_titan'], { powArm: 0.1 }, [], '[마더쉽 인베이드 클리어 필요] 모선을 능가하는 초거대 전쟁 메카의 골격·동력 이론. 외계 마더쉽의 기술로만 가능하다.');
+  t('wm_stinger', 'wm', '데스스팅거', ['wm_frame', 'shd_jugg', 'fut_antimatter'], { powArm: 0.3 }, ['u_dstinger'], '전갈형 워 메카. 3단계 충전 에너지 독침(1단계 통신 교란·마비·에너지 쉴드 해제 / 2단계 핵 위력 / 3단계 저거넛 이상)·함대를 씹어 부수는 턱·에너지 블레이드 집게(에너지 공격 반사).');
   // tier/cost 계산
   const TECH = {};
   T.forEach((x) => (TECH[x.id] = x));
@@ -359,6 +367,7 @@
   u('u_warmech', '중장 메카 대대', 'mec_heavy', 'arm', 'powArm', 14000, 400, 80, { atk: 120, aa: 40, def: 90 });
   u('u_gravmech', '반중력 메카 대대', 'mec_grav', 'arm', 'powArm', 20000, 520, 80, { atk: 150, aa: 60, def: 110 });
   u('u_juggmech', '저거넛 메카', 'mec_jugg', 'arm', 'powArm', 60000, 1200, 100, { atk: 400, aa: 120, def: 350 });
+  u('u_dstinger', '데스스팅거', 'wm_stinger', 'arm', 'powArm', 2500000, 30000, 300, { atk: 9000, aa: 3000, def: 9000, nav: 4000 });
   u('u_juggernaut', '저거넛 캐논', 'fut_juggernaut', 'nuke', 'pow', 30000, 700, 0, { nuke: 1 });
   u('u_antimatter', '반물질 탄두', 'fut_antimatter', 'nuke', 'pow', 40000, 900, 0, { nuke: 1 });
   G.UNITS = U;
@@ -393,6 +402,10 @@
     bt_rail: { name: '기지 레일건', dmg: 1800, splash: 4, rate: 0.6, spread: 0.002, speed: 5000, range: 4000, mag: 9999, reload: 0, proj: 'shell', anti: true, airHit: true },
     bt_energy: { name: '기지 에너지 캐논', dmg: 3200, splash: 16, rate: 0.7, spread: 0.003, speed: 1600, range: 4500, mag: 9999, reload: 0, proj: 'sbeam', anti: true, airHit: true },
     a_beam: { name: '침략군 반중력포', dmg: 260, splash: 8, rate: 1.2, spread: 0.01, speed: 1300, range: 2500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
+    w_sting: { name: '에너지 독침', dmg: 30000, splash: 220, rate: 0.5, spread: 0, speed: 700, range: 9000, mag: 9999, reload: 0, proj: 'sting', anti: true, airHit: true, hold: 3 },
+    w_jaw: { name: '파쇄 턱', dmg: 90000, rate: 0.8, range: 120, melee: true, mag: 9999, reload: 0, anti: true, jaw: true },
+    w_claw: { name: '에너지 블레이드 집게', dmg: 40000, rate: 1.4, range: 210, melee: true, mag: 9999, reload: 0, anti: true, claw: true },
+    aw_beam: { name: '외계 보행기 광선포', dmg: 700, splash: 14, rate: 0.8, spread: 0.01, speed: 1300, range: 2500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
     v_alien: { name: '외계 광선', dmg: 90, splash: 6, rate: 3, spread: 0.01, speed: 1200, range: 1500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
     stinger: { name: '휴대용 대공미사일', dmg: 500, splash: 8, rate: 0.4, spread: 0, speed: 600, range: 4000, mag: 1, reload: 3, proj: 'missile', homing: 'air', airHit: true, price: 15000, tech: 'rkt_guided' },
     javelin: { name: '재블린 대전차미사일', dmg: 1100, splash: 6, rate: 0.35, spread: 0, speed: 220, range: 2500, mag: 1, reload: 4, proj: 'missile', homing: 'ground', anti: true, price: 18000, tech: 'inf_atgm' },
@@ -482,6 +495,12 @@
     warmech: { name: '중장 전투 메카', kind: 'mech', hp: 28000, speed: 14, L: 12, W: 10, H: 17, weapons: ['m_ecannon', 'm_missile', 'm_gun'], armor: 0.75, rank: 9, units: ['u_warmech'], jump: 12, crush: true, skills: { q: 'barrage', f: 'stomp' } },
     gravmech: { name: '반중력 메카', kind: 'mech', hover: true, gf: true, hp: 30000, speed: 40, L: 11, W: 9, H: 15, weapons: ['m_laser', 'm_ecannon', 'm_missile'], armor: 0.75, rank: 10, units: ['u_gravmech'], crush: true, skills: { q: 'spin', f: 'eyelaser' } },
     juggmech: { name: '저거넛 메카', kind: 'mech', hover: true, gf: true, jugg: true, hp: 160000, speed: 85, L: 16, W: 16, H: 22, weapons: ['m_jcannon', 'm_punch', 'm_laser'], armor: 0.9, rank: 12, units: ['u_juggmech'], crush: true, ram: true, shield: 'jugg', skills: { q: 'spin', f: 'eyelaser', c: 'charge' } },
+    dstinger: { name: '데스스팅거', kind: 'mech', war: true, hp: 3000000, speed: 70, L: 300, W: 230, H: 95, weapons: ['w_sting', 'w_jaw', 'w_claw'], armor: 0.97, rank: 14, units: ['u_dstinger'], crush: true, ram: true, shield: 'jugg', jump: 0, skills: { q: 'jaw', f: 'claw', c: 'tailsweep' } },
+    awalker: { name: '외계 전쟁 보행기', kind: 'mech', alien: true, hp: 60000, speed: 24, L: 30, W: 24, H: 36, weapons: ['aw_beam', 'v_alien'], armor: 0.8, crush: true, jump: 0, skills: { q: 'stomp' } },
+    mscore: { name: '마더쉽 코어', kind: 'static', hp: 1e9, L: 260, W: 260, H: 320, armor: 0, weapons: [] },
+    amheart: { name: '마더쉽 심장부', kind: 'static', hp: 6000000, L: 600, W: 600, H: 240, armor: 0, weapons: ['a_beam', 'a_beam'] },
+    amnode: { name: '마더쉽 방어막 노드', kind: 'static', hp: 400000, L: 120, W: 120, H: 160, armor: 0.2, weapons: ['v_aturret'] },
+    apylon: { name: '외계 에너지 파일론', kind: 'static', hp: 25000, L: 16, W: 16, H: 44, armor: 0.5, weapons: [] },
     bturret: { name: '기지 포탑', kind: 'static', hp: 6000, L: 8, W: 8, H: 7, armor: 0.6, weapons: ['bt_mg'] },
     bcore: { name: '기지 본관', kind: 'static', hp: 40000, L: 40, W: 40, H: 20, armor: 0.6, weapons: [] },
     aship: { name: '침략군 반중력 전함', kind: 'ship', grav: true, alien: true, hp: 40000, speed: 50, accel: 5, turn: 0.35, L: 140, W: 50, H: 30, weapons: ['a_beam', 'v_alien', 'v_alien'], armor: 0.8, turret: true },
@@ -509,6 +528,21 @@
   };
   G.MIL_VEHICLES = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].units);
   G.FORTRESS = { z: 15000, r: 520, deck: 30 };
+  // 외계 마더쉽 (마더쉽 인베이드): 우주(고도 24km)에 떠 있는, 세계 절반 크기의 거대 선체. 내부 바닥 z, 내부 높이 H, 기둥 격자 cell
+  G.AMS = { z: 24000, H: 1600, cell: 2000 };
+  G.amsRect = function () { const Wd = G.World; return { x0: Wd.PW * 0.15, x1: Wd.PW * 0.85, y0: Wd.PH * 0.15, y1: Wd.PH * 0.85 }; };
+  G.amsKeys = function () { const R = G.amsRect(), my = (R.y0 + R.y1) / 2; return { gate: { x: R.x0 + 900, y: my }, core: { x: R.x1 - 3200, y: my }, R }; };
+  G.amsHash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+  G.amsPillarAt = function (i, j) {
+    const R = G.amsRect(), c = G.AMS.cell, cx = R.x0 + (i + 0.5) * c, cy = R.y0 + (j + 0.5) * c, K = G.amsKeys();
+    if (cx < R.x0 || cy < R.y0 || cx > R.x1 || cy > R.y1) return null;
+    if (Math.abs(cy - K.core.y) < c * 0.9 || Math.hypot(cx - K.core.x, cy - K.core.y) < 2600 || Math.hypot(cx - K.gate.x, cy - K.gate.y) < 1500) return null; // 중앙 회랑 · 코어 실 · 격납고
+    const h = G.amsHash(i, j);
+    if (h < 0.3) return null;
+    return { x: cx + (G.amsHash(j, i) - 0.5) * c * 0.35, y: cy + (G.amsHash(i + 7, j + 3) - 0.5) * c * 0.35, r: 70 + h * 70, h };
+  };
+  G.amsPillar = function (x, y) { const R = G.amsRect(), c = G.AMS.cell; return G.amsPillarAt(Math.floor((x - R.x0) / c), Math.floor((y - R.y0) / c)); };
+  G.amsPortals = function () { const K = G.amsKeys(); return [0, 1, 2, 3].map((k) => ({ x: K.core.x + Math.cos(k * 1.5708 + 0.785) * 900, y: K.core.y + Math.sin(k * 1.5708 + 0.785) * 900 })); };
   G.ALIEN = { name: '케르바 성간 제국', hp: 600000, desc: '오리온 팔 너머에서 온 외계 제국. 궤도 함대로 지구를 노린다.' };
   G.AIRCRAFT = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].kind === 'jet' && G.VEHICLES[k].units);
   G.SHIPS = Object.keys(G.VEHICLES).filter((k) => G.VEHICLES[k].kind === 'ship');

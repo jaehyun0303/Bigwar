@@ -37,7 +37,10 @@
   Sim.has = (n, id) => !!n.techs[id];
   Sim.alienFallen = () => !!(G.S.alien && G.S.alien.fallen);
   Sim.invasionWon = () => !!(G.S.invasion && G.S.invasion.won);
-  Sim.techAvail = (n, id) => !n.techs[id] && G.TECH[id].req.every((r) => n.techs[r]) && ((G.TECH[id].br !== 'fut' && G.TECH[id].br !== 'shd') || Sim.alienFallen() || id === 'shd_iron' || id === 'shd_mecha') && (G.TECH[id].br !== 'mec' || Sim.invasionWon());
+  Sim.techAvail = (n, id) => !n.techs[id] && G.TECH[id].req.every((r) => n.techs[r]) && ((G.TECH[id].br !== 'fut' && G.TECH[id].br !== 'shd') || Sim.alienFallen() || id === 'shd_iron' || id === 'shd_mecha') && (G.TECH[id].br !== 'mec' || Sim.invasionWon()) && (!Sim.MINV_TECH[id] || Sim.minvWon(n));
+  // 마더쉽 인베이드를 클리어한 국가만 연구 가능
+  Sim.MINV_TECH = { fut_msup: 1, dd_dark: 1, wm_frame: 1 };
+  Sim.minvWon = (n) => !!(n && n.minvWon);
   // 플래닛 인베이전
   Sim.invasionStart = function (reason) {
     const S = G.S;
@@ -254,7 +257,7 @@
     const b = pol.budget, bs = Math.max(100, b.mil + b.res + b.infra + b.welfare + b.security);
     const mil = (pool * b.mil) / bs, res = (pool * b.res) / bs, inf = (pool * b.infra) / bs, wel = (pool * b.welfare) / bs, sec = (pool * b.security) / bs;
     n.treasury -= res + inf + wel + sec;
-    const rp = (3 + Math.sqrt(res) * 1.6) * (1 + eff.res) * gov.res * (1 + 0.15 * Math.min(4, Sim.baseCount(n, 'lab')));
+    const rp = (3 + Math.sqrt(res) * 1.6) * (1 + eff.res) * gov.res * (1 + 0.15 * Math.min(4, Sim.baseCount(n, 'lab'))) * (n.techs.dd_time && n.tmRes > G.S.day ? 3 : 1);
     Sim.research(n, rp);
     const spent = Sim.produce(n, ic, mil);
     n.treasury -= spent;

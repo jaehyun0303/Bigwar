@@ -248,3 +248,20 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 @media (max-width: 760px) { #sonar { width: 130px; height: 130px; bottom: 170px; } }
 #hud-shield { display: none; font-size: 12px; margin: 4px 0; }
 #hud-shield .pbar { height: 5px; margin-top: 2px; }
+
+/* 마더쉽 인베이드 · 다크 디멘션 · 통신 교란 · 워 메카 */
+#hud-minv { display: none; margin-top: 6px; padding: 6px 8px; background: rgba(40, 10, 40, 0.75); border: 1px solid #ff3a8a; border-radius: 6px; font-size: 12px; max-width: 360px; pointer-events: auto; }
+#hud-minv .btn { padding: 2px 8px; font-size: 12px; margin: 4px 4px 0 0; }
+#hud-war { display: none; font-size: 12px; margin: 4px 0; max-width: 320px; }
+#hud-war .pbar { height: 6px; margin: 2px 0; }
+#jam { display: none; position: absolute; right: 12px; top: 96px; color: #ff6a6a; font-weight: bold; text-shadow: 0 0 4px #000; pointer-events: none; z-index: 3; }
+#dark { display: none; position: fixed; inset: 0; z-index: 40; pointer-events: none; background: radial-gradient(ellipse at center, rgba(30, 0, 60, 0.55) 0%, rgba(5, 0, 12, 0.96) 70%); animation: darkpulse 3s ease-in-out infinite; }
+#dark-t { position: absolute; top: 18%; width: 100%; text-align: center; color: #d8c0ff; font-size: 20px; text-shadow: 0 0 12px #8a5cff; }
+#dark-vis { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); width: min(92vw, 900px); display: flex; gap: 16px; color: #e0d0ff; font-size: 13px; }
+#dark-vis > div { flex: 1; background: rgba(20, 0, 40, 0.5); border: 1px solid rgba(160, 120, 255, 0.4); border-radius: 8px; padding: 8px 10px; max-height: 48vh; overflow: hidden; animation: visfade 2s ease-out; }
+#dark-vis .past { color: #a8c8ff; }
+#dark-vis .future { color: #ffb0e8; }
+#dark-vis div div { margin: 3px 0; opacity: 0.9; }
+@keyframes darkpulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.88; } }
+@keyframes visfade { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: none; } }
+@media (max-width: 700px) { #dark-vis { flex-direction: column; top: 26%; } #hud-minv { max-width: 70vw; } }

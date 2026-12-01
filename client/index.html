@@ -12,14 +12,16 @@
   <div id="uwtint"></div>
 
   <div id="hud" class="hidden">
-    <div id="hud-tl"><div id="hud-date"></div><div id="hud-loc"></div><div id="hud-missions"></div></div>
+    <div id="hud-tl"><div id="hud-date"></div><div id="hud-loc"></div><div id="hud-missions"></div><div id="hud-minv"></div></div>
     <div id="hud-obj"></div>
     <div id="wp"><div id="wp-mark">◆</div><div id="wp-txt"></div></div>
     <canvas id="minimap" width="220" height="220"></canvas>
+    <div id="jam">📡 통신 교란</div>
     <button id="hud-ms" class="btn" data-a="msBoard" style="display:none">🛸 모선 승선 (O)</button>
     <div id="hud-bl">
       <div class="hpwrap"><div id="hpbar"></div></div>
       <div id="hud-shield"></div>
+      <div id="hud-war"></div>
       <div id="hud-money"></div>
       <div id="hud-rank"></div>
       <div id="hud-wanted"></div>
@@ -29,13 +31,14 @@
     <div id="hitm"></div>
     <canvas id="sonar" width="180" height="180"></canvas>
     <div id="firecam"></div>
+    <div id="dark"><div id="dark-t"></div><div id="dark-vis"></div></div>
     <div id="msscreen"><div id="ms-title"></div><div id="ms-crew"></div><div id="ms-weap"></div><div id="ms-pip"><span>하부 카메라</span></div></div>
     <div id="flighthud" class="hidden">
       <div id="fh-spd"></div><div id="fh-alt"></div><div id="fh-hdg"></div><div id="fh-thr"></div><div id="fh-wpn"></div>
       <div id="fh-pipper"></div><div id="fh-horizon"></div>
     </div>
     <div id="labels"></div>
-    <div id="hud-help">Y 위성 · H 위성포 · P 비상 · O 모선 승선 · U 분대탑승 · I 소나 · B 방패 · Tab 국가 · K 작전지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅 · E 탑승 · F 상호작용 · V 시점</div>
+    <div id="hud-help">Y 위성 · H 위성포 · P 비상 · O 모선 승선 · U 분대탑승 · I 소나 · B 방패 · L 다크게이트 · Shift+L 다크디멘션 · Tab 국가 · K 작전지휘 · T 테크 · C 내정보 · J 임무 · M 지도 · Enter 채팅 · E 탑승 · F 상호작용 · V 시점</div>
     <div id="prompt"></div>
     <div id="clickhint">클릭하여 조작 시작 (마우스 잠금)</div>
     <div id="chat"><div id="chatlog"></div><input id="chatin" maxlength="200" placeholder="Enter: 전체 / Tab: 국가 채널 전환" class="hidden"></div>
