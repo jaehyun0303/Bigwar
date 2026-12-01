@@ -102,8 +102,8 @@
       else {
         const np = G.Client.nearPoints();
         let nv = null, bd = 5;
-        for (const [, r] of G.Client.ents) { if (r.type !== 'v' || !r.pos || (r.data[13] & 1) || ((r.data[13] & 2) && !(r.data[13] & 4) && r.data[12] >= 0)) continue; const dd = Math.hypot(r.pos.x - m.x, r.pos.y - m.y) - G.VEHICLES[r.vt].L / 2; if (dd < bd) { bd = dd; nv = r; } }
-        if (nv) pr2 = '[E] ' + G.VEHICLES[nv.vt].name + ' 탑승';
+        for (const [, r] of G.Client.ents) { if (r.type !== 'v' || !r.pos || (r.data[13] & 1) || ((r.data[13] & 2) && !(r.data[13] & 4) && r.data[12] >= 0)) continue; const D0 = G.VEHICLES[r.vt]; if (D0.war) { const hd = G.warHead({ x: r.pos.x, y: r.pos.y, yaw: r.data[6] }, D0); const dh = Math.hypot(hd.x - m.x, hd.y - m.y) - 35; if (dh < bd) { bd = dh; nv = r; } else if (Math.hypot(r.pos.x - m.x, r.pos.y - m.y) < D0.L * 0.6 && !nv) pr2 = '🦂 ' + D0.name + ' — 머리 쪽 조종석으로 가서 [E] 탑승'; continue; } const dd = Math.hypot(r.pos.x - m.x, r.pos.y - m.y) - D0.L / 2; if (dd < bd) { bd = dd; nv = r; } }
+        if (nv) pr2 = '[E] ' + G.VEHICLES[nv.vt].name + (G.VEHICLES[nv.vt].war ? ' 탑승 (머리 조종석) — 약점: 등의 코어' : ' 탑승');
         if (np.hq) pr2 = '[F] ' + np.hq.name + ' 정부 청사 · [E] 청사 안으로';
         if (np.armory) pr2 = '[F] 군 병기창 · 활주로';
         if (np.shop) pr2 = '[F] 암시장';

@@ -530,6 +530,9 @@
   G.FORTRESS = { z: 15000, r: 520, deck: 30 };
   // 외계 마더쉽 (마더쉽 인베이드): 우주(고도 24km)에 떠 있는, 세계 절반 크기의 거대 선체. 내부 바닥 z, 내부 높이 H, 기둥 격자 cell
   G.AMS = { z: 24000, H: 1600, cell: 2000 };
+  // 워 메카: 조종석(머리) · 약점 코어(등) 위치
+  G.warHead = (v, d) => ({ x: v.x + Math.cos(v.yaw) * d.L * 0.45, y: v.y + Math.sin(v.yaw) * d.L * 0.45 });
+  G.warCore = (v, d) => ({ x: v.x - Math.cos(v.yaw) * d.L * 0.05, y: v.y - Math.sin(v.yaw) * d.L * 0.05, z: v.z + d.H * 1.05, r: d.H * 0.6 });
   G.amsRect = function () { const Wd = G.World; return { x0: Wd.PW * 0.15, x1: Wd.PW * 0.85, y0: Wd.PH * 0.15, y1: Wd.PH * 0.85 }; };
   G.amsKeys = function () { const R = G.amsRect(), my = (R.y0 + R.y1) / 2; return { gate: { x: R.x0 + 900, y: my }, core: { x: R.x1 - 3200, y: my }, R }; };
   G.amsHash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };

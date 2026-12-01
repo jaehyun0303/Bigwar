@@ -2125,7 +2125,7 @@ function mkStinger(fac) {
     const cap = box(L * 0.09, h * 0.25, w * 0.7, i % 2 ? pink : purple); cap.position.set(x - L * 0.005, h * 0.58, 0); cap.rotation.z = 0.08; body.add(cap);
     const ridge = box(L * 0.085, h * 0.2, w * 0.18, black); ridge.position.set(x, h * 0.78, 0); body.add(ridge);
     // 등 쪽 미사일 핀 열 (흰/검정)
-    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const fin = box(L * 0.06, h * 0.5, W0 * 0.03, k === 1 ? white : black); fin.position.set(x - L * 0.01, h * 0.85, s * w * (0.14 + k * 0.08)); fin.rotation.x = s * 0.45; body.add(fin); }
+    if (i !== 2 && i !== 3) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const fin = box(L * 0.06, h * 0.5, W0 * 0.03, k === 1 ? white : black); fin.position.set(x - L * 0.01, h * 0.85, s * w * (0.14 + k * 0.08)); fin.rotation.x = s * 0.45; body.add(fin); }
     for (const s of [-1, 1]) { const sl = box(L * 0.07, H * 0.03, 0.8, glowP); sl.position.set(x, -h * 0.05, s * w * 0.505); body.add(sl); const sk = box(L * 0.08, h * 0.5, W0 * 0.04, black); sk.position.set(x, -h * 0.25, s * w * 0.48); body.add(sk); }
   }
   const belly = box(L * 0.5, H * 0.12, W0 * 0.4, black); belly.position.set(0, -H * 0.2, 0); body.add(belly);
@@ -2189,6 +2189,14 @@ function mkStinger(fac) {
   const can = cyl(H * 0.035, H * 0.045, L * 0.12, black, 10); can.rotation.z = Math.PI / 2; can.position.set(-L * 0.04, -H * 0.12, 0); sting.add(can);
   const core = new THREE.Mesh(new THREE.SphereGeometry(H * 0.05, 10, 8), glowP); core.position.set(-L * 0.02, 0, 0); sting.add(core); u.stCore = core;
   const sg2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xff40c0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6, fog: false })); sg2.scale.setScalar(H * 0.4); sting.add(sg2); u.stGlow = sg2;
+  // 등의 코어 (약점): 장갑 고리 안에서 빛나는 에너지 구체
+  const cr = new THREE.Group(); cr.position.set(-L * 0.05, H * 0.5, 0); body.add(cr);
+  const crb = cyl(H * 0.26, H * 0.3, H * 0.1, black, 16); cr.add(crb);
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283, cl = box(H * 0.08, H * 0.14, H * 0.05, white); cl.position.set(Math.cos(a) * H * 0.26, H * 0.1, Math.sin(a) * H * 0.26); cl.rotation.y = -a; cr.add(cl); }
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(H * 0.2, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff60d0 })); orb.position.y = H * 0.14; cr.add(orb); u.coreOrb = orb;
+  const cg = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xff40c0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 })); cg.scale.setScalar(H * 1.1); cg.position.y = H * 0.14; cr.add(cg); u.coreGlow = cg;
+  // 머리 조종석 (탑승 위치)
+  const cpit = box(L * 0.05, H * 0.08, W0 * 0.16, new THREE.MeshStandardMaterial({ color: 0x1c2a36, metalness: 0.8, roughness: 0.1, emissive: 0x2a0a30 })); cpit.position.set(L * 0.03, H * 0.19, 0); head.add(cpit);
   const shd = mkShield(7, 30); shd.position.set(L * 0.45, 0, 0); shd.rotation.y = Math.PI / 2; body.add(shd); shd.visible = false; u.mshield = shd;
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   g.userData = u;
@@ -2213,6 +2221,7 @@ function animStinger(o, u, b, now, id) {
   u.mand.forEach((m) => { m.g.rotation.y = m.s * (jaw ? 0.6 + Math.sin(now * 30) * 0.4 : 0.15); });
   u.claws.forEach((c, i) => { const sw2 = claw ? Math.sin(now * 18 + i) : 0; c.sh.rotation.y = -c.s * (0.5 - sw2 * 0.4); c.up.rotation.y = claw ? -0.4 : -0.12; c.lo.rotation.y = claw ? 0.4 : 0.12; c.bg.material.opacity = claw ? 1 : 0.15 + Math.sin(now * 3 + i) * 0.05; });
   if (u.mshield) u.mshield.visible = !!(flags & 16);
+  if (u.coreOrb) { const hit = flags & 8; u.coreOrb.scale.setScalar(hit ? 1.3 : 1 + Math.sin(now * 4) * 0.06); u.coreOrb.material.color.setHex(hit ? 0xffffff : 0xff60d0); u.coreGlow.material.opacity = hit ? 1 : 0.6 + Math.sin(now * 4) * 0.15; }
 }
 // 외계 전쟁 보행기 · 마더쉽 장치
 function mkAlienThing(vt) {

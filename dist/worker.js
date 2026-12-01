@@ -598,6 +598,9 @@ __defs["shared/data.js"] = function (module, exports, require) {
   G.FORTRESS = { z: 15000, r: 520, deck: 30 };
   // 외계 마더쉽 (마더쉽 인베이드): 우주(고도 24km)에 떠 있는, 세계 절반 크기의 거대 선체. 내부 바닥 z, 내부 높이 H, 기둥 격자 cell
   G.AMS = { z: 24000, H: 1600, cell: 2000 };
+  // 워 메카: 조종석(머리) · 약점 코어(등) 위치
+  G.warHead = (v, d) => ({ x: v.x + Math.cos(v.yaw) * d.L * 0.45, y: v.y + Math.sin(v.yaw) * d.L * 0.45 });
+  G.warCore = (v, d) => ({ x: v.x - Math.cos(v.yaw) * d.L * 0.05, y: v.y - Math.sin(v.yaw) * d.L * 0.05, z: v.z + d.H * 1.05, r: d.H * 0.6 });
   G.amsRect = function () { const Wd = G.World; return { x0: Wd.PW * 0.15, x1: Wd.PW * 0.85, y0: Wd.PH * 0.15, y1: Wd.PH * 0.85 }; };
   G.amsKeys = function () { const R = G.amsRect(), my = (R.y0 + R.y1) / 2; return { gate: { x: R.x0 + 900, y: my }, core: { x: R.x1 - 3200, y: my }, R }; };
   G.amsHash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -2549,6 +2552,7 @@ RT.damage = function (t, dmg, anti, att) {
   if (t.minvG) { dmg = RT.minvGate(t, dmg, att); if (dmg <= 0) return; }
   if (t.reflectT > RT.t && RT.warReflectDmg && RT.warReflectDmg(t, dmg, att)) return;
   if (t.shUp) { dmg = RT.shieldBlock(t, dmg, att); if (dmg <= 0) return; }
+  if (t.d && t.d.war) dmg = RT.warCoreDmg(t, dmg, att);
   const tn = t.fac >= 0 ? G.S.nations[t.fac] : null;
   if (tn && !tn.dead && t.role !== 'civ') { const ef = Sim.eff(tn); if (t.kind === 'h' && ef.garmor) dmg *= 1 - ef.garmor * (anti ? 0.5 : 1); if (t.kind === 'v' && ef.varmor && t.d.units) dmg *= 1 - ef.varmor; }
   t.hp -= dmg;
@@ -3645,7 +3649,7 @@ RT.msSpare = function (t) {
 };
 RT.msSpareTile = (i) => { const C0 = RT._dmgCtx; if (!C0 || C0.msFac === undefined || C0.msFac === null) return false; const o = G.S.provinces[W().prov[i]].owner; return o < 0 ? false : RT.friendFac(C0.msFac, o); };
 RT.impact = function (p, hit) {
-  RT._dmgCtx = { x: p.x - (p.vx || 0) * 0.05, y: p.y - (p.vy || 0) * 0.05, jugg: p.kind === 'jugg', msFac: RT.msFacOf(p.owner) };
+  RT._dmgCtx = { x: p.x - (p.vx || 0) * 0.05, y: p.y - (p.vy || 0) * 0.05, z: p.z, jugg: p.kind === 'jugg', msFac: RT.msFacOf(p.owner) };
   try { RT.impact0(p, hit); } finally { RT._dmgCtx = null; }
 };
 RT.impact0 = function (p, hit) {
@@ -5708,6 +5712,26 @@ RT.warSkill = function (v, key, aim, by) {
     RT.mechAoE(v, v.d.L * 1.2, 30000, 30);
   }
 };
+// 약점: 등의 코어 — 코어에 맞으면 ×3, 다른 곳(두꺼운 장갑)은 ×0.3
+RT.warCoreDmg = function (v, dmg, att) {
+  const C0 = RT._dmgCtx, c = G.warCore(v, v.d);
+  let src = C0 && C0.x !== undefined ? C0 : null;
+  if (!src && att && att.x !== undefined && att !== v) src = att;
+  let core = false;
+  if (src) { const dxy = Math.hypot(src.x - c.x, src.y - c.y); core = dxy < c.r + (C0 && C0.jugg ? 40 : 0) && (src.z === undefined || src.z > v.z + v.d.H * 0.6); }
+  if (!core) return dmg * 0.3;
+  v.coreHitT = RT.t + 0.5;
+  if (!(v._coreFx > RT.t)) { v._coreFx = RT.t + 0.3; RT.fxAdd({ k: 'rfl', x: c.x, y: c.y, z: c.z, r: 40 }); }
+  if (v.driver && v.driver.pid && !(v._coreWarn > RT.t)) { v._coreWarn = RT.t + 3; G.Net.notify(v.driver.pid, '⚠ 등 코어(약점) 피격! 피해 ×3', 'bad'); }
+  return dmg * 3;
+};
+// 탑승은 머리 쪽 조종석, 하차도 머리 앞으로
+const _exitV = RT.exitVehicle;
+RT.exitVehicle = function (v, forced) {
+  const h = v.driver; const r = _exitV(v, forced);
+  if (h && v.d.war && !h.veh) { const hd = G.warHead(v, v.d), x = hd.x + Math.cos(v.yaw) * 20, y = hd.y + Math.sin(v.yaw) * 20; h.x = x; h.y = y; h.z = RT.floorAt(x, y, v.z + 5); h.air = false; h.vz = 0; }
+  return r;
+};
 // 데스스팅거 다리 쿵 · 거대 보행 연출
 RT.warTick = function (v, dt) {
   if (!v.d.war) return;
@@ -6450,7 +6474,7 @@ const ACTS = {
     }
     if (h.veh) return RT.exitVehicle(h.veh);
     let best = null, bd = 4;
-    for (const v of RT.vehicles) { if (v.dead || v.driver || (v.ai && v.ai !== 'traffic')) continue; const d = Math.hypot(v.x - h.x, v.y - h.y) - Math.max(v.d.L, v.d.W) / 2; if (d < bd && Math.abs(v.z - h.z) < 4) { bd = d; best = v; } }
+    for (const v of RT.vehicles) { if (v.dead || v.driver || (v.ai && v.ai !== 'traffic')) continue; const hd = v.d.war ? G.warHead(v, v.d) : null; const d = hd ? Math.hypot(hd.x - h.x, hd.y - h.y) - 35 : Math.hypot(v.x - h.x, v.y - h.y) - Math.max(v.d.L, v.d.W) / 2; if (d < bd && Math.abs(v.z - h.z) < 4) { bd = d; best = v; } }
     if (best) RT.enterVehicle(h, best);
     else return RT.enterRoom(p);
   },

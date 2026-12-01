@@ -212,6 +212,7 @@ RT.damage = function (t, dmg, anti, att) {
   if (t.minvG) { dmg = RT.minvGate(t, dmg, att); if (dmg <= 0) return; }
   if (t.reflectT > RT.t && RT.warReflectDmg && RT.warReflectDmg(t, dmg, att)) return;
   if (t.shUp) { dmg = RT.shieldBlock(t, dmg, att); if (dmg <= 0) return; }
+  if (t.d && t.d.war) dmg = RT.warCoreDmg(t, dmg, att);
   const tn = t.fac >= 0 ? G.S.nations[t.fac] : null;
   if (tn && !tn.dead && t.role !== 'civ') { const ef = Sim.eff(tn); if (t.kind === 'h' && ef.garmor) dmg *= 1 - ef.garmor * (anti ? 0.5 : 1); if (t.kind === 'v' && ef.varmor && t.d.units) dmg *= 1 - ef.varmor; }
   t.hp -= dmg;
@@ -1308,7 +1309,7 @@ RT.msSpare = function (t) {
 };
 RT.msSpareTile = (i) => { const C0 = RT._dmgCtx; if (!C0 || C0.msFac === undefined || C0.msFac === null) return false; const o = G.S.provinces[W().prov[i]].owner; return o < 0 ? false : RT.friendFac(C0.msFac, o); };
 RT.impact = function (p, hit) {
-  RT._dmgCtx = { x: p.x - (p.vx || 0) * 0.05, y: p.y - (p.vy || 0) * 0.05, jugg: p.kind === 'jugg', msFac: RT.msFacOf(p.owner) };
+  RT._dmgCtx = { x: p.x - (p.vx || 0) * 0.05, y: p.y - (p.vy || 0) * 0.05, z: p.z, jugg: p.kind === 'jugg', msFac: RT.msFacOf(p.owner) };
   try { RT.impact0(p, hit); } finally { RT._dmgCtx = null; }
 };
 RT.impact0 = function (p, hit) {

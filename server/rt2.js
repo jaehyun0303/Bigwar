@@ -408,6 +408,26 @@ RT.warSkill = function (v, key, aim, by) {
     RT.mechAoE(v, v.d.L * 1.2, 30000, 30);
   }
 };
+// 약점: 등의 코어 — 코어에 맞으면 ×3, 다른 곳(두꺼운 장갑)은 ×0.3
+RT.warCoreDmg = function (v, dmg, att) {
+  const C0 = RT._dmgCtx, c = G.warCore(v, v.d);
+  let src = C0 && C0.x !== undefined ? C0 : null;
+  if (!src && att && att.x !== undefined && att !== v) src = att;
+  let core = false;
+  if (src) { const dxy = Math.hypot(src.x - c.x, src.y - c.y); core = dxy < c.r + (C0 && C0.jugg ? 40 : 0) && (src.z === undefined || src.z > v.z + v.d.H * 0.6); }
+  if (!core) return dmg * 0.3;
+  v.coreHitT = RT.t + 0.5;
+  if (!(v._coreFx > RT.t)) { v._coreFx = RT.t + 0.3; RT.fxAdd({ k: 'rfl', x: c.x, y: c.y, z: c.z, r: 40 }); }
+  if (v.driver && v.driver.pid && !(v._coreWarn > RT.t)) { v._coreWarn = RT.t + 3; G.Net.notify(v.driver.pid, '⚠ 등 코어(약점) 피격! 피해 ×3', 'bad'); }
+  return dmg * 3;
+};
+// 탑승은 머리 쪽 조종석, 하차도 머리 앞으로
+const _exitV = RT.exitVehicle;
+RT.exitVehicle = function (v, forced) {
+  const h = v.driver; const r = _exitV(v, forced);
+  if (h && v.d.war && !h.veh) { const hd = G.warHead(v, v.d), x = hd.x + Math.cos(v.yaw) * 20, y = hd.y + Math.sin(v.yaw) * 20; h.x = x; h.y = y; h.z = RT.floorAt(x, y, v.z + 5); h.air = false; h.vz = 0; }
+  return r;
+};
 // 데스스팅거 다리 쿵 · 거대 보행 연출
 RT.warTick = function (v, dt) {
   if (!v.d.war) return;
