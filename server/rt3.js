@@ -55,6 +55,16 @@ RT.odmFull = (p, n) => ({ gas: 100, blade: 100, spare: 6, ammo: 24, mag: 2, spea
 RT.odmAct = function (p, a) {
   const h = p._e, n = P.nation(p);
   if (!h || h.dead) return;
+  if (a.op === 'equip') {
+    const want = a.v === 'ap' ? 'ap' : a.v === 'std' ? 'std' : '';
+    if (want && !(n && n.techs.inf_odm)) return '입체기동장치 기술이 필요합니다 (테크트리 → 보병 → 입체기동장치).';
+    if (want === 'ap' && !n.techs.inf_odmap) return '대인 입체기동장치 기술이 필요합니다.';
+    if (h.veh || h.aboard) return '차량·모선에서는 장착할 수 없습니다.';
+    if (!p.odm) p.odm = Object.assign(RT.odmFull(p, n), { spearsMax: n && n.techs.inf_tspear ? 4 : 0 });
+    h.odmOn = want || null; h.hook = null; h.odV = { x: 0, y: 0 }; p.odmW = want === 'ap' ? 'gun' : 'blade';
+    G.Net.notify(p.id, want ? '🪝 ' + RT.ODM[want].name + ' 장착 — 우클릭 꾹: 앵커 · Space: 가스 분사 · 좌클릭: ' + (want === 'ap' ? '산탄총' : '칼날') + (p.odm.spears ? ' · Q: 뇌창' : '') + ' · G: 전환/해제' : '입체기동장치 해제', 'good');
+    return null;
+  }
   if (a.op === 'toggle') {
     if (!(n && n.techs.inf_odm)) return '입체기동장치 기술이 필요합니다 (보병: 입체기동장치).';
     if (h.veh || h.aboard || h.room) return '차량·모선·실내에서는 장착할 수 없습니다.';

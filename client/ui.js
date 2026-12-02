@@ -787,6 +787,13 @@
     const rk = n.leaderPid === p.id ? 99 : p.rank;
     const wr = G.WEAPON_RANK;
     h += '<div class="card"><h3>개인 화기 지급</h3>' + G.PERSONAL_WEAPONS.map((w) => '<div>' + e(G.WEAPONS[w].name) + ' (' + G.RANKS[wr[w]].name + '+) ' + (p.weapons.includes(w) ? '✅ 보유' : !Sim().weaponAvail(n, w) ? '🔒 미개발' : btn('getW', w, '수령', rk < wr[w])) + '</div>').join('') + '</div>';
+    { const t = n.techs, cur = G.Client.me && G.Client.me.odm ? G.Client.me.odm.t : '', TN = (id) => '🔒 미개발 <small>(테크트리 → 보병 → ' + G.TECH[id].name + ')</small>';
+      h += '<div class="card"><h3>🪝 입체기동장치 · 뇌창</h3>' +
+        '<div>입체기동장치 (쌍칼날·앵커 2개·가스) — ' + (!t.inf_odm ? TN('inf_odm') : cur === 'std' ? '✅ 장착 중 ' + btn('odmEquip', '', '해제') : btn('odmEquip', 'std', '장착')) + '</div>' +
+        '<div>대인 입체기동장치 (산탄총 2정·와이어 175m) — ' + (!t.inf_odmap ? TN('inf_odmap') : cur === 'ap' ? '✅ 장착 중 ' + btn('odmEquip', '', '해제') : btn('odmEquip', 'ap', '장착')) + '</div>' +
+        '<div>뇌창 (4발, 입체기동장치에 장착 · Q로 전환) — ' + (!t.inf_tspear ? TN('inf_tspear') : '✅ 입체기동장치와 함께 지급') + '</div>' +
+        (t.inf_odm ? '<div>' + btn('odmSupply', '', '⛽ 가스·칼날·뇌창 보급 ($200)') + '</div>' : '') +
+        '<p class="hint">장착 후: 우클릭 꾹 = 앵커 발사·감기, Space = 가스 분사, Shift = 고속, 좌클릭 = 공격, Q = 뇌창, R = 칼날 교체/재장전, G = 전환·해제. 가스는 어느 도시에서나 F로 보급.</p></div>'; }
     h += '<div class="card"><h3>장비 출고 (국가 재고 차감) — 전투기는 활주로에 배치됩니다</h3>' + G.MIL_VEHICLES.filter((k) => !G.VEHICLES[k].mother).map((k) => {
       const d = G.VEHICLES[k], st = d.units.reduce((s, u) => s + (n.stock[u] || 0), 0);
       const lo = d.loadouts ? ' <select id="lo_' + k + '">' + Object.keys(d.loadouts).map((x) => '<option value="' + x + '">' + G.LOADOUT_NAMES[x] + '</option>').join('') + '</select>' : '';
@@ -866,6 +873,7 @@
     minvCall() { act('minvCall'); },
     podAct(v) { act('pod', { op: v }); },
     odmSupply() { act('odm', { op: 'supply' }); },
+    odmEquip(v) { act('odm', { op: 'equip', v }); setTimeout(() => UI.ctxCity !== undefined && UI.openArmory(UI.ctxCity), 400); },
     darkMode() { UI.darkMode = true; UI.closeAll(); UI.openBigmap(); },
     tmTravel(v) { UI.ask('이 시점으로 시간 여행을 떠납니까? 세계 전체가 일시적으로 과거로 돌아갑니다.', () => { act('tmTravel', { i: +v }); UI.closeAll(); }); },
     tmReturn() { act('tmReturn'); UI.closeAll(); },
