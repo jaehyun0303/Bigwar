@@ -121,7 +121,7 @@ function snapFor(p, lastTm) {
     const R = v.d.mother ? 45000 : v.minv === 'heart' || v.minv === 'core' ? 30000 : v.fortress || v.minv || v.d.war || v.sat !== undefined || v.d.giant ? 9000 : air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
     if (Math.abs(v.x - cx) > R || Math.abs(v.y - cy) > R) continue;
     const q = v.q ? [r2(v.q.x * 100) / 100, r2(v.q.y * 100) / 100, r2(v.q.z * 100) / 100, r2(v.q.w * 100) / 100] : null;
-    e.push(['v', v.id, v.vt, r1(v.x), r1(v.y), r1(v.z), r2(v.yaw), r2(v.pitch), r2(v.roll), r2(v.turret), r2(v.gunPitch), r2(v.hp / v.maxHp), v.fac === null ? -1 : v.fac, (v.driver ? 1 : 0) | (v.ai ? 2 : 0) | (v.flight ? 4 : 0) | (v.hitT > 0 ? 8 : 0) | (v.shieldOn || v.shUp ? 16 : 0) | (v.spinT > RT.t ? 32 : 0) | (v.eyeT > RT.t ? 64 : 0) | (v.meleeT > RT.t ? 128 : 0) | (v.meleeSlot === 1 ? 256 : 0) | (v.pend && Object.keys(v.pend).length ? 512 : 0) | (v.stCh ? 1024 | (RT.t - v.stCh >= 2.5 ? 2048 : 0) | (RT.t - v.stCh >= 6 ? 4096 : 0) : 0) | (v.meleeSlot === 2 ? 8192 : 0) | (v.stingT > RT.t ? 16384 : 0) | (v.stunT > RT.t ? 32768 : 0) | (v.reflectT > RT.t ? 65536 : 0), r1(v.spd), v.color, q, v.driver && v.driver.name ? v.driver.name : v.flight ? '#' + v.flight + '-' + v.slot : '']);
+    e.push(['v', v.id, v.vt, r1(v.x), r1(v.y), r1(v.z), r2(v.yaw), r2(v.pitch), r2(v.roll), r2(v.turret), r2(v.gunPitch), r2(v.hp / v.maxHp), v.fac === null ? -1 : v.fac, (v.driver ? 1 : 0) | (v.ai ? 2 : 0) | (v.flight ? 4 : 0) | (v.hitT > 0 ? 8 : 0) | (v.shieldOn || v.shUp ? 16 : 0) | (v.spinT > RT.t ? 32 : 0) | (v.eyeT > RT.t ? 64 : 0) | (v.meleeT > RT.t ? 128 : 0) | (v.meleeSlot === 1 ? 256 : 0) | (v.pend && Object.keys(v.pend).length ? 512 : 0) | (v.stCh ? 1024 | (RT.t - v.stCh >= 2.5 ? 2048 : 0) | (RT.t - v.stCh >= 6 ? 4096 : 0) : 0) | (v.meleeSlot === 2 ? 8192 : 0) | (v.stingT > RT.t ? 16384 : 0) | (v.stunT > RT.t ? 32768 : 0) | (v.reflectT > RT.t ? 65536 : 0) | (v.stingOutT > RT.t ? 131072 : 0), r1(v.spd), v.color, q, v.driver && v.driver.name ? v.driver.name : v.flight ? '#' + v.flight + '-' + v.slot : '', v.d.war && v.pods ? v.pods.reduce((m, q, i) => m | (!q || q.dead || !q.podAtt ? 1 << i : 0), 0) : v.podAtt ? 1 : 0]);
   }
   const pr = [];
   for (const q of RT.projs) {
@@ -147,6 +147,9 @@ function snapFor(p, lastTm) {
   if (me.jamT > RT.t || (v && v.jamT > RT.t)) meInfo.jam = 1;
   if (v && v.d.war) meInfo.war = { ch: v.stCh ? Math.round((RT.t - v.stCh) * 10) / 10 : 0, cd: Math.max(0, Math.ceil(((v.stCd || 0) - RT.t) * 10) / 10) };
   if (p._gateCd > RT.t) meInfo.gcd = Math.ceil(p._gateCd - RT.t);
+  { const jl = RT.jamLeft(p); if (jl) { meInfo.jam = 1; meInfo.jamT = jl; } }
+  if (v && v.d.pod) meInfo.pod = { att: v.podAtt ? 1 : 0, m: v.podMode, i: v.podIdx, near: v.podOf && !v.podOf.dead ? Math.round(Math.hypot(v.x - v.podOf.x, v.y - v.podOf.y)) : -1 };
+  if (v && v.d.war && v.pods) meInfo.pods = v.pods.map((q) => (!q || q.dead ? 'x' : q.podAtt ? (q.npcCrew || q.driver ? 'C' : 'A') : q.podMode));
   if (p._hj) meInfo.hj = Math.max(0, Math.ceil((p._hj.t - RT.t) * 10) / 10);
   if (v) Object.assign(meInfo, { v: v.id, vt: v.vt, vhp: Math.round(v.hp), vmax: v.maxHp, ws: v.weapons, vmag: v.mag, vrl: v.rl.map((x) => x > 0), thr: r2(v.thr), spd: r1(v.spd), agl: r1(v.z - G.World.surface(v.x, v.y)), fl: v.flight || 0 });
   return { t: 's', tm: RT.t, e, p: pr, fx, k: pk, me: meInfo };
@@ -177,6 +180,11 @@ const ACTS = {
     if (h.veh) return RT.exitVehicle(h.veh);
     let best = null, bd = 4;
     for (const v of RT.vehicles) { if (v.dead || v.driver || (v.ai && v.ai !== 'traffic')) continue; const hd = v.d.war ? G.warHead(v, v.d) : null; const d = hd ? Math.hypot(hd.x - h.x, hd.y - h.y) - 35 : Math.hypot(v.x - h.x, v.y - h.y) - Math.max(v.d.L, v.d.W) / 2; if (d < bd && Math.abs(v.z - h.z) < 4) { bd = d; best = v; } }
+    if (!best) { // 데스스팅거 꼬리 쪽: 빈 꼬리 마디에 탑승
+      const st = RT.vehicles.find((v) => !v.dead && v.d.war && Math.hypot(v.x - Math.cos(v.yaw) * v.d.L * 0.3 - h.x, v.y - Math.sin(v.yaw) * v.d.L * 0.3 - h.y) < 110 && (v.fac === p.nation || (p.nation >= 0 && v.fac >= 0 && Sim.allied(v.fac, p.nation))));
+      const q = st && RT.podsOf(st).filter((o) => o.podAtt && !o.driver).sort((a, b) => (a.npcCrew ? 1 : 0) - (b.npcCrew ? 1 : 0))[0];
+      if (q) { if (q.npcCrew) RT.podLeave(q.npcCrew); RT.fxAdd({ k: 'tb', x: h.x, y: h.y, z: h.z, r: Math.max(50, q.z - h.z) }); RT.enterVehicle(h, q); G.Net.notify(p.id, '🦂 꼬리 ' + (q.podIdx + 1) + '번 마디 탑승 — 조준·사격 가능 · [N] 분리 시 모드 · [Shift+N] 분리 출격', 'good'); return; }
+    }
     if (best) RT.enterVehicle(h, best);
     else return RT.enterRoom(p);
   },
@@ -345,6 +353,7 @@ const ACTS = {
   gov(p, a) { return RT.govAct(p, a); },
   // 인베이전 상태 전달
   hjump(p, a) { return RT.hyperJump(p, +a.x, +a.y); },
+  pod(p, a) { return RT.podAct(p, a); },
   minvEnter(p) { return RT.minvEnter(p); },
   minvExit(p) { const h = p._e; if (!h || !(h.z > 20000)) return '외계 마더쉽에 있지 않습니다.'; if (h.aboard || (h.veh && h.veh.d.mother)) return '모선에 탑승 중입니다 — 모선은 격침 후 자동 귀환합니다.'; RT.minvExit(p); },
   minvCall(p) { return RT.minvCall(p); },
@@ -524,6 +533,12 @@ function onMessage(ws, msg) {
   }
 }
 
+// 통신 교란: 호출·순간이동 계열 행동 차단
+for (const k of ['emergency', 'sat', 'hjump', 'msBoard', 'msDeploy', 'minvCall', 'dark', 'transit', 'crewUp']) {
+  const f0 = ACTS[k]; if (!f0) continue;
+  ACTS[k] = (p, a) => { const j = RT.jamLeft(p); if (j) return '📡 통신 교란 중 — 호출·순간이동 불가 (' + j + '초)'; return f0(p, a); };
+}
+{ const f0 = ACTS.roomUse; if (f0) ACTS.roomUse = (p, a) => { const j = RT.jamLeft(p); if (j && a && a.v === 'recall') return '📡 통신 교란 중 — 모선 호출 불가 (' + j + '초)'; return f0(p, a); }; }
 function hashPw(pw, salt) { return host.hash(String(pw), salt); }
 function login(ws, m) {
   const name = String(m.name || '').trim().slice(0, 16), pw = String(m.pass || '');

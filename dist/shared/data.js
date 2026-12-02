@@ -496,6 +496,10 @@
     gravmech: { name: '반중력 메카', kind: 'mech', hover: true, gf: true, hp: 30000, speed: 40, L: 11, W: 9, H: 15, weapons: ['m_laser', 'm_ecannon', 'm_missile'], armor: 0.75, rank: 10, units: ['u_gravmech'], crush: true, skills: { q: 'spin', f: 'eyelaser' } },
     juggmech: { name: '저거넛 메카', kind: 'mech', hover: true, gf: true, jugg: true, hp: 160000, speed: 85, L: 16, W: 16, H: 22, weapons: ['m_jcannon', 'm_punch', 'm_laser'], armor: 0.9, rank: 12, units: ['u_juggmech'], crush: true, ram: true, shield: 'jugg', skills: { q: 'spin', f: 'eyelaser', c: 'charge' } },
     dstinger: { name: '데스스팅거', kind: 'mech', war: true, hp: 3000000, speed: 70, L: 300, W: 230, H: 95, weapons: ['w_sting', 'w_jaw', 'w_claw'], armor: 0.97, rank: 14, units: ['u_dstinger'], crush: true, ram: true, shield: 'jugg', jump: 0, skills: { q: 'jaw', f: 'claw', c: 'tailsweep' } },
+    dspod_t: { name: '스팅거 마디 · 전투탱크', kind: 'ground', pod: 't', hp: 150000, speed: 30, accel: 6, turn: 0.8, L: 26, W: 20, H: 16, weapons: ['m_ecannon', 'm_gun'], armor: 0.9, turret: true, tank: true, rank: 6 },
+    dspod_h: { name: '스팅거 마디 · 강습 비행정', kind: 'heli', pod: 'h', hp: 120000, speed: 95, accel: 16, L: 26, W: 20, H: 14, weapons: ['m_laser', 'm_missile'], armor: 0.85, rank: 6 },
+    dspod_j: { name: '스팅거 마디 · 제트기', kind: 'jet', pod: 'j', vtol: true, hp: 100000, speed: 480, stall: 0, thrust: 65, pitchRate: 2.4, rollRate: 4.5, yawRate: 1.3, L: 26, W: 30, H: 10, weapons: ['m_laser', 'm_missile'], armor: 0.8, rank: 6 },
+    dspod_s: { name: '스팅거 마디 · 함선', kind: 'ship', pod: 's', hp: 150000, speed: 32, accel: 3, turn: 0.3, L: 30, W: 18, H: 14, weapons: ['m_ecannon', 'm_missile'], armor: 0.85, turret: true, rank: 6 },
     awalker: { name: '외계 전쟁 보행기', kind: 'mech', alien: true, hp: 60000, speed: 24, L: 30, W: 24, H: 36, weapons: ['aw_beam', 'v_alien'], armor: 0.8, crush: true, jump: 0, skills: { q: 'stomp' } },
     mscore: { name: '마더쉽 코어', kind: 'static', hp: 1e9, L: 260, W: 260, H: 320, armor: 0, weapons: [] },
     amheart: { name: '마더쉽 심장부', kind: 'static', hp: 6000000, L: 600, W: 600, H: 240, armor: 0, weapons: ['a_beam', 'a_beam'] },
@@ -531,6 +535,18 @@
   // 외계 마더쉽 (마더쉽 인베이드): 우주(고도 24km)에 떠 있는, 세계 절반 크기의 거대 선체. 내부 바닥 z, 내부 높이 H, 기둥 격자 cell
   G.AMS = { z: 24000, H: 1600, cell: 2000 };
   // 워 메카: 조종석(머리) · 약점 코어(등) 위치
+  // 데스스팅거 꼬리: 클라이언트 모델과 같은 관절 계산 → 마디 중심 6개 + 고정 마디 + 독침 끝 (월드 좌표)
+  G.POD_MODES = ['t', 'h', 'j', 's'];
+  G.POD_NAMES = { t: '전투탱크', h: '강습 비행정', j: '제트기', s: '함선' };
+  G.stingerTail = function (v, d) {
+    const L = d.L, H = d.H, rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+    let o = [-L * 0.26, H * 0.6], a = 0;
+    const pts = [];
+    for (let i = 0; i < 7; i++) { a -= i === 0 ? 0.9 : 0.42; const c = rot(-L * 0.04, 0, a); pts.push([o[0] + c[0], o[1] + c[1]]); const n = rot(-L * 0.075, 0, a); o = [o[0] + n[0], o[1] + n[1]]; }
+    const so = rot(-L * 0.005, 0, a); o = [o[0] + so[0], o[1] + so[1]]; a -= 0.5; const t = rot(-L * 0.19, 0, a); pts.push([o[0] + t[0], o[1] + t[1]]);
+    const cy = Math.cos(v.yaw), sy = Math.sin(v.yaw);
+    return pts.map(([fx, fz]) => ({ x: v.x + cy * fx, y: v.y + sy * fx, z: v.z + fz }));
+  };
   G.warHead = (v, d) => ({ x: v.x + Math.cos(v.yaw) * d.L * 0.45, y: v.y + Math.sin(v.yaw) * d.L * 0.45 });
   G.warCore = (v, d) => ({ x: v.x - Math.cos(v.yaw) * d.L * 0.05, y: v.y - Math.sin(v.yaw) * d.L * 0.05, z: v.z + d.H * 1.05, r: d.H * 0.6 });
   G.amsRect = function () { const Wd = G.World; return { x0: Wd.PW * 0.15, x1: Wd.PW * 0.85, y0: Wd.PH * 0.15, y1: Wd.PH * 0.85 }; };

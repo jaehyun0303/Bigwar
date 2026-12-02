@@ -203,7 +203,7 @@ const fwd = (v) => ({ x: Math.cos(v.yaw) * Math.cos(v.pitch), y: Math.sin(v.yaw)
 
 // ------------------------------------------------------------ 피해
 RT.damage = function (t, dmg, anti, att) {
-  if (t.dead) return;
+  if (t.dead || t.podAtt) return;
   if (t.kind === 'v' && !anti) dmg *= 1 - t.d.armor;
   if (t.kind === 'h' && t.veh) return;
   if (t.protect > RT.t) return;
@@ -564,6 +564,7 @@ RT.controlPlayer = function (p, h, dt) {
   RT.hyperTick(p);
   if (RT.transitTick(p)) { h.moving = 0; return; }
   if (h.veh && h.passenger) { h.yaw = inp.cy || 0; return; }
+  if (h.veh && h.veh.podAtt) return RT.drivePodAtt(p, h.veh, inp);
   if (h.veh && h.veh.d.kind === 'mech') return RT.driveMech(p, h.veh, inp, dt);
   if (h.veh) return RT.drivePlayer(p, h.veh, inp, dt);
   if (h.stunT > RT.t) { h.moving = 0; return; }
@@ -719,7 +720,7 @@ RT.updVehicle = function (v, dt) {
   for (let i = 0; i < v.cd.length; i++) { if (v.cd[i] > 0) v.cd[i] -= dt; if (v.rl[i] > 0) { v.rl[i] -= dt; if (v.rl[i] <= 0) v.mag[i] = G.WEAPONS[v.weapons[i]].mag; } }
   if (v.hitT > 0) v.hitT -= dt;
   if (v.ai === 'traffic') return RT.aiTraffic(v, dt);
-  if (d.kind === 'sat' || v.aboardMs) return;
+  if (d.kind === 'sat' || v.aboardMs || v.podAtt) return;
   if (d.kind === 'static') {
     if (!v.weapons.length || v.stunT > RT.t) return;
     v.tgtT -= dt;
@@ -739,7 +740,7 @@ RT.updVehicle = function (v, dt) {
     const f = fwd(v);
     v.x += f.x * v.spd * dt; v.y += f.y * v.spd * dt; v.z += f.z * v.spd * dt - 8 * dt;
     if (Math.random() < 0.4) RT.fxAdd({ k: 's', x: v.x, y: v.y, z: v.z });
-    if (v.crash <= 0 || v.z <= W().surface(v.x, v.y) + 1 || W().blocked3(v.x, v.y, v.z)) RT.kill(v, v.lastAtt || null);
+    if (v.crash <= 0 || v.z <= RT.floorAt(v.x, v.y, v.z) + 1 || W().blocked3(v.x, v.y, v.z)) RT.kill(v, v.lastAtt || null);
     return;
   }
   const inp = v.driver || v.ai ? v.in || {} : {};
@@ -768,6 +769,12 @@ RT.physGround = function (v, inp, dt) {
   if (d.hover) {
     if (!W().solidHover(nx, ny) && !W().solidHover(nx + rr, ny + rr) && !W().solidHover(nx - rr, ny - rr)) { v.x = nx; v.y = ny; } else v.spd *= -0.3;
     v.z = G.lerp(v.z, W().surface(v.x, v.y) + 1.6, Math.min(1, dt * 6));
+    return;
+  }
+  // 외계 마더쉽 내부/외피 위: 평평한 바닥, 기둥·벽 충돌
+  if (v.z > 20000 && RT.platformZ(v.x, v.y, v.z) > -1e8) {
+    if (!RT.amsSolid(nx, ny, v.z, rr) && RT.platformZ(nx, ny, v.z) > -1e8) { v.x = nx; v.y = ny; } else v.spd *= -0.3;
+    v.z = RT.floorAt(v.x, v.y, v.z);
     return;
   }
   // 경사
@@ -850,7 +857,7 @@ RT.physShip = function (v, inp, dt) {
   v.vel = { x: fx * v.spd, y: fy * v.spd, z: 0 };
 };
 RT.physHeli = function (v, inp, dt) {
-  const d = v.d, g = W().surface(v.x, v.y);
+  const d = v.d, hi = v.z > 20000, g = hi ? RT.floorAt(v.x, v.y, v.z) : W().surface(v.x, v.y);
   const piloted = !!(v.driver || v.ai);
   const agl = v.z - g;
   if (piloted) {
@@ -864,12 +871,12 @@ RT.physHeli = function (v, inp, dt) {
   const s = Math.hypot(v.vx, v.vy);
   if (s > d.speed) { v.vx *= d.speed / s; v.vy *= d.speed / s; }
   const nx = v.x + v.vx * dt, ny = v.y + v.vy * dt, nz = v.z + v.vz * dt;
-  if (W().blocked3(nx, ny, nz) && nz > W().ground(nx, ny) + 0.5) {
+  if ((hi ? RT.amsSolid(nx, ny, nz, d.L * 0.4) : W().blocked3(nx, ny, nz)) && nz > (hi ? g : W().ground(nx, ny)) + 0.5) {
     if (s > 15) RT.damage(v, s * 15, true, v.lastAtt);
     v.vx *= -0.3; v.vy *= -0.3;
   } else { v.x = nx; v.y = ny; v.z = nz; }
   if (v.z <= g) { if (v.vz < -8) RT.damage(v, -v.vz * 40, true, null); v.z = g; v.vz = Math.max(0, v.vz); v.vx *= 0.8; v.vy *= 0.8; }
-  v.z = Math.min(v.z, 2500);
+  v.z = Math.min(v.z, hi ? G.AMS.z + G.AMS.H + 6000 : 2500);
   v.spd = s; v.vel = { x: v.vx, y: v.vy, z: v.vz };
 };
 
@@ -1259,7 +1266,7 @@ RT.updProjs = function (dt) {
     }
     for (const v of RT.vehicles) {
       const sm = v.d.kind === 'ship' ? v.d.L / 2 : 0;
-      if (v.dead || v === own || v.x < minx - sm || v.x > maxx + sm || v.y < miny - sm || v.y > maxy + sm) continue;
+      if (v.dead || v === own || v.podAtt || v.x < minx - sm || v.x > maxx + sm || v.y < miny - sm || v.y > maxy + sm) continue;
       if ((p.kind === 'torpedo') !== (v.d.kind === 'ship') && p.kind === 'torpedo') continue;
       if (v.d.sub && v.z < -4 && p.kind !== 'torpedo') continue;
       if (p.dc) continue;
@@ -1569,7 +1576,7 @@ RT.spawner = function () {
   const online = Object.values(G.S.players).filter((p) => p.online && p._e);
   const near = (e, r) => online.some((p) => Math.abs(e.x - p._e.x) < r && Math.abs(e.y - p._e.y) < r);
   RT.humans = RT.humans.filter((h) => h.pid || (h.roomNpc && RT.humans.some((q) => q.pid && q.room && q.room.key === h.room.key)) || (h.role === 'squad' && h.leader && !h.leader.dead && h.leader.pid && G.S.players[h.leader.pid]._e === h.leader) || near(h, 700));
-  RT.vehicles = RT.vehicles.filter((v) => v.driver || v.flight || v.fortress || v.parade || v.baseId !== undefined || (v.invader && near(v, 9000)) || (v.minv && near(v, 14000)) || v.spaceZ || v.seabase !== undefined || v.sat !== undefined || v.mother !== undefined || v.emerg || (v.keep && near(v, 3000)) || near(v, v.d.kind === 'ship' ? 7000 : v.ai === 'mil' && v.d.kind !== 'ground' ? 2500 : 900));
+  RT.vehicles = RT.vehicles.filter((v) => v.driver || v.flight || v.fortress || v.parade || v.baseId !== undefined || (v.invader && near(v, 9000)) || (v.minv && near(v, 14000)) || (v.podOf && !v.podOf.dead && (v.podOf.driver || near(v.podOf, 3000))) || v.spaceZ || v.seabase !== undefined || v.sat !== undefined || v.mother !== undefined || v.emerg || (v.keep && near(v, 3000)) || near(v, v.d.kind === 'ship' ? 7000 : v.ai === 'mil' && v.d.kind !== 'ground' ? 2500 : 900));
   for (const p of online) RT.spawnFor(p);
   RT.fortressTick(online);
   RT.baseTick(online);
@@ -1847,6 +1854,7 @@ RT.hyperTick = function (p) {
 // B: 초공간 대시 — 진행 방향으로 순식간에 돌진
 RT.hyperDash = function (v) {
   const d = v.d;
+  if (v.jamT > RT.t || (v.driver && v.driver.jamT > RT.t)) { if (v.driver && v.driver.pid && !(v._jw > RT.t)) { v._jw = RT.t + 2; G.Net.notify(v.driver.pid, '📡 통신 교란 — 초공간 대시 불가', 'bad'); } return; }
   if ((v.boostT || 0) > RT.t) return;
   v.boostT = RT.t + (d.mother ? 6 : d.giant ? 3 : 1.2);
   const f = d.kind === 'jet' ? fwd(v) : { x: Math.cos(v.yaw), y: Math.sin(v.yaw), z: 0 };
@@ -2472,7 +2480,7 @@ RT.domeTick = function () {
       if (!(p.id === n.capital || tier >= 4)) continue;
       const c = W().cities[p.id], max = 15000 * (tier - 2);
       if (n.domes[p.id] === undefined) n.domes[p.id] = max;
-      if (n.domes[p.id] > 0) RT.domeList.push({ n, c, pid: p.id, tier, R: c.rr * W().T + 140, max });
+      if (n.domes[p.id] > 0 && !RT.domeIsOff(n.id, p.id)) RT.domeList.push({ n, c, pid: p.id, tier, R: c.rr * W().T + 140, max });
     }
   }
 };
@@ -2607,6 +2615,7 @@ RT.physMech = function (v, inp, dt) {
     if (v.z > 20000) { if (RT.amsSolid(nx, ny, v.z, R) || RT.platformZ(nx, ny, v.z) < -1e8) ok = false; }
     else for (const [ox, oy] of [[R, 0], [-R, 0], [0, R], [0, -R], [0, 0]]) {
       const x = nx + ox, y = ny + oy, i = W().idx(x, y), t = W().tiles[i];
+      if (t === W().TT.BUILD && d.war && RT.friendTileOf(v, i)) continue;
       if (t === W().TT.BUILD) { if (d.crush && W().bht[i] < d.H * 1.4 && Math.hypot(v.vx, v.vy) > 3) RT.collapse(i); else if (W().bht[i] + W().el[i] > v.z + 1.5) ok = false; }
       if (W().isWater(x, y) && W().ground(x, y) < -d.H * 0.55) ok = false;
     }
@@ -2736,6 +2745,7 @@ RT.baseDomes = function () {
     n.domes = n.domes || {};
     const key = 'b' + b.id, max = tier === 3 ? 8000 : tier === 5 ? 30000 : 60000;
     if (n.domes[key] === undefined) n.domes[key] = max;
+    if (RT.domeIsOff(n.id, key)) continue;
     n.domes[key] = Math.min(max, n.domes[key] + max * 0.002);
     if (n.domes[key] > 0) RT.domeList.push({ n, c: { px: b.x, py: b.y, elev: RT.baseZ(b), name: b.name }, pid: key, tier: tier === 7 ? 6 : tier, R: G.BASE_TYPES[b.type].R + 60, max, missileOnly: tier === 3 });
   }

@@ -1005,6 +1005,7 @@ function mkVehicle(vt, fac, colorIdx) {
   const d = G.VEHICLES[vt], g = new THREE.Group(), u = {};
   if (d.mother) return mkMothership(fac);
   if (vt === 'dstinger') return mkStinger(fac);
+  if (d.pod) return mkPod(vt);
   if (vt === 'awalker' || vt === 'mscore' || vt === 'amheart' || vt === 'amnode' || vt === 'apylon') return mkAlienThing(vt);
   if (d.kind === 'mech') return mkMech(vt, fac);
   const mil = new THREE.Color(natColor(fac)).lerp(new THREE.Color('#5b6246'), 0.6).getStyle();
@@ -1225,9 +1226,10 @@ function mkVehicle(vt, fac, colorIdx) {
 }
 function mkProj(kind) {
   if (kind === 12) {
-    const g = new THREE.Group(), m = new THREE.Mesh(new THREE.ConeGeometry(3, 22, 8), new THREE.MeshBasicMaterial({ color: 0xffe0ff })); m.rotation.x = Math.PI / 2; g.add(m);
-    const g1 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xff30c0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g1.scale.setScalar(60); g.add(g1);
-    const g2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x8a30ff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g2.scale.setScalar(110); g.add(g2);
+    const g = new THREE.Group(), m = new THREE.Mesh(new THREE.ConeGeometry(6, 48, 6), new THREE.MeshStandardMaterial({ color: 0xf2f0f6, metalness: 0.6, roughness: 0.2, emissive: 0x6a2050 })); m.rotation.x = Math.PI / 2; g.add(m);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(7, 12, 8), new THREE.MeshStandardMaterial({ color: 0x5a2a78, metalness: 0.5, roughness: 0.3, emissive: 0x30104a })); bulb.scale.set(1, 1, 1.5); bulb.position.z = -26; g.add(bulb);
+    const g1 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xff30c0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g1.scale.setScalar(40); g1.position.z = -20; g.add(g1);
+    const g2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x8a30ff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); g2.scale.setScalar(70); g2.position.z = -30; g.add(g2);
     return g;
   }
   if (kind === 11) {
@@ -1635,6 +1637,7 @@ function updateEntities(now) {
       if (u.mech) animMech(o, u, b, now, id, lerpA(a[6], b[6], k));
       else if (u.stinger) animStinger(o, u, b, now, id);
       else if (u.alien) animAlien(o, u, b, now, id);
+      if (u.pod) { o.visible = !((b[18] || 0) & 1); if (o.visible && u.pod === 'h') o.position.y += Math.sin(now * 2 + id) * 0.6; }
       if (u.ufo) u.ufo.rotation.y += 0.05;
       if (u.ab) { const s = G.clamp(b[14] / d.speed, 0.2, 1.2); u.ab.scale.set(1, s * 1.5, 1); u.ab.material.opacity = 0.4 + s * 0.4; }
       if (b[11] < 0.3 && Math.random() < 0.15) puff(x, y, z + 1, { color: 0x222222, op: 0.6, size: 3, life: 2.5, grow: 2, vz: 2 });
@@ -1708,6 +1711,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyU') { G.Net.act('crewUp'); return; }
   if (e.code === 'KeyI') { G.Net.act('sonar'); return; }
   if (e.code === 'KeyO') { const n = G.S.nations[G.S.player.nation]; if (n && n.mother && !(C.me && (C.me.ab || C.me.st))) G.Net.act('msBoard'); else if (n && n.mother) G.UI.toast('이미 모선에 타고 있습니다.', 'info'); else G.UI.toast('출격한 모선이 없습니다. (병기창 → 모선 출격)', 'bad'); return; }
+  if (e.code === 'KeyN' && C.me && C.me.pod) { G.Net.act('pod', { op: e.shiftKey ? 'dock' : 'mode' }); return; }
+  if (e.code === 'KeyN' && C.me && C.me.pods) { G.Net.act('pod', { op: e.shiftKey ? 'recall' : 'launch' }); return; }
   if (e.code === 'KeyN' && G.S.player && G.S.player.missions.length > 1) { UI.trackIdx = (UI.trackIdx + 1) % G.S.player.missions.length; return; }
   if (e.code === 'KeyM') { const bm = $('bigmap'); if (bm.classList.contains('hidden')) { document.exitPointerLock(); UI.openBigmap(); } else bm.classList.add('hidden'); return; }
   if (UI.anyOpen()) return;
@@ -1927,7 +1932,7 @@ function labels() {
   const me = C.me, myNat = G.S && G.S.player ? G.S.player.nation : -1;
   const inJet = me && me.vt && G.VEHICLES[me.vt].kind === 'jet';
   for (const [id, r] of C.ents) {
-    if (!r.pos || id === (me && me.e) || id === (me && me.v) || n > 40) continue;
+    if (!r.pos || id === (me && me.e) || id === (me && me.v) || n > 40 || (r.obj && !r.obj.visible)) continue;
     const air = r.type === 'v' && G.VEHICLES[r.vt].kind !== 'ground';
     const dist = camera.position.distanceTo(toThree(r.pos.x, r.pos.y, r.pos.z));
     const named = r.name && typeof r.name === 'string';
@@ -2181,11 +2186,11 @@ function mkStinger(fac) {
     const sp = box(L * 0.03, r * 0.6, r * 0.3, black); sp.position.set(-L * 0.04, r * 0.95, 0); sg.add(sp);
     const ring = box(L * 0.01, r * 1.7, r * 1.8, glowP); ring.position.x = -L * 0.075; sg.add(ring);
     sg.rotation.z = -(i === 0 ? 0.9 : 0.42);
-    u.tail.push(sg); par = sg;
+    u.tail.push(sg); (u.tailM = u.tailM || []).push([seg, sp, ring]); par = sg;
   }
   const sting = new THREE.Group(); sting.position.x = -L * 0.08; par.add(sting); sting.rotation.z = -0.5; u.sting = sting;
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(H * 0.13, 14, 10), purple); bulb.scale.set(1.3, 1, 1); sting.add(bulb);
-  const needle = new THREE.Mesh(new THREE.ConeGeometry(H * 0.06, L * 0.16, 6), white); needle.rotation.z = Math.PI / 2; needle.position.x = -L * 0.1; sting.add(needle);
+  const needle = new THREE.Mesh(new THREE.ConeGeometry(H * 0.06, L * 0.16, 6), white); needle.rotation.z = Math.PI / 2; needle.position.x = -L * 0.1; sting.add(needle); u.needle = needle;
   const can = cyl(H * 0.035, H * 0.045, L * 0.12, black, 10); can.rotation.z = Math.PI / 2; can.position.set(-L * 0.04, -H * 0.12, 0); sting.add(can);
   const core = new THREE.Mesh(new THREE.SphereGeometry(H * 0.05, 10, 8), glowP); core.position.set(-L * 0.02, 0, 0); sting.add(core); u.stCore = core;
   const sg2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xff40c0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6, fog: false })); sg2.scale.setScalar(H * 0.4); sting.add(sg2); u.stGlow = sg2;
@@ -2221,7 +2226,32 @@ function animStinger(o, u, b, now, id) {
   u.mand.forEach((m) => { m.g.rotation.y = m.s * (jaw ? 0.6 + Math.sin(now * 30) * 0.4 : 0.15); });
   u.claws.forEach((c, i) => { const sw2 = claw ? Math.sin(now * 18 + i) : 0; c.sh.rotation.y = -c.s * (0.5 - sw2 * 0.4); c.up.rotation.y = claw ? -0.4 : -0.12; c.lo.rotation.y = claw ? 0.4 : 0.12; c.bg.material.opacity = claw ? 1 : 0.15 + Math.sin(now * 3 + i) * 0.05; });
   if (u.mshield) u.mshield.visible = !!(flags & 16);
+  if (u.tailM) { const mask = b[18] || 0; u.tailM.forEach((ms, i) => { const on = !(mask & (1 << i)); ms.forEach((m) => (m.visible = on)); }); }
+  if (u.needle) u.needle.visible = !(flags & 131072);
   if (u.coreOrb) { const hit = flags & 8; u.coreOrb.scale.setScalar(hit ? 1.3 : 1 + Math.sin(now * 4) * 0.06); u.coreOrb.material.color.setHex(hit ? 0xffffff : 0xff60d0); u.coreGlow.material.opacity = hit ? 1 : 0.6 + Math.sin(now * 4) * 0.15; }
+}
+// 데스스팅거 꼬리 마디: 분리 모드별 (전투탱크 · 강습 비행정 · 제트기 · 함선)
+function mkPod(vt) {
+  const d = G.VEHICLES[vt], m = d.pod, g = new THREE.Group(), u = { pod: m };
+  const purple = mat('#5a2a78', { metalness: 0.55, roughness: 0.35, emissive: '#1a0826' }), pink = mat('#d8346a', { metalness: 0.4, roughness: 0.35, emissive: '#3a0818' }), black = mat('#1a1620', { metalness: 0.7, roughness: 0.4 }), white = mat('#f2f0f6', { metalness: 0.5, roughness: 0.2 });
+  const glowP = new THREE.MeshBasicMaterial({ color: 0xff3aa0 });
+  const body = new THREE.Group(); g.add(body); body.position.y = m === 's' ? 4 : m === 't' ? 7 : 0;
+  const seg = box(24, 13, 16, purple); body.add(seg);
+  const top = box(20, 3, 12, pink); top.position.y = 7.5; body.add(top);
+  for (const x of [-11.5, 11.5]) { const rg = box(1, 14, 17, glowP); rg.position.x = x; body.add(rg); }
+  const sp = box(8, 5, 3, black); sp.position.set(0, 10, 0); body.add(sp);
+  const t = new THREE.Group(); t.position.set(4, 9, 0); body.add(t); u.turret = t;
+  const tb = box(6, 3, 6, black); t.add(tb);
+  const piv = new THREE.Group(); t.add(piv); u.barrel = piv;
+  const bar = cyl(0.9, 1.2, 14, white, 8); bar.rotation.z = -Math.PI / 2; bar.position.x = 8; piv.add(bar);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(1.2, 8, 6), glowP); tip.position.x = 15; piv.add(tip);
+  if (m === 't') { for (const z of [-9.5, 9.5]) { const tr = box(26, 6, 5, black); tr.position.set(0, -6, z); body.add(tr); for (let k = 0; k < 5; k++) { const wh = cyl(2.6, 2.6, 5.4, purple, 10); wh.rotation.x = Math.PI / 2; wh.position.set(-10 + k * 5, -6, z); body.add(wh); } } }
+  else if (m === 'h') { for (const [x, z] of [[8, 11], [8, -11], [-8, 11], [-8, -11]]) { const rg = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.7, 6, 20), glowP); rg.rotation.x = Math.PI / 2; rg.position.set(x, -6, z); body.add(rg); const pd = cyl(4, 4, 2, black, 14); pd.position.set(x, -6, z); body.add(pd); } }
+  else if (m === 'j') { const wing = box(14, 1.2, 30, purple); wing.position.set(-2, 0, 0); body.add(wing); for (const z of [-15, 15]) { const tipw = new THREE.Mesh(new THREE.ConeGeometry(1.5, 8, 5), white); tipw.rotation.z = -Math.PI / 2; tipw.position.set(-2, 0, z); body.add(tipw); } const nose = new THREE.Mesh(new THREE.ConeGeometry(6, 12, 6), white); nose.rotation.z = -Math.PI / 2; nose.position.x = 18; body.add(nose); for (const z of [-4, 4]) { const en = cyl(2.2, 2.6, 5, black, 10); en.rotation.z = Math.PI / 2; en.position.set(-14, 0, z); body.add(en); const fl = new THREE.Mesh(new THREE.ConeGeometry(2, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff60d0, transparent: true, opacity: 0.8 })); fl.rotation.z = Math.PI / 2; fl.position.set(-20, 0, z); body.add(fl); } }
+  else if (m === 's') { const sh = new THREE.Shape(); sh.moveTo(17, 0); sh.quadraticCurveTo(8, 10, -2, 10); sh.lineTo(-15, 9); sh.lineTo(-15, -9); sh.lineTo(-2, -10); sh.quadraticCurveTo(8, -10, 17, 0); const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 6, bevelEnabled: false }), black); hull.geometry.rotateX(-Math.PI / 2); hull.position.y = -9; body.add(hull); }
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.userData = u;
+  return g;
 }
 // 외계 전쟁 보행기 · 마더쉽 장치
 function mkAlienThing(vt) {
@@ -2419,6 +2449,7 @@ function onFxFinal(f) {
     Audio.zap(d, 80, 500);
   } else if (k === 'rfl') { for (let i = 0; i < 6; i++) puff(x, y, z, { color: i % 2 ? 0xffffff : 0xff70e0, add: true, op: 1, size: 3 + r * 0.5, life: 0.3, grow: 2, vx: G.rand(-10, 10), vy: G.rand(-10, 10), vz: G.rand(-10, 10) }); Audio.zap(d, 1400, 60); }
   else if (k === 'tmw') { G.UI.timeWarp(); }
+  else if (k === 'pod') { for (let i = 0; i < 14; i++) puff(x + G.rand(-r, r) * 0.5, y + G.rand(-r, r) * 0.5, z + G.rand(-r, r) * 0.5, { color: i % 2 ? 0xff40c0 : 0xffffff, add: true, op: 1, size: 6, life: 0.6, grow: 2, vz: 0 }); Audio.zap(d, 300, 200); }
   else return false;
   return true;
 }

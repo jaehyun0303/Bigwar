@@ -53,7 +53,14 @@
         $('dark-vis').innerHTML = V ? '<div class="past"><b>👁 과거</b>' + (V.past || []).map((x) => '<div>' + e(x) + '</div>').join('') + '</div>' + (V.future ? '<div class="future"><b>👁 미래 (앞으로 30일)</b>' + V.future.map((x) => '<div>' + e(x) + '</div>').join('') + '</div>' : '') : '';
       } else dk.style.display = 'none';
     }
-    const mm = $('minimap'); if (mm) { mm.style.filter = m.jam ? 'grayscale(1) blur(4px) contrast(2)' : ''; const jl = $('jam'); if (jl) jl.style.display = m.jam ? 'block' : 'none'; }
+    const hp = $('hud-pod');
+    if (hp) {
+      const PN = { t: '전투탱크', h: '강습 비행정', j: '제트기', s: '함선' };
+      if (m.pod) { hp.style.display = 'block'; hp.innerHTML = '🦂 꼬리 ' + (m.pod.i + 1) + '번 마디 — ' + (m.pod.att ? '결합 중 (포탑 사격) · 분리 시 ' + PN[m.pod.m] : PN[m.pod.m] + ' 모드 · 스팅거까지 ' + (m.pod.near >= 0 ? m.pod.near + 'm' : '—')) + '<br><small>[N] 모드 변경 · [Shift+N] ' + (m.pod.att ? '분리 출격' : '다시 결합 (700m 이내)') + '</small> ' + btn('podAct', 'mode', '🔄 모드') + btn('podAct', 'dock', m.pod.att ? '⤴ 분리' : '⤵ 결합'); }
+      else if (m.pods) { hp.style.display = 'block'; hp.innerHTML = '🦂 꼬리 마디 ' + m.pods.map((q) => q === 'x' ? '✖' : q === 'C' ? '🟪' : q === 'A' ? '⬜' : '🔹' + PN[q]).join(' ') + '<br><small>🟪 승무원 탑승 · ⬜ 빈 마디(꼬리 쪽에서 E로 탑승) · 🔹 분리 출격 중 — [N] AI 마디 출격 · [Shift+N] 귀환</small>'; }
+      else hp.style.display = 'none';
+    }
+    const mm = $('minimap'); if (mm) { mm.style.filter = m.jam ? 'grayscale(1) blur(4px) contrast(2)' : ''; const jl = $('jam'); if (jl) { jl.style.display = m.jam ? 'block' : 'none'; jl.textContent = '📡 통신 교란' + (m.jamT ? ' ' + m.jamT + '초 — 호출·순간이동 불가' : ''); } }
     const hw = $('hud-war');
     if (hw) {
       if (m.war) { const t = m.war.ch, lv = t >= 6 ? 3 : t >= 2.5 ? 2 : t > 0 ? 1 : 0; hw.style.display = 'block'; hw.innerHTML = '🦂 에너지 독침 ' + (lv ? '충전 ' + t.toFixed(1) + '초 — <b class="' + (lv === 3 ? 'bad' : lv === 2 ? 'warn' : 'good') + '">' + lv + '단계 ' + ['', '통신 교란·마비·쉴드 해제', '핵 위력', '저거넛 이상'][lv] + '</b>' : m.war.cd ? '재충전 ' + m.war.cd + '초' : '준비 (좌클릭 꾹 → 놓으면 발사: 2.5초 2단계 · 6초 3단계)') + '<div class="pbar"><div style="width:' + Math.min(100, (t / 6) * 100) + '%;background:' + (lv === 3 ? '#ff3020' : lv === 2 ? '#ffa020' : '#ff40c0') + '"></div></div><small>우클릭 턱(함대 파쇄) · 휠클릭 집게(에너지 반사) · C 꼬리 휩쓸기</small>'; }
@@ -102,7 +109,7 @@
       else {
         const np = G.Client.nearPoints();
         let nv = null, bd = 5;
-        for (const [, r] of G.Client.ents) { if (r.type !== 'v' || !r.pos || (r.data[13] & 1) || ((r.data[13] & 2) && !(r.data[13] & 4) && r.data[12] >= 0)) continue; const D0 = G.VEHICLES[r.vt]; if (D0.war) { const hd = G.warHead({ x: r.pos.x, y: r.pos.y, yaw: r.data[6] }, D0); const dh = Math.hypot(hd.x - m.x, hd.y - m.y) - 35; if (dh < bd) { bd = dh; nv = r; } else if (Math.hypot(r.pos.x - m.x, r.pos.y - m.y) < D0.L * 0.6 && !nv) pr2 = '🦂 ' + D0.name + ' — 머리 쪽 조종석으로 가서 [E] 탑승'; continue; } const dd = Math.hypot(r.pos.x - m.x, r.pos.y - m.y) - D0.L / 2; if (dd < bd) { bd = dd; nv = r; } }
+        for (const [, r] of G.Client.ents) { if (r.type !== 'v' || !r.pos || (r.data[13] & 1) || ((r.data[13] & 2) && !(r.data[13] & 4) && (r.data[12] >= 0 || r.data[12] === -7))) continue; const D0 = G.VEHICLES[r.vt]; if (D0.pod && ((r.data[18] || 0) & 1)) continue; if (D0.war) { const hd = G.warHead({ x: r.pos.x, y: r.pos.y, yaw: r.data[6] }, D0); const dh = Math.hypot(hd.x - m.x, hd.y - m.y) - 35; const rx = r.pos.x - Math.cos(r.data[6]) * D0.L * 0.3, ry = r.pos.y - Math.sin(r.data[6]) * D0.L * 0.3; if (dh < bd) { bd = dh; nv = r; } else if (Math.hypot(rx - m.x, ry - m.y) < 110 && !nv) pr2 = '[E] 🦂 꼬리 마디 탑승 (포탑 사격 · 분리해 탱크·비행정·제트기·함선으로)'; else if (Math.hypot(r.pos.x - m.x, r.pos.y - m.y) < D0.L * 0.6 && !nv) pr2 = '🦂 ' + D0.name + ' — 머리 쪽 조종석 [E] 탑승 · 꼬리 쪽 [E] 꼬리 마디 탑승'; continue; } const dd = Math.hypot(r.pos.x - m.x, r.pos.y - m.y) - D0.L / 2; if (dd < bd) { bd = dd; nv = r; } }
         if (nv) pr2 = '[E] ' + G.VEHICLES[nv.vt].name + (G.VEHICLES[nv.vt].war ? ' 탑승 (머리 조종석) — 약점: 등의 코어' : ' 탑승');
         if (np.hq) pr2 = '[F] ' + np.hq.name + ' 정부 청사 · [E] 청사 안으로';
         if (np.armory) pr2 = '[F] 군 병기창 · 활주로';
@@ -839,6 +846,7 @@
     minvEnter() { UI.ask('외계 마더쉽으로 침투합니까? (탑승 중인 전투기·메카·소형 반중력 함선과 함께)', () => { act('minvEnter'); UI.closeAll(); }); },
     minvExit() { act('minvExit'); UI.closeAll(); },
     minvCall() { act('minvCall'); },
+    podAct(v) { act('pod', { op: v }); },
     darkMode() { UI.darkMode = true; UI.closeAll(); UI.openBigmap(); },
     tmTravel(v) { UI.ask('이 시점으로 시간 여행을 떠납니까? 세계 전체가 일시적으로 과거로 돌아갑니다.', () => { act('tmTravel', { i: +v }); UI.closeAll(); }); },
     tmReturn() { act('tmReturn'); UI.closeAll(); },

@@ -4,6 +4,7 @@ const RT = G.RT;
 const W = () => G.World;
 const Sim = G.Sim;
 const P = G.P;
+const THREE = require('./math.js');
 
 // ============================================================ 외계 마더쉽 공간 (고도 24km, 세계 절반 크기)
 RT.minvState = function () {
@@ -291,20 +292,21 @@ RT.aiWar = function (v, t, c, dist) {
 RT.stingFire = function (v, lv, aim) {
   if ((v.stCd || 0) > RT.t) { const by = v.driver && v.driver.pid; if (by) G.Net.notify(by, '독침 재충전 ' + Math.ceil(v.stCd - RT.t) + '초', 'bad'); return; }
   v.stCd = RT.t + (lv === 3 ? 10 : lv === 2 ? 5 : 1.2);
-  const d = v.d, c = Math.cos(v.yaw), s = Math.sin(v.yaw);
-  const ox = v.x - c * d.L * 0.2, oy = v.y - s * d.L * 0.2, oz = v.z + d.H * 2.1;
+  // 독침(꼬리 끝 칼날) 자체를 사출: 꼬리 끝 위치에서 조준점으로
+  const tip = G.stingerTail(v, v.d)[7], ox = tip.x, oy = tip.y, oz = tip.z;
   let tx = aim[0], ty = aim[1], tz = aim[2];
-  const dd = Math.hypot(tx - ox, ty - oy, tz - oz);
-  if (dd < 300) { tx = ox + c * 300; ty = oy + s * 300; tz = Math.min(tz, oz); }
+  const dd = Math.hypot(tx - ox, ty - oy, tz - oz), fx0 = Math.cos(v.yaw), fy0 = Math.sin(v.yaw);
+  if (dd < 300 || ((tx - v.x) * fx0 + (ty - v.y) * fy0) < 0 && dd < 600) { tx = ox + fx0 * 400; ty = oy + fy0 * 400; tz = RT.floorAt(tx, ty, v.z + 5); }
   RT.shoot(v.driver || v, 'w_sting', ox, oy, oz, tx - ox, ty - oy, tz - oz);
   const pr = RT.projs[RT.projs.length - 1];
   pr.owner = v; pr.fac = v.fac; pr.pside = v.pside; pr.sting = lv; pr.grav = 0; pr.dmg = lv === 3 ? 900000 : lv === 2 ? 150000 : 30000; pr.splash = lv === 3 ? 900 : lv === 2 ? 560 : 260;
   if (lv >= 2) { const sp = lv === 3 ? 1100 : 900, l = Math.hypot(pr.vx, pr.vy, pr.vz) || 1; pr.vx *= sp / l; pr.vy *= sp / l; pr.vz *= sp / l; pr.life = 14; }
-  v.stingT = RT.t + 0.6; v.stingLv = lv;
+  v.stingT = RT.t + 0.6; v.stingLv = lv; v.stingOutT = RT.t + 16; pr.stingOf = v;
   RT.fxAdd({ k: 'stf', x: ox, y: oy, z: oz, r: lv, yaw: v.id });
 };
 // 독침 명중
 RT.stingImpact = function (p) {
+  if (p.stingOf) p.stingOf.stingOutT = RT.t + 1.2; // 독침 재생
   const lv = p.sting, x = p.x, y = p.y, z = p.z, att = p.owner;
   const R = lv === 3 ? 2600 : lv === 2 ? 1500 : 650;
   RT.stingEmp(x, y, z, R, att, lv);
@@ -323,26 +325,29 @@ RT.stingProv = function (x, y, att, popK, infK, ctl) {
 };
 // 통신 교란 · 마비 · 에너지 쉴드 해제
 RT.stingEmp = function (x, y, z, R, att, lv) {
-  const dur = lv === 3 ? 20 : lv === 2 ? 14 : 9;
+  const dur = lv === 3 ? 20 : lv === 2 ? 14 : 9, jam = lv === 3 ? 60 : lv === 2 ? 45 : 30;
   const hit = (e) => e !== att && !(att && att.driver === e) && (!att || RT.hostile(att.driver || att, e) || (e.kind === 'v' && !e.driver && !e.ai && e.fac !== att.fac));
   for (const e of RT.humans) {
     if (e.dead || e.veh || Math.abs(e.x - x) > R || Math.abs(e.y - y) > R || Math.abs(e.z - z) > R || !hit(e)) continue;
     if (Math.hypot(e.x - x, e.y - y, e.z - z) > R) continue;
-    e.stunT = Math.max(e.stunT || 0, RT.t + dur * 0.5); e.jamT = RT.t + dur * 2; e.tgt = null;
+    e.stunT = Math.max(e.stunT || 0, RT.t + dur * 0.5); e.jamT = RT.t + jam; e.tgt = null;
     if (e.sh) { e.sh.hp = 0; e.sh.brokeT = RT.t + dur; } e.shUp = false;
-    if (e.pid) G.Net.notify(e.pid, '📡 데스스팅거 독침! 통신 교란·마비 — 에너지 쉴드 해제', 'bad');
+    if (e.pid) G.Net.notify(e.pid, '📡 데스스팅거 독침! 통신 교란 ' + jam + '초 — 호출·순간이동·초공간 도약 불가 · 마비 · 에너지 쉴드 해제', 'bad');
   }
   for (const v of RT.vehicles) {
     if (v.dead || v === att || v.sat !== undefined || Math.abs(v.x - x) > R + 200 || Math.abs(v.y - y) > R + 200 || !hit(v)) continue;
     if (Math.hypot(v.x - x, v.y - y) - Math.max(v.d.L, v.d.W) * 0.3 > R || Math.abs(v.z - z) > R + v.d.H) continue;
-    if (v.d.mother) { v.jamT = RT.t + dur; continue; }
-    v.stunT = Math.max(v.stunT || 0, RT.t + dur); v.jamT = RT.t + dur * 2; v.tgt = null;
+    if (v.d.mother) { v.jamT = RT.t + jam; continue; }
+    v.stunT = Math.max(v.stunT || 0, RT.t + dur); v.jamT = RT.t + jam; v.tgt = null;
     if (v.sh) { v.sh.hp = 0; v.sh.brokeT = RT.t + dur; } v.shUp = false;
     if (v.d.kind === 'jet' && !v.driver && v.ai) v.crash = Math.max(v.crash || 0, lv >= 2 ? 6 : 0);
-    if (v.driver && v.driver.pid) G.Net.notify(v.driver.pid, '📡 데스스팅거 독침! 통신 교란 — 장비 마비 ' + dur + '초 · 쉴드 해제', 'bad');
+    if (v.driver && v.driver.pid) G.Net.notify(v.driver.pid, '📡 데스스팅거 독침! 통신 교란 ' + jam + '초 (호출·순간이동 불가) — 장비 마비 ' + dur + '초 · 쉴드 해제', 'bad');
   }
   // 기지 방어막(돔) 해제
-  for (const D of RT.domeList) { if (Math.hypot(D.c.px - x, D.c.py - y) < R + D.R && att && D.n.id !== att.fac) { if (D.n.domes) D.n.domes[D.pid] = 0; RT.fxAdd({ k: 'domex', x: D.c.px, y: D.c.py, z: D.c.elev, r: D.R, yaw: D.tier }); } }
+  // 기지·도시 방어막(돔) 해제: 단계가 높을수록 넓고 오래 (재생 불가)
+  const dR = R + (lv - 1) * 1500, off = 90 * lv;
+  for (const D of RT.domeList.slice()) { if (Math.hypot(D.c.px - x, D.c.py - y) < dR + D.R && att && !RT.friendFac(att.fac, D.n.id)) { if (D.n.domes) D.n.domes[D.pid] = 0; RT.domeOff[D.n.id + ':' + D.pid] = RT.t + off; RT.fxAdd({ k: 'domex', x: D.c.px, y: D.c.py, z: D.c.elev, r: D.R, yaw: D.tier }); Sim.log('🦂 데스스팅거 독침에 ' + D.c.name + '의 방어막이 해제되었습니다 (' + off + '초간 재가동 불가)', 'war', [D.n.id]); } }
+  RT.domeList = RT.domeList.filter((D) => !RT.domeIsOff(D.n.id, D.pid));
   for (const n of G.S.nations) if (n.sat && att && n.id !== att.fac && !n.dead) { const S0 = n.sat; if (S0.shield && Math.hypot(S0.x - x, S0.y - y) < R) { S0.energy = 0; } }
 };
 // 턱 (함대 파쇄) / 집게 (에너지 블레이드 · 반사)
@@ -425,6 +430,7 @@ RT.warCoreDmg = function (v, dmg, att) {
 const _exitV = RT.exitVehicle;
 RT.exitVehicle = function (v, forced) {
   const h = v.driver; const r = _exitV(v, forced);
+  if (h && !h.veh && !v.d.war && !v.d.mother && v.z > 20000 && RT.amsIn(v.x, v.y)) { const R = G.amsRect(); h.x = G.clamp(h.x, R.x0 + 5, R.x1 - 5); h.y = G.clamp(h.y, R.y0 + 5, R.y1 - 5); const fz = RT.floorAt(h.x, h.y, v.z); if (h.z < fz || h.z < 20000) { h.z = v.z - fz > 8 ? v.z : fz; } h.air = h.z > fz + 1; h.chute = h.air; }
   if (h && v.d.war && !h.veh) { const hd = G.warHead(v, v.d), x = hd.x + Math.cos(v.yaw) * 20, y = hd.y + Math.sin(v.yaw) * 20; h.x = x; h.y = y; h.z = RT.floorAt(x, y, v.z + 5); h.air = false; h.vz = 0; }
   return r;
 };
@@ -643,6 +649,209 @@ RT.tmResearch = function (p) {
   return null;
 };
 
+// ============================================================ 통신 교란 · 돔 해제 상태
+RT.domeOff = {};
+RT.domeIsOff = (nid, key) => (RT.domeOff[nid + ':' + key] || 0) > RT.t;
+RT.jamLeft = function (p) { const h = p._e; if (!h) return 0; const t = Math.max(h.jamT || 0, h.veh ? h.veh.jamT || 0 : 0, h.aboard ? h.aboard.jamT || 0 : 0); return t > RT.t ? Math.ceil(t - RT.t) : 0; };
+RT.friendTileOf = (v, i) => { const pr = G.S.provinces[W().prov[i]]; return !!pr && pr.owner >= 0 && RT.friendFac(v.fac, pr.owner); };
+// 데스스팅거·꼬리 마디의 공격은 모선처럼 아군·동맹을 보호하고 수배를 남기지 않음
+const _mf = RT.msFacOf;
+RT.msFacOf = function (src) {
+  if (!src) return null;
+  if (src.d && (src.d.war || src.d.pod)) return src.fac;
+  if (src.veh && src.veh.d && (src.veh.d.war || src.veh.d.pod)) return src.veh.fac;
+  return _mf(src);
+};
+const warCtx = (v, f) => { const c0 = RT._dmgCtx; if (c0 && c0.msFac !== undefined && c0.msFac !== null) return f(); RT._dmgCtx = { msFac: v.fac, x: c0 && c0.x, y: c0 && c0.y, z: c0 && c0.z, jugg: c0 && c0.jugg }; try { return f(); } finally { RT._dmgCtx = c0; } };
+const _pm = RT.physMech; RT.physMech = function (v, inp, dt) { return v.d.war ? warCtx(v, () => _pm(v, inp, dt)) : _pm(v, inp, dt); };
+const _wm = RT.warMelee; RT.warMelee = function (v, kind, aim, by) { return warCtx(v, () => _wm(v, kind, aim, by)); };
+const _ws = RT.warSkill; RT.warSkill = function (v, key, aim, by) { return warCtx(v, () => _ws(v, key, aim, by)); };
+const _ft = RT.findTarget; RT.findTarget = function (e, range, canAir) { const t = _ft(e, range, canAir); return t && t.podAtt ? t.podOf : t; };
+
+// ============================================================ 데스스팅거 꼬리 마디 (분리 → 탱크·비행정·제트기·함선 / 재결합)
+RT.POD_N = 6; // 0~5 분리 가능 (6번째 마디 + 독침은 고정)
+RT.podsOf = (v) => (v.pods || []).filter((q) => q && !q.dead);
+RT.podEnsure = function (v) {
+  if (v.pods) { for (let i = 0; i < RT.POD_N; i++) { const q = v.pods[i]; if (q && q.dead && q.podAtt) v.pods[i] = null; } return; }
+  v.pods = [];
+  for (let i = 0; i < RT.POD_N; i++) { const q = RT.mkVehicle('dspod_h', v.x, v.y, v.yaw, v.fac, 'aa', v.fac >= 0 ? G.S.nations[v.fac] : null); q.podOf = v; q.podIdx = i; q.podAtt = true; q.podMode = 'h'; q.keep = true; v.pods.push(q); }
+};
+RT.podPlace = function (v) {
+  const T = G.stingerTail(v, v.d);
+  for (let i = 0; i < RT.POD_N; i++) { const q = v.pods[i]; if (!q || q.dead || !q.podAtt) continue; const pt = T[i]; q.x = pt.x; q.y = pt.y; q.z = pt.z - q.d.H * 0.5; q.yaw = v.yaw; q.spd = 0; q.vx = q.vy = q.vz = 0; q.vel = v.vel; q.fac = v.fac; if (q.q) RT.setEuler(q); }
+};
+RT.podSetMode = function (q, m) {
+  const vt = 'dspod_' + m, d = G.VEHICLES[vt], r = q.hp / q.maxHp;
+  q.vt = vt; q.d = d; q.podMode = m;
+  q.weapons = G.loadoutFor(vt, 'aa', null); q.cd = q.weapons.map(() => 0); q.mag = q.weapons.map((w) => G.WEAPONS[w].mag); q.rl = q.weapons.map(() => 0);
+  q.maxHp = d.hp; q.hp = Math.max(1, d.hp * r);
+  q.vx = q.vy = q.vz = 0; q.spd = 0; q.pitch = 0; q.roll = 0; q.depth = 0; q.alt = 0;
+  if (d.kind === 'jet') { q.q = q.q || new THREE.Quaternion(); q.spd = 160; q.thr = 0.8; RT.setEuler(q); } else q.q = null;
+};
+RT.podDetach = function (q, m, by) {
+  const v = q.podOf; if (!q.podAtt) return;
+  m = m || q.podMode || 'h';
+  const hi = q.z > 20000, g = hi ? RT.floorAt(q.x, q.y, q.z) : W().surface(q.x, q.y), water = !hi && W().isWater(q.x, q.y);
+  if (m === 's' && !water) m = 'h';
+  q.podAtt = false;
+  RT.podSetMode(q, m);
+  if (m === 't') { q.x += Math.cos(v.yaw + (q.podIdx % 2 ? 1.6 : -1.6)) * 120; q.y += Math.sin(v.yaw + (q.podIdx % 2 ? 1.6 : -1.6)) * 120; q.z = hi ? RT.floorAt(q.x, q.y, q.z) : W().ground(q.x, q.y); }
+  else if (m === 's') { q.z = 0; }
+  else if (m === 'h') { q.z = Math.max(q.z, g + 40); }
+  q.turret = v.yaw;
+  RT.fxAdd({ k: 'pod', x: q.x, y: q.y, z: q.z, r: 30 });
+  if (by) G.Net.notify(by, '🦂 꼬리 마디 분리 — ' + G.POD_NAMES[m] + ' 모드 · [N] 모드 변경 · [Shift+N] 데스스팅거에 다시 결합', 'good');
+};
+RT.podAttach = function (q, by) {
+  const v = q.podOf;
+  if (!v || v.dead) return '데스스팅거가 없습니다.';
+  const T = G.stingerTail(v, v.d)[q.podIdx];
+  if (Math.hypot(q.x - T.x, q.y - T.y) > 700) return '데스스팅거 꼬리에서 너무 멉니다 (' + Math.round(Math.hypot(q.x - T.x, q.y - T.y)) + 'm, 700m 이내)';
+  RT.fxAdd({ k: 'tb', x: q.x, y: q.y, z: q.z, r: Math.max(50, T.z - q.z) });
+  q.podAtt = true; q.podAI = null; q.mode0 = q.podMode;
+  RT.podSetMode(q, q.podMode); q.q = null; q.ai = q.npcCrew ? 'podgun' : null;
+  RT.podPlace(v);
+  RT.fxAdd({ k: 'pod', x: q.x, y: q.y, z: q.z, r: 30 });
+  if (by) G.Net.notify(by, '🦂 꼬리 마디 재결합 완료', 'good');
+  return null;
+};
+// 플레이어 조작: N 모드 변경 / Shift+N 분리·재결합 / (스팅거 조종석) Shift+N 마디 전원 귀환
+RT.podAct = function (p, a) {
+  const h = p._e; if (!h || h.dead) return;
+  const v = h.veh;
+  if (v && v.d.war) {
+    if (a.op === 'recall') { let k = 0; for (const q of RT.podsOf(v)) if (!q.podAtt && !q.driver) { q.podAI = 'home'; q.homeT = RT.t; k++; } return k ? (G.Net.notify(p.id, '🦂 AI 꼬리 마디 ' + k + '개 귀환 명령', 'info'), null) : '분리된 AI 마디가 없습니다.'; }
+    if (a.op === 'launch') { let k = 0; for (const q of RT.podsOf(v)) if (q.podAtt && q.npcCrew && !q.driver && k < 3) { const m = a.m && G.POD_MODES.includes(a.m) ? a.m : 'h'; RT.podDetach(q, m); q.podAI = 'out'; q.ai = 'mil'; q.objective = v.aimPt ? { x: v.aimPt[0], y: v.aimPt[1] } : { x: v.x + Math.cos(v.yaw) * 1500, y: v.y + Math.sin(v.yaw) * 1500 }; q.outT = RT.t; k++; } return k ? (G.Net.notify(p.id, '🦂 AI 꼬리 마디 ' + k + '개 출격', 'good'), null) : '출격시킬 승무원 탑승 마디가 없습니다 (분대원이 꼬리에 타야 함).'; }
+    return null;
+  }
+  if (!v || !v.d.pod) return '데스스팅거 꼬리 마디에 타고 있지 않습니다.';
+  if (a.op === 'mode') {
+    const i = (G.POD_MODES.indexOf(v.podMode) + 1) % 4; let m = G.POD_MODES[i];
+    if (v.podAtt) { v.podMode = m; G.Net.notify(p.id, '분리 시 모드: ' + G.POD_NAMES[m], 'info'); return null; }
+    const hi = v.z > 20000, water = !hi && W().isWater(v.x, v.y), air = v.z - (hi ? RT.floorAt(v.x, v.y, v.z) : W().surface(v.x, v.y)) > 6;
+    if (m === 's' && !water) m = 't';
+    if (m === 't' && water) m = 'j';
+    RT.podSetMode(v, m);
+    if (m === 't') v.z = hi ? RT.floorAt(v.x, v.y, v.z) : W().ground(v.x, v.y); else if (m === 's') v.z = 0; else if (m === 'h' && !air) v.z += 5;
+    RT.fxAdd({ k: 'pod', x: v.x, y: v.y, z: v.z, r: 30 });
+    G.Net.notify(p.id, '🔄 ' + G.POD_NAMES[m] + ' 모드', 'good');
+    return null;
+  }
+  if (a.op === 'dock') { if (v.podAtt) { RT.podDetach(v, v.podMode, p.id); return null; } return RT.podAttach(v, p.id); }
+};
+// 결합된 마디에 탄 플레이어: 포탑처럼 조준·사격
+RT.drivePodAtt = function (p, q, inp) {
+  const aim = inp.aim || [q.x + Math.cos(q.yaw) * 500, q.y + Math.sin(q.yaw) * 500, q.z];
+  q.turret = Math.atan2(aim[1] - q.y, aim[0] - q.x); q._aimPt = aim;
+  [inp.f1, inp.f2].forEach((on, i) => { if (on && q.weapons[i]) { const dx = aim[0] - q.x, dy = aim[1] - q.y, dz = aim[2] - q.z, l = Math.hypot(dx, dy, dz) || 1; RT.vehFire(q, i, dx / l, dy / l, dz / l); } });
+};
+RT.podTick = function (dt) {
+  for (const v of RT.vehicles) {
+    if (!v.d.war || v.dead) continue;
+    RT.podEnsure(v);
+    RT.podPlace(v);
+  }
+  for (const q of RT.vehicles) {
+    if (!q.d.pod || q.dead) continue;
+    const v = q.podOf;
+    if (!v || v.dead) { if (q.podAtt) { q.podAtt = false; RT.podSetMode(q, 'h'); if (q.npcCrew) q.podAI = null; } if (q.npcCrew && !q.driver) q.ai = 'mil'; continue; }
+    if (!q.npcCrew || q.npcCrew.dead || q.driver) { if (q.npcCrew && q.npcCrew.dead) q.npcCrew = null; if (!q.driver && q.podAtt) q.ai = null; continue; }
+    // AI 승무원
+    if (q.podAtt) {
+      q.ai = 'podgun';
+      if ((q._gT || 0) > RT.t) continue; q._gT = RT.t + 0.4;
+      const t = RT.findTarget(q, 2500, true);
+      if (!t || t === v) continue;
+      const c = { x: t.x, y: t.y, z: t.z + (t.kind === 'v' ? t.d.H * 0.4 : 1) };
+      q._aimPt = [c.x, c.y, c.z]; q.turret = Math.atan2(c.y - q.y, c.x - q.x);
+      q.weapons.forEach((w, i) => { const dx = c.x - q.x, dy = c.y - q.y, dz = c.z - q.z, l = Math.hypot(dx, dy, dz) || 1; if (l < G.WEAPONS[w].range) RT.vehFire(q, i, dx / l, dy / l, dz / l, t); });
+      // 필요하면 스스로 분리 출격: 공중 적 → 제트기, 바다 위 적 함선 → 함선, 먼 지상 적 → 탱크/비행정
+      if ((q._decT || 0) < RT.t) {
+        q._decT = RT.t + 6;
+        const out = RT.podsOf(v).filter((o) => !o.podAtt && o.podAI).length;
+        const dist = Math.hypot(t.x - q.x, t.y - q.y);
+        if (out < 3 && !(v.stCh) && (dist > 900 || (t.kind === 'v' && t.d.kind === 'jet'))) {
+          const air = t.kind === 'v' && (t.d.kind === 'jet' || t.d.kind === 'heli'), ship = t.kind === 'v' && t.d.kind === 'ship' && q.z < 20000 && W().isWater(q.x, q.y);
+          const m = air ? 'j' : ship ? 's' : Math.random() < 0.5 ? 't' : 'h';
+          RT.podDetach(q, m); q.podAI = 'out'; q.ai = 'mil'; q.objective = { x: t.x, y: t.y }; q.outT = RT.t; q.idleT = RT.t;
+          if (v.driver && v.driver.pid) G.Net.notify(v.driver.pid, '🦂 꼬리 마디가 ' + G.POD_NAMES[q.podMode] + '(으)로 분리 출격', 'info');
+        }
+      }
+      continue;
+    }
+    if (q.podAI === 'out') {
+      q.ai = 'mil';
+      if ((q._gT || 0) < RT.t) { q._gT = RT.t + 1; const t = RT.findTarget(q, 3000, true); if (t && t !== v) { q.idleT = RT.t; q.objective = { x: t.x, y: t.y }; } }
+      if (RT.t - (q.idleT || 0) > 15 || Math.hypot(q.x - v.x, q.y - v.y) > 5000 || v.stCh) { q.podAI = 'home'; q.homeT = RT.t; }
+    } else if (q.podAI === 'home' || !q.podAI) {
+      q.ai = 'mil'; q.podAI = 'home'; q.homeT = q.homeT || RT.t; q.tgt = null;
+      q.objective = { x: v.x, y: v.y };
+      const T = G.stingerTail(v, v.d)[q.podIdx];
+      if (Math.hypot(q.x - T.x, q.y - T.y) < (q.d.kind === 'jet' ? 800 : 500) || RT.t - q.homeT > 20) { q.x = G.lerp(q.x, T.x, 0.5); q.y = G.lerp(q.y, T.y, 0.5); RT.podAttach(q); q.homeT = 0; }
+    }
+  }
+};
+
+// ============================================================ AI 아군 자동 탑승 (모선 · 데스스팅거)
+RT.npcMsFire = function (ms) {
+  const crew = RT.humans.filter((h) => h.aboard === ms && !h.pid && !h.dead && h.station === 'msl');
+  if (!crew.length || (ms._npcT || 0) > RT.t) return;
+  ms._npcT = RT.t + 4;
+  const t = RT.findTarget(ms, 6000, true); if (!t) return;
+  const i = ms.weapons.indexOf('m_msl'); if (i < 0) return;
+  ms._aimPt = [t.x, t.y, t.z]; const dx = t.x - ms.x, dy = t.y - ms.y, dz = t.z - ms.z, l = Math.hypot(dx, dy, dz) || 1;
+  const c0 = RT._dmgCtx; RT._dmgCtx = { msFac: ms.fac }; try { RT.vehFire(ms, i, dx / l, dy / l, dz / l, t); } finally { RT._dmgCtx = c0; }
+};
+RT.squadTick = function (online) {
+  for (const p of online) {
+    const h = p._e; if (!h || h.dead) continue;
+    const ms = h.aboard && h.aboard.d.mother ? h.aboard : h.veh && h.veh.d.mother ? h.veh : null;
+    const st = h.veh && h.veh.d.war ? h.veh : h.veh && h.veh.podOf && !h.veh.podOf.dead ? h.veh.podOf : null;
+    const squad = RT.humans.filter((s) => s.role === 'squad' && s.leader === h && !s.dead);
+    let nMs = 0, nPod = 0, nOut = 0;
+    for (const s of squad) {
+      const inPod = s.veh && s.veh.d.pod, onMs = s.aboard && s.aboard.d.mother;
+      if (ms) {
+        if (onMs || (s.veh && !inPod)) continue;
+        if (inPod) { RT.podLeave(s); }
+        if (Math.hypot(s.x - ms.x, s.y - ms.y) > 9000) continue;
+        RT.fxAdd({ k: 'tb', x: s.x, y: s.y, z: s.z, r: Math.max(50, ms.z - s.z) });
+        s.aboard = ms; s.lx = RT.MS.stations.msl[0] - 40 - Math.random() * 300; s.ly = (Math.random() - 0.5) * 200; s.air = false; s.tgt = null;
+        if (!RT.humans.some((o) => o.aboard === ms && o.station === 'msl' && !o.dead && o !== s && !o.pid) && !(ms.crew && ms.crew.msl)) s.station = 'msl';
+        nMs++;
+      } else if (st) {
+        if (inPod) continue;
+        if (onMs) { s.aboard = null; s.station = null; }
+        if (s.veh || Math.hypot(s.x - st.x, s.y - st.y) > 3000) continue;
+        const q = RT.podsOf(st).find((o) => o.podAtt && !o.driver && !o.npcCrew);
+        if (!q) continue;
+        RT.fxAdd({ k: 'tb', x: s.x, y: s.y, z: s.z, r: Math.max(50, q.z - s.z) });
+        s.veh = q; s.passenger = true; q.npcCrew = s; q.ai = 'podgun'; q.pside = true; s.x = q.x; s.y = q.y; s.z = q.z;
+        nPod++;
+      } else if (onMs || inPod) {
+        // 지휘관이 내렸으면 따라 내림 (분리 출격 중인 마디는 귀환 후)
+        if (inPod && !s.veh.podAtt) { s.veh.podAI = 'home'; continue; }
+        if (inPod) RT.podLeave(s); else { s.aboard = null; s.station = null; }
+        const pos = W().randomWalkable(h.x, h.y, 5, 40) || { x: h.x + 5, y: h.y };
+        s.x = pos.x; s.y = pos.y; s.z = h.z > 20000 ? h.z : W().ground(pos.x, pos.y); s.air = false; s.vz = 0;
+        RT.fxAdd({ k: 'tb', x: s.x, y: s.y, z: s.z, r: 200 });
+        nOut++;
+      }
+    }
+    if (nMs) G.Net.notify(p.id, '🪖 분대원 ' + nMs + '명이 모선에 탑승했습니다 (미사일 포대 자동 운용)', 'good');
+    if (nPod) G.Net.notify(p.id, '🪖 분대원 ' + nPod + '명이 데스스팅거 꼬리 마디에 탑승 — 자동 사격·필요하면 분리 출격', 'good');
+    if (nOut) G.Net.notify(p.id, '🪖 분대원 ' + nOut + '명이 지휘관을 따라 내렸습니다', 'info');
+    // 아군 일반 병사: 교전 중인 아군 데스스팅거의 빈 마디에 탑승
+    if (st && st.tgt && !st.tgt.dead) {
+      const q = RT.podsOf(st).find((o) => o.podAtt && !o.driver && !o.npcCrew);
+      const s = q && RT.humans.find((o) => o.role === 'soldier' && !o.dead && !o.veh && !o.aboard && o.fac === st.fac && Math.hypot(o.x - st.x, o.y - st.y) < 600);
+      if (s) { RT.fxAdd({ k: 'tb', x: s.x, y: s.y, z: s.z, r: Math.max(50, q.z - s.z) }); s.veh = q; s.passenger = true; q.npcCrew = s; q.ai = 'podgun'; s.keepPod = true; }
+    }
+  }
+  for (const v of RT.vehicles) if (v.d.mother && !v.dead) RT.npcMsFire(v);
+};
+RT.podLeave = function (s) { const q = s.veh; if (q) { q.npcCrew = null; if (q.podAtt) q.ai = null; } s.veh = null; s.passenger = false; };
+
 // ============================================================ 틱 연결
 const _upd = RT.update;
 RT.update = function (dt) {
@@ -652,6 +861,7 @@ RT.update = function (dt) {
   RT.minvDevices();
   RT.darkTick();
   RT.darkGateTick();
+  RT.podTick(dt);
   for (const v of RT.vehicles) { if (v.d.war && !v.dead) RT.warTick(v, dt); if (v.d.mother && !v._msup) RT.msUpgrade(v); }
 };
 const _vf = RT.vehFire;
@@ -660,6 +870,8 @@ RT.vehFire = function (v, i, dx, dy, dz, tgt) {
   if (ok && v._msup) { for (let k = n0; k < RT.projs.length; k++) RT.projs[k].dmg *= 1.5; if (v.rl[i] > 0) v.rl[i] *= 0.6; }
   return ok;
 };
+const _spawner = RT.spawner;
+RT.spawner = function () { _spawner(); RT.squadTick(Object.values(G.S.players).filter((p) => p.online && p._e)); };
 const _mSkill = RT.mechSkill;
 RT.mechSkill = function (v, key, aim, by) { if (v.d.war) return RT.warSkill(v, key, aim, by); return _mSkill(v, key, aim, by); };
 const _imp = RT.impact0;
