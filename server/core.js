@@ -9,6 +9,7 @@ const Sim = G.Sim;
 const P = require('./players.js');
 const RT = require('./rt.js');
 require('./rt2.js');
+require('./rt3.js');
 const Cmd = require('./command.js');
 let host = null;
 let accounts = {};
@@ -111,7 +112,7 @@ function snapFor(p, lastTm) {
     if (h.veh || (h.dead && !h.pid) || (h.dark && h !== me)) continue;
     if (Math.abs(h.x - cx) > 900 || Math.abs(h.y - cy) > 900) continue;
     const role = { player: 0, civ: 1, soldier: 2, bandit: 3, squad: 4 }[h.role];
-    e.push(['h', h.id, r1(h.x), r1(h.y), r1(h.z), r2(h.yaw), r2(h.pitch), r2(h.hp / h.maxHp), h.fac === null ? -1 : h.fac, role, G.PERSONAL_WEAPONS.indexOf(h.weapon), (h.moving ? 1 : 0) | (h.chute ? 2 : 0) | (h.dead ? 4 : 0) | (h.hitT > 0 ? 8 : 0) | (h.shUp ? 16 : 0) | (h.stunT > RT.t ? 32 : 0) | (h.agFast ? 64 : 0) | (h.agDash > RT.t ? 128 : 0) | (h.reflectT > RT.t ? 256 : 0), h.name || (h.color !== undefined ? h.color : 0), h.sh ? h.sh.tier : -1]);
+    e.push(['h', h.id, r1(h.x), r1(h.y), r1(h.z), r2(h.yaw), r2(h.pitch), r2(h.hp / h.maxHp), h.fac === null ? -1 : h.fac, role, G.PERSONAL_WEAPONS.indexOf(h.weapon), (h.moving ? 1 : 0) | (h.chute ? 2 : 0) | (h.dead ? 4 : 0) | (h.hitT > 0 ? 8 : 0) | (h.shUp ? 16 : 0) | (h.stunT > RT.t ? 32 : 0) | (h.agFast ? 64 : 0) | (h.agDash > RT.t ? 128 : 0) | (h.reflectT > RT.t ? 256 : 0) | (h.odmOn ? 512 : 0) | (h.reeling ? 1024 : 0) | (h.burstT > RT.t ? 2048 : 0), h.name || (h.color !== undefined ? h.color : 0), h.sh ? h.sh.tier : -1, h.hook ? (() => { const A = RT.odmAnchorPos(h.hook); return A ? [r1(A.x), r1(A.y), r1(A.z)] : 0; })() : 0, h.odmOn === 'ap' ? 2 : h.odmOn ? 1 : 0]);
   }
   for (const v of RT.vehicles) {
     const air = v.d.kind !== 'ground' && v.d.kind !== 'ship';
@@ -127,7 +128,7 @@ function snapFor(p, lastTm) {
   for (const q of RT.projs) {
     const PR = q.kind === 'jugg' || q.sting || q.strategic || q.mnuke || (q.owner && q.owner.d && (q.owner.d.giant || q.owner.d.mother)) ? 16000 : q.kind === 'missile' || q.kind === 'sbeam' ? 5000 : 1600;
     if (Math.abs(q.x - cx) > PR || Math.abs(q.y - cy) > PR) continue;
-    pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav', 'jugg', 'sbeam', 'sting'].indexOf(q.sting ? 'sting' : q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
+    pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav', 'jugg', 'sbeam', 'sting', 'spear'].indexOf(q.sting ? 'sting' : q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
   }
   const BIGFX = { rb: 4000, mb: 15000, mbx: 15000, n: 30000, jx: 12000, hj: 6000, tb: 6000, bda: 6000, mcas: 40000, amx: 40000, emp: 8000, stf: 8000, jaw: 6000, claw: 6000, arc: 4000, dg: 4000, dk: 4000 };
   const fx = RT.fx.filter((f) => { const R = BIGFX[f.k] || 3000; return f.tm > lastTm && Math.abs(f.x - cx) < R && Math.abs(f.y - cy) < R; }).map((f) => [f.k, r1(f.x), r1(f.y), r1(f.z), f.r || f.vt || 0, f.yaw || f.id || 0]);
@@ -147,6 +148,8 @@ function snapFor(p, lastTm) {
   if (me.jamT > RT.t || (v && v.jamT > RT.t)) meInfo.jam = 1;
   if (v && v.d.war) meInfo.war = { ch: v.stCh ? Math.round((RT.t - v.stCh) * 10) / 10 : 0, cd: Math.max(0, Math.ceil(((v.stCd || 0) - RT.t) * 10) / 10) };
   if (p._gateCd > RT.t) meInfo.gcd = Math.ceil(p._gateCd - RT.t);
+  if (me.odmOn && p.odm) { const O = p.odm, pr0 = G.S.provinces[G.World.provAt(me.x, me.y)]; meInfo.odm = { t: me.odmOn, gas: Math.round(O.gas), blade: Math.round(O.blade), spare: O.spare, ammo: O.ammo, mag: O.mag, spears: O.spears, w: p.odmW, hook: me.hook ? 1 : 0, spd: Math.round(me.odSpd || 0), city: me.z < 3000 && G.World.inCity(me.x, me.y, 2) && !(pr0 && pr0.owner >= 0 && RT.playerHostile(p, pr0.owner)) ? 1 : 0 }; }
+  { const dv = RT.dsiOf(me); if (dv) { const R = G.dsiRect(dv.dsiSlot), re = RT.vehicles.find((o) => o.dsiReactor === dv && !o.dead); meInfo.dsi = { s: dv.dsiSlot, rhp: re ? Math.round((re.hp / re.maxHp) * 100) : 0, down: dv.dsiDownT > RT.t ? Math.ceil(dv.dsiDownT - RT.t) : 0, shp: Math.round((dv.hp / dv.maxHp) * 100), own: dv.fac === p.nation ? 1 : 0, gate: Math.round(Math.hypot(me.x - R.gate.x, me.y - R.gate.y)) }; } }
   { const jl = RT.jamLeft(p); if (jl) { meInfo.jam = 1; meInfo.jamT = jl; } }
   if (v && v.d.pod) meInfo.pod = { att: v.podAtt ? 1 : 0, m: v.podMode, i: v.podIdx, near: v.podOf && !v.podOf.dead ? Math.round(Math.hypot(v.x - v.podOf.x, v.y - v.podOf.y)) : -1 };
   if (v && v.d.war && v.pods) meInfo.pods = v.pods.map((q) => (!q || q.dead ? 'x' : q.podAtt ? (q.npcCrew || q.driver ? 'C' : 'A') : q.podMode));
@@ -172,6 +175,12 @@ const ACTS = {
     if (!h || h.dead) return;
     if (h.aboard || (h.veh && h.veh.d.mother)) return RT.msUse(p);
     if (h.room) return RT.exitRoom(p);
+    if (!h.veh) { // 데스스팅거 내부 출입 (등 코어 ↔ 동력로 구역)
+      const inV = RT.dsiOf(h);
+      if (inV) { const R = G.dsiRect(inV.dsiSlot); if (Math.hypot(h.x - R.gate.x, h.y - R.gate.y) < 90 && h.z < G.DSI.z + 60) return RT.dsiExit(p); return '서쪽 끝 입구(🌀)에서 E로 나갈 수 있습니다.'; }
+      const st = RT.vehicles.find((v) => !v.dead && v.d.war && (() => { const c = G.warCore(v, v.d); return Math.hypot(c.x - h.x, c.y - h.y, c.z - h.z) < c.r + 30; })());
+      if (st) return RT.dsiEnter(p, st);
+    }
     if (h.veh && h.passenger) { const v0 = h.veh; RT.disembark(h, v0); G.Net.notify(p.id, v0.d.name + '에서 하차', 'info'); return; }
     if (!h.veh) { // 아군이 운전 중인 차량·함선에 승객으로 탑승
       const ally = RT.vehicles.find((v) => !v.dead && v.driver && v.driver !== h && !v.aboardMs && RT.seats(v) > RT.passengers(v).length && Math.hypot(v.x - h.x, v.y - h.y) - Math.max(v.d.L, v.d.W) / 2 < 5 && Math.abs(v.z - h.z) < 6 && (v.fac === p.nation && p.nation >= 0) && !RT.vehicles.some((o) => !o.dead && !o.driver && !o.ai && Math.hypot(o.x - h.x, o.y - h.y) - Math.max(o.d.L, o.d.W) / 2 < 4));
@@ -188,7 +197,7 @@ const ACTS = {
     if (best) RT.enterVehicle(h, best);
     else return RT.enterRoom(p);
   },
-  reload(p) { const h = p._e; if (h && !h.veh) { const W0 = G.WEAPONS[h.weapon]; if (h.mag < W0.mag && h.rl <= 0) h.rl = W0.reload; } },
+  reload(p) { const h = p._e; if (h && !h.veh && h.odmOn) return RT.odmAct(p, { op: 'reload' }); if (h && !h.veh) { const W0 = G.WEAPONS[h.weapon]; if (h.mag < W0.mag && h.rl <= 0) h.rl = W0.reload; } },
   weapon(p, a) { const i = +a.v; if (p.weapons[i] && p._e) { p.cur = i; p._e.weapon = p.weapons[i]; p._e.mag = Math.min(p._e.mag, G.WEAPONS[p.weapons[i]].mag); p._e.rl = G.WEAPONS[p.weapons[i]].reload * 0.5; } },
   hq(p) {
     const c = nearCity(p, 'hq', 45);
@@ -354,6 +363,7 @@ const ACTS = {
   // 인베이전 상태 전달
   hjump(p, a) { return RT.hyperJump(p, +a.x, +a.y); },
   pod(p, a) { return RT.podAct(p, a); },
+  odm(p, a) { return RT.odmAct(p, a); },
   minvEnter(p) { return RT.minvEnter(p); },
   minvExit(p) { const h = p._e; if (!h || !(h.z > 20000)) return '외계 마더쉽에 있지 않습니다.'; if (h.aboard || (h.veh && h.veh.d.mother)) return '모선에 탑승 중입니다 — 모선은 격침 후 자동 귀환합니다.'; RT.minvExit(p); },
   minvCall(p) { return RT.minvCall(p); },
@@ -480,6 +490,8 @@ ACTS.admin = function (p, a) {
       return RT.minvEnter(p) || say('외계 마더쉽 진입');
     }
     case 'dd': { if (!n) return '국가 없음'; n.minvWon = true; ['fut_msup', 'dd_dark', 'dd_time', 'wm_frame', 'wm_stinger'].forEach((t) => { const addReq = (x) => { if (n.techs[x]) return; G.TECH[x].req.forEach(addReq); n.techs[x] = true; }; addReq(t); }); n._eff = null; n.stock.u_dstinger = (n.stock.u_dstinger || 0) + 2; Sim.autoProd(n); return say('마더쉽 인베이드 클리어 + 다크 디멘션·타임머신·데스스팅거 해금'); }
+    case 'odm': { if (!n) return '국가 없음'; ['inf_odm', 'inf_odmap', 'inf_tspear'].forEach((t) => { const add = (x) => { if (n.techs[x]) return; G.TECH[x].req.forEach(add); n.techs[x] = true; }; add(t); }); n._eff = null; p.odm = null; return say('입체기동장치·대인 입체기동장치·뇌창 해금 (G: 장착)'); }
+    case 'dsi': { if (h.veh) RT.exitVehicle(h.veh, true); const st = RT.vehicles.filter((x) => !x.dead && x.d.war).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0]; if (!st) return '근처에 데스스팅거가 없습니다.'; return RT.dsiEnter(p, st) || say('데스스팅거 내부 진입'); }
     case 'snap': { G.S.tmSnaps = G.S.tmSnaps || []; G.S.tmSnaps.push(RT.tmSnapshot()); return say('타임머신 기록 저장 (D+' + G.S.day + ')'); }
     case 'fort': { const F = RT.fortressState(); if (!F) return say('외계 제국 없음'); if (F.down) { F.down = false; F.turrets = 10; F.core = true; } if (h.veh) RT.exitVehicle(h.veh); h.x = F.x + 200; h.y = F.y; h.z = F.z + G.FORTRESS.deck; h.air = false; h.protect = RT.t + 8; return say('궤도 요새 갑판으로 이동'); }
     case 'alien': { const A = Sim.alien(); A.hp = 1; if (n) { n.techs.spc_xeno = true; n.expedition = true; n.stock.u_spacecruiser = (n.stock.u_spacecruiser || 0) + 5; } Sim.space(); return say('외계 제국 몰락 처리'); }

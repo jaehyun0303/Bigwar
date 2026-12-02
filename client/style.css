@@ -268,3 +268,6 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 #hud-pod { display: none; font-size: 12px; margin: 4px 0; max-width: 340px; pointer-events: auto; }
 #hud-pod .btn { padding: 2px 8px; font-size: 12px; margin: 3px 3px 0 0; }
 #jam { max-width: 220px; text-align: right; }
+#hud-odm { display: none; font-size: 12px; margin: 4px 0; max-width: 360px; pointer-events: auto; }
+#hud-odm .pbar { height: 6px; margin: 2px 0; }
+#hud-odm .btn { padding: 2px 8px; font-size: 12px; margin-top: 3px; }

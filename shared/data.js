@@ -85,6 +85,9 @@
   t('inf_nvg', 'inf', '야간투시 장비', ['inf_assault', 'ele_optics', 'ind_semicon'], { powInf: 0.1 }, [], '야간 전투 우위.');
   t('inf_body', 'inf', '방탄복', ['ind_composite', 'inf_assault'], { powInf: 0.1, hp: 0.3 }, [], '세라믹 방탄판. 체력 +30%.');
   t('inf_atgm', 'inf', '대전차 유도미사일', ['inf_rpg', 'rkt_guided'], { powInf: 0.12 }, ['u_atgm'], '유선·적외선 유도 대전차 미사일.');
+  t('inf_odm', 'inf', '입체기동장치', ['inf_special', 'ind_composite'], { powInf: 0.1 }, [], '허리의 와이어 앵커 2개와 가스 추진으로 건물·나무·거대 병기 사이를 입체적으로 누빈다. 쌍칼날(속도가 빠를수록 강한 베기, 예비 칼날 교체). 가스는 도시에서 보급. G: 장착/해제.');
+  t('inf_odmap', 'inf', '대인 입체기동장치', ['inf_odm', 'inf_assault'], { powInf: 0.08 }, [], '대인 전투용 개량형. 손잡이에 산탄총 2정(각 1발)과 앵커 발사기가 달려 있고 가스 효율·와이어 사거리가 더 좋다.');
+  t('inf_tspear', 'inf', '뇌창', ['inf_odm', 'inf_atgm'], { powInf: 0.1 }, [], '팔에 장착한 대전차 작살 폭탄(양팔 2개씩, 총 4발). 추진해 날아가 목표에 박힌 뒤 와이어 신호로 기폭 — 거대 병기 장갑을 관통한다. 데스스팅거의 등 코어에 치명적.');
   t('inf_future', 'inf', '미래 전투체계', ['inf_body', 'inf_nvg', 'ele_ai'], { powInf: 0.2, hp: 0.3 }, [], '네트워크화된 개인 전투 장비.');
 
   // --- 기갑
@@ -195,7 +198,7 @@
   t('fut_nano', 'fut', '나노 의료', ['ele_ai', 'doc_university'], { hp: 0.3, stab: 5, man: 0.2 }, [], '체내 나노봇이 상처를 즉시 봉합. 병사 체력 재생.');
   t('fut_exo', 'fut', '강화 외골격', ['inf_future', 'ind_robot'], { hp: 0.6, powInf: 0.25 }, ['u_exo'], '파워 아머. 병사 체력 +60%, 강화 외골격 보병 해금.');
   t('fut_camo', 'fut', '메타물질 광학위장', ['air_stealth', 'fut_nano'], { powInf: 0.1, camo: 1 }, [], '빛을 우회시키는 위장막. 적이 아군 보병을 발견하기 어렵다.');
-  t('fut_antigrav', 'fut', '반중력 장치', ['fut_supercond', 'fut_fusion', 'rkt_space'], { gdp: 0.1 }, [], '중력장을 상쇄하는 장치. 인류의 이동 방식을 바꾼다.');
+  t('fut_antigrav', 'fut', '반중력 장치', ['fut_supercond', 'fut_fusion', 'rkt_space', 'inf_odm'], { gdp: 0.1 }, [], '중력장을 상쇄하는 장치. 인류의 이동 방식을 바꾼다.');
   t('fut_hover', 'fut', '반중력 호버탱크', ['fut_antigrav', 'fut_railgun'], { powArm: 0.2 }, ['u_hover'], '지면·수면 위를 떠서 고속 기동하는 전차. B: 도약 부스트(120m 순간 이동).');
   t('fut_gravfighter', 'fut', '반중력 전투기', ['fut_antigrav', 'air_stealth'], { powAir: 0.2 }, ['u_grav'], '실속이 없는 전투기. 공중 정지·수직 이착륙, B: 초공간 도약(300m).');
   t('fut_gravpack', 'fut', '반중력 강화갑옷', ['fut_antigrav', 'fut_exo'], { fly: 1, garmor: 0.35, hp: 0.4 }, [], '강화 외골격에 반중력 장치를 내장. 장갑의 무게를 없애 기동력이 폭증: 다단 점프(Space 4회), 대시 도약(X, 고속 돌진), 공간 도약(Z, 조준점으로 순간이동), 공중 자유 이동·활공, 지상 이동 +40%, 피해 35% 감소, 추락 피해 무시. 도약은 횟수 제한 없음.');
@@ -402,6 +405,9 @@
     bt_rail: { name: '기지 레일건', dmg: 1800, splash: 4, rate: 0.6, spread: 0.002, speed: 5000, range: 4000, mag: 9999, reload: 0, proj: 'shell', anti: true, airHit: true },
     bt_energy: { name: '기지 에너지 캐논', dmg: 3200, splash: 16, rate: 0.7, spread: 0.003, speed: 1600, range: 4500, mag: 9999, reload: 0, proj: 'sbeam', anti: true, airHit: true },
     a_beam: { name: '침략군 반중력포', dmg: 260, splash: 8, rate: 1.2, spread: 0.01, speed: 1300, range: 2500, mag: 9999, reload: 0, proj: 'energy', anti: true, airHit: true },
+    odm_blade: { name: '입체기동 쌍칼날', dmg: 40, rate: 3, range: 4, melee: true, mag: 9999, reload: 0, anti: true },
+    odm_gun: { name: '대인 입체기동 산탄총', dmg: 26, pellets: 9, rate: 4, spread: 0.06, speed: 650, range: 90, mag: 2, reload: 1.3, anti: false },
+    tspear: { name: '뇌창', dmg: 0, splash: 0, rate: 1.2, spread: 0.004, speed: 160, range: 260, mag: 4, reload: 0, proj: 'spear', anti: true, airHit: true },
     w_sting: { name: '에너지 독침', dmg: 30000, splash: 220, rate: 0.5, spread: 0, speed: 700, range: 9000, mag: 9999, reload: 0, proj: 'sting', anti: true, airHit: true, hold: 3 },
     w_jaw: { name: '파쇄 턱', dmg: 90000, rate: 0.8, range: 120, melee: true, mag: 9999, reload: 0, anti: true, jaw: true },
     w_claw: { name: '에너지 블레이드 집게', dmg: 40000, rate: 1.4, range: 210, melee: true, mag: 9999, reload: 0, anti: true, claw: true },
@@ -496,6 +502,7 @@
     gravmech: { name: '반중력 메카', kind: 'mech', hover: true, gf: true, hp: 30000, speed: 40, L: 11, W: 9, H: 15, weapons: ['m_laser', 'm_ecannon', 'm_missile'], armor: 0.75, rank: 10, units: ['u_gravmech'], crush: true, skills: { q: 'spin', f: 'eyelaser' } },
     juggmech: { name: '저거넛 메카', kind: 'mech', hover: true, gf: true, jugg: true, hp: 160000, speed: 85, L: 16, W: 16, H: 22, weapons: ['m_jcannon', 'm_punch', 'm_laser'], armor: 0.9, rank: 12, units: ['u_juggmech'], crush: true, ram: true, shield: 'jugg', skills: { q: 'spin', f: 'eyelaser', c: 'charge' } },
     dstinger: { name: '데스스팅거', kind: 'mech', war: true, hp: 3000000, speed: 70, L: 300, W: 230, H: 95, weapons: ['w_sting', 'w_jaw', 'w_claw'], armor: 0.97, rank: 14, units: ['u_dstinger'], crush: true, ram: true, shield: 'jugg', jump: 0, skills: { q: 'jaw', f: 'claw', c: 'tailsweep' } },
+    dsreactor: { name: '데스스팅거 동력로', kind: 'static', hp: 250000, L: 70, W: 70, H: 120, armor: 0, weapons: [] },
     dspod_t: { name: '스팅거 마디 · 전투탱크', kind: 'ground', pod: 't', hp: 150000, speed: 30, accel: 6, turn: 0.8, L: 26, W: 20, H: 16, weapons: ['m_ecannon', 'm_gun'], armor: 0.9, turret: true, tank: true, rank: 6 },
     dspod_h: { name: '스팅거 마디 · 강습 비행정', kind: 'heli', pod: 'h', hp: 120000, speed: 95, accel: 16, L: 26, W: 20, H: 14, weapons: ['m_laser', 'm_missile'], armor: 0.85, rank: 6 },
     dspod_j: { name: '스팅거 마디 · 제트기', kind: 'jet', pod: 'j', vtol: true, hp: 100000, speed: 480, stall: 0, thrust: 65, pitchRate: 2.4, rollRate: 4.5, yawRate: 1.3, L: 26, W: 30, H: 10, weapons: ['m_laser', 'm_missile'], armor: 0.8, rank: 6 },
@@ -536,6 +543,11 @@
   G.AMS = { z: 24000, H: 1600, cell: 2000 };
   // 워 메카: 조종석(머리) · 약점 코어(등) 위치
   // 데스스팅거 꼬리: 클라이언트 모델과 같은 관절 계산 → 마디 중심 6개 + 고정 마디 + 독침 끝 (월드 좌표)
+  // 데스스팅거 내부 (등 코어로 진입하는 동력로 구역): 고도 60km 별도 공간, 스팅거마다 칸 하나
+  G.DSI = { w: 2400, d: 1600, H: 420, z: 60000, cell: 200 };
+  G.dsiRect = (slot) => { const cx = 2600 + (slot % 8) * 3200, cy = 2600 + Math.floor(slot / 8) * 2600, D = G.DSI; return { cx, cy, x0: cx - D.w / 2, x1: cx + D.w / 2, y0: cy - D.d / 2, y1: cy + D.d / 2, z: D.z, gate: { x: cx - D.w / 2 + 140, y: cy }, reactor: { x: cx + D.w / 2 - 260, y: cy } }; };
+  G.dsiSlotAt = (x, y) => { const i = Math.floor((x - 1000) / 3200), j = Math.floor((y - 1300) / 2600); if (i < 0 || i > 7 || j < 0 || j > 7) return -1; const s = j * 8 + i, R = G.dsiRect(s); return x > R.x0 && x < R.x1 && y > R.y0 && y < R.y1 ? s : -1; };
+  G.dsiPillar = (slot, x, y) => { const R = G.dsiRect(slot), c = G.DSI.cell, i = Math.floor((x - R.x0) / c), j = Math.floor((y - R.y0) / c), px = R.x0 + (i + 0.5) * c, py = R.y0 + (j + 0.5) * c; if (px - R.x0 < 220 || R.x1 - px < 420 || Math.abs(py - R.cy) < 60) return null; return { x: px, y: py, r: 18 }; };
   G.POD_MODES = ['t', 'h', 'j', 's'];
   G.POD_NAMES = { t: '전투탱크', h: '강습 비행정', j: '제트기', s: '함선' };
   G.stingerTail = function (v, d) {

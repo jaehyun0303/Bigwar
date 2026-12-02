@@ -53,6 +53,22 @@
         $('dark-vis').innerHTML = V ? '<div class="past"><b>👁 과거</b>' + (V.past || []).map((x) => '<div>' + e(x) + '</div>').join('') + '</div>' + (V.future ? '<div class="future"><b>👁 미래 (앞으로 30일)</b>' + V.future.map((x) => '<div>' + e(x) + '</div>').join('') + '</div>' : '') : '';
       } else dk.style.display = 'none';
     }
+    const ho = $('hud-odm');
+    if (ho) {
+      const o = m.odm, dz = m.dsi;
+      let hh = '';
+      if (o) {
+        const gasC = o.gas > 40 ? '#9fe0ff' : o.gas > 15 ? '#ffc040' : '#ff5040';
+        hh += '🪝 <b>' + (o.t === 'ap' ? '대인 입체기동장치' : '입체기동장치') + '</b> · ' + o.spd + 'm/s' + (o.hook ? ' · <span class="good">앵커 고정</span>' : '') + '<div class="pbar"><div style="width:' + o.gas + '%;background:' + gasC + '"></div></div><small>⛽ 가스 ' + o.gas + '%';
+        hh += o.t === 'ap' ? ' · 🔫 ' + o.mag + '/2 (예비 ' + o.ammo + ')' : ' · 🗡 칼날 ' + o.blade + '% (예비 ' + o.spare + '쌍)';
+        if (o.spears || o.w === 'spear') hh += ' · ⚡ 뇌창 ' + o.spears;
+        hh += ' · 무기: ' + (o.w === 'spear' ? '뇌창' : o.w === 'gun' ? '산탄총' : '쌍칼날') + '</small><br><small>우클릭 앵커·감기 · Space 분사 · Shift 고속 · Q 무기 · R ' + (o.t === 'ap' ? '재장전' : '칼날 교체') + ' · G 해제</small>';
+        if (o.city) hh += '<br>' + btn('odmSupply', '', '⛽ 가스·칼날·뇌창 보급 ($200) — F');
+        else if (o.gas < 25) hh += '<br><small class="warn">가스 부족 — 도시에서 보급하세요</small>';
+      }
+      if (dz) hh += (hh ? '<hr style="margin:4px 0;border-color:#444">' : '') + '🦂 <b>데스스팅거 내부 — 동력로 구역</b><br>동력로 ' + (dz.down ? '<span class="good">파괴됨 (재가동 ' + dz.down + '초)</span>' : dz.rhp + '%') + ' · 데스스팅거 체력 ' + dz.shp + '%<br><small>' + (dz.own ? '침입자를 막으세요' : '동쪽 끝 동력로를 파괴하면 치명상(최대 체력 -35% · 마비)') + ' · 입구까지 ' + dz.gate + 'm (E: 나가기)</small>';
+      ho.style.display = hh ? 'block' : 'none'; if (hh) ho.innerHTML = hh;
+    }
     const hp = $('hud-pod');
     if (hp) {
       const PN = { t: '전투탱크', h: '강습 비행정', j: '제트기', s: '함선' };
@@ -100,7 +116,8 @@
     }
     let pr2 = '';
     if (!m.dead) {
-      if (m.room) { const pt = G.Client.roomPoint(); pr2 = pt ? '[F] ' + pt[1] : '🏠 ' + m.room.name + ' — 시설 앞에서 F · [E] 나가기'; }
+      if (m.dsi && !m.v) pr2 = m.dsi.gate < 90 ? '[E] 🌀 데스스팅거 등 위로 나가기' : '🦂 데스스팅거 동력로 구역 — 동쪽 끝 동력로 · 서쪽 입구 ' + m.dsi.gate + 'm';
+      else if (m.room) { const pt = G.Client.roomPoint(); pr2 = pt ? '[F] ' + pt[1] : '🏠 ' + m.room.name + ' — 시설 앞에서 F · [E] 나가기'; }
       else if (m.pas) pr2 = '🧍 승객으로 탑승 중 — [E] 하차';
       else if (m.ms && m.st) pr2 = '';
       else if (m.ms && m.ab) { const r = G.Client.ents.get(m.ms); if (r && r.pos) { const a = r.data[6], dx = m.x - r.pos.x, dy = m.y - r.pos.y, lx = Math.cos(a) * dx + Math.sin(a) * dy, ly = -Math.sin(a) * dx + Math.cos(a) * dy; const I = G.Client.MSI; let best = null, bd = 16; for (const [k, q] of Object.entries(I.stations).concat(Object.entries(I.pads))) { const d = Math.hypot(q[0] - lx, q[1] - ly); if (d < bd) { bd = d; best = k; } } pr2 = best ? '[F] ' + I.names[best] : '🛸 모선 격납고 — 앞쪽 함교 콘솔(조종·무장) · 뒤쪽 발진/강하 패드'; } }
@@ -111,6 +128,7 @@
         let nv = null, bd = 5;
         for (const [, r] of G.Client.ents) { if (r.type !== 'v' || !r.pos || (r.data[13] & 1) || ((r.data[13] & 2) && !(r.data[13] & 4) && (r.data[12] >= 0 || r.data[12] === -7))) continue; const D0 = G.VEHICLES[r.vt]; if (D0.pod && ((r.data[18] || 0) & 1)) continue; if (D0.war) { const hd = G.warHead({ x: r.pos.x, y: r.pos.y, yaw: r.data[6] }, D0); const dh = Math.hypot(hd.x - m.x, hd.y - m.y) - 35; const rx = r.pos.x - Math.cos(r.data[6]) * D0.L * 0.3, ry = r.pos.y - Math.sin(r.data[6]) * D0.L * 0.3; if (dh < bd) { bd = dh; nv = r; } else if (Math.hypot(rx - m.x, ry - m.y) < 110 && !nv) pr2 = '[E] 🦂 꼬리 마디 탑승 (포탑 사격 · 분리해 탱크·비행정·제트기·함선으로)'; else if (Math.hypot(r.pos.x - m.x, r.pos.y - m.y) < D0.L * 0.6 && !nv) pr2 = '🦂 ' + D0.name + ' — 머리 쪽 조종석 [E] 탑승 · 꼬리 쪽 [E] 꼬리 마디 탑승'; continue; } const dd = Math.hypot(r.pos.x - m.x, r.pos.y - m.y) - D0.L / 2; if (dd < bd) { bd = dd; nv = r; } }
         if (nv) pr2 = '[E] ' + G.VEHICLES[nv.vt].name + (G.VEHICLES[nv.vt].war ? ' 탑승 (머리 조종석) — 약점: 등의 코어' : ' 탑승');
+        for (const [, r] of G.Client.ents) { if (r.type !== 'v' || !r.pos || !G.VEHICLES[r.vt].war) continue; const D0 = G.VEHICLES[r.vt], cc = G.warCore({ x: r.pos.x, y: r.pos.y, z: r.pos.z, yaw: r.data[6] }, D0); if (Math.hypot(cc.x - m.x, cc.y - m.y, cc.z - (m.z || 0)) < cc.r + 30) { pr2 = '[E] 🦂 등 코어 안으로 ' + (r.data[12] === me().nation ? '들어가기 (동력로 방어)' : '침투 — 동력로 파괴 시 치명상'); break; } }
         if (np.hq) pr2 = '[F] ' + np.hq.name + ' 정부 청사 · [E] 청사 안으로';
         if (np.armory) pr2 = '[F] 군 병기창 · 활주로';
         if (np.shop) pr2 = '[F] 암시장';
@@ -721,7 +739,7 @@
     h += '<div class="card"><h3>기술 · 재고</h3>' + btn('adm', 'tech:nofut', '현대 기술 전부') + btn('adm', 'tech:all', '미래 기술까지 전부') + '<br><select id="adm-tech" data-op="tech">' + opt(G.TECHS.map((t) => [t.id, '[' + G.BRANCHES[t.br].name + '] ' + t.name])) + '</select> ' + btn('admSel', 'adm-tech', '해금 (선행 포함)');
     h += '<br><select id="adm-unit">' + opt(G.UNIT_ORDER.map((u) => [u, G.UNITS[u].name])) + '</select> <input id="adm-cnt" type="number" value="10" min="1" style="width:70px"> ' + btn('admStock', '', '재고 지급') + '</div>';
     h += '<div class="card"><h3>국가 · 외교</h3><select id="adm-nat">' + nats + '</select><br>' + btn('admNat', 'join', '이 국가 소속') + btn('admNat', 'war', '선전포고') + btn('admNat', 'peace', '강화') + '<br>' + btn('adm', 'leader:', '내 국가의 지도자 되기');
-    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + btn('adm', 'ufo:', '외계 전투정') + '<h3>우주</h3>' + btn('adm', 'tech:fut_gravsat', '🛰 반중력 위성 해금') + btn('adm', 'spawn:skycarrier', '천공 모함 소환') + btn('adm', 'spawn:titan', '타이탄 전함 소환') + btn('adm', 'mother:', '🛸 모선 출격 + 탑승') + btn('adm', 'tech:bas_pro3', '🏰 기지 기술 전부') + btn('adm', 'money:500000', '💰 $500,000 (국고 포함)') + '<h3>방패·메카</h3>' + btn('adm', 'tech:shd_plasma', '플라즈마 쉴드까지') + btn('adm', 'tech:shd_jugg', '저거넛 쉴드까지') + btn('adm', 'invasion:', '👽 플래닛 인베이전 시작') + btn('adm', 'invasion:win', '인베이전 격퇴(메카 해금)') + btn('adm', 'spawn:exosuit', '메카슈트') + btn('adm', 'spawn:longarm', '장완 메카') + btn('adm', 'spawn:strider', '장각 메카') + btn('adm', 'spawn:warmech', '중장 메카') + btn('adm', 'spawn:gravmech', '반중력 메카') + btn('adm', 'spawn:juggmech', '저거넛 메카') + '<h3>최종 시스템 (마더쉽 인베이드 · 워 메카 · 다크 디멘션 · 타임머신)</h3>' + btn('adm', 'minv:', '👾 외계 마더쉽 침투') + btn('adm', 'minv:core', '코어 앞으로') + btn('adm', 'minv:off', '코어 정지 (저거넛 명중 처리)') + btn('adm', 'minv:top', '외피 위로') + btn('adm', 'minv:win', '마더쉽 격침 처리') + btn('adm', 'dd:', '클리어 + 다크 디멘션·타임머신·데스스팅거 해금') + btn('adm', 'spawn:dstinger', '🦂 데스스팅거 소환') + btn('adm', 'snap:', '⏳ 타임머신 기록 저장') + '<h3>기타</h3>' + btn('adm', 'tech:fut_emergency', '🚨 비상 프로토콜·초공간 도약 해금') + btn('adm', 'spawn:gravint', '반중력 요격기') + btn('adm', 'spawn:gravtank', '반중력 강습전차') + btn('adm', 'spawn:gravdestroyer', '반중력 구축함') + btn('adm', 'fort:', '👽 궤도 요새 갑판으로 이동') + btn('adm', 'alien:', '외계 제국 몰락 (미래 과학 해금)') + '</div>';
+    h += '<h3>적 소환 (교전 테스트)</h3>' + btn('adm', 'enemy:inf', '적 보병 6명') + btn('adm', 'enemy:tank', '적 전차') + btn('adm', 'enemy:ship', '적 군함') + btn('adm', 'ufo:', '외계 전투정') + '<h3>우주</h3>' + btn('adm', 'tech:fut_gravsat', '🛰 반중력 위성 해금') + btn('adm', 'spawn:skycarrier', '천공 모함 소환') + btn('adm', 'spawn:titan', '타이탄 전함 소환') + btn('adm', 'mother:', '🛸 모선 출격 + 탑승') + btn('adm', 'tech:bas_pro3', '🏰 기지 기술 전부') + btn('adm', 'money:500000', '💰 $500,000 (국고 포함)') + '<h3>방패·메카</h3>' + btn('adm', 'tech:shd_plasma', '플라즈마 쉴드까지') + btn('adm', 'tech:shd_jugg', '저거넛 쉴드까지') + btn('adm', 'invasion:', '👽 플래닛 인베이전 시작') + btn('adm', 'invasion:win', '인베이전 격퇴(메카 해금)') + btn('adm', 'spawn:exosuit', '메카슈트') + btn('adm', 'spawn:longarm', '장완 메카') + btn('adm', 'spawn:strider', '장각 메카') + btn('adm', 'spawn:warmech', '중장 메카') + btn('adm', 'spawn:gravmech', '반중력 메카') + btn('adm', 'spawn:juggmech', '저거넛 메카') + '<h3>최종 시스템 (마더쉽 인베이드 · 워 메카 · 다크 디멘션 · 타임머신)</h3>' + btn('adm', 'minv:', '👾 외계 마더쉽 침투') + btn('adm', 'minv:core', '코어 앞으로') + btn('adm', 'minv:off', '코어 정지 (저거넛 명중 처리)') + btn('adm', 'minv:top', '외피 위로') + btn('adm', 'minv:win', '마더쉽 격침 처리') + btn('adm', 'dd:', '클리어 + 다크 디멘션·타임머신·데스스팅거 해금') + btn('adm', 'spawn:dstinger', '🦂 데스스팅거 소환') + btn('adm', 'snap:', '⏳ 타임머신 기록 저장') + btn('adm', 'odm:', '🪝 입체기동장치·뇌창 해금') + btn('adm', 'dsi:', '🦂 데스스팅거 내부 진입') + '<h3>기타</h3>' + btn('adm', 'tech:fut_emergency', '🚨 비상 프로토콜·초공간 도약 해금') + btn('adm', 'spawn:gravint', '반중력 요격기') + btn('adm', 'spawn:gravtank', '반중력 강습전차') + btn('adm', 'spawn:gravdestroyer', '반중력 구축함') + btn('adm', 'fort:', '👽 궤도 요새 갑판으로 이동') + btn('adm', 'alien:', '외계 제국 몰락 (미래 과학 해금)') + '</div>';
     h += '<div class="card"><h3>시간</h3>' + btn('adm', 'days:1', '+1일') + btn('adm', 'days:10', '+10일') + btn('adm', 'days:100', '+100일') + '<br><label>하루 길이(초) <input id="adm-ds" type="number" value="' + S().daySec + '" style="width:80px"></label> ' + btn('admDs', '', '적용') + '</div></div>';
     return h;
   };
@@ -847,6 +865,7 @@
     minvExit() { act('minvExit'); UI.closeAll(); },
     minvCall() { act('minvCall'); },
     podAct(v) { act('pod', { op: v }); },
+    odmSupply() { act('odm', { op: 'supply' }); },
     darkMode() { UI.darkMode = true; UI.closeAll(); UI.openBigmap(); },
     tmTravel(v) { UI.ask('이 시점으로 시간 여행을 떠납니까? 세계 전체가 일시적으로 과거로 돌아갑니다.', () => { act('tmTravel', { i: +v }); UI.closeAll(); }); },
     tmReturn() { act('tmReturn'); UI.closeAll(); },
