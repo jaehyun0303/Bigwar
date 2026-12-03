@@ -2799,7 +2799,7 @@ const Cine = (() => {
   // 함선 폭발
   function boom(sh, big) { if (!sh || sh.dead) return; sh.dead = true; const p = sh.o.position; fx(big ? 'jx' : 'x', p.x, p.z, p.y, big ? 160 : 40); for (let i = 0; i < 6; i++) setTimeout(() => fx('x', p.x + G.rand(-60, 60), p.z + G.rand(-60, 60), p.y + G.rand(-30, 30), 30), i * 120); sh.fall = 0.01; }
   // 입체기동 병사
-  function mkSoldier(i) { const o = mkHuman(2, 0, i); o.scale.setScalar(4); // 연출: 원경에서도 보이게 addObj(o); return { o, u: o.userData, b: new Array(19).fill(0), pos: [0, 0, 0], anchor: null, yaw: 0, id: -9100 - i }; }
+  function mkSoldier(i) { const o = mkHuman(2, 0, i); o.scale.setScalar(4); /* 연출: 원경에서도 보이게 */ addObj(o); return { o, u: o.userData, b: new Array(19).fill(0), pos: [0, 0, 0], anchor: null, yaw: 0, id: -9100 - i }; }
   function soldierDraw(s0, now, reel, burst) {
     place(s0.o, s0.pos[0], s0.pos[1], s0.pos[2], s0.yaw);
     s0.b[5] = s0.yaw; s0.b[14] = s0.anchor ? [s0.anchor[0], s0.anchor[1], s0.anchor[2]] : 0; s0.b[15] = 1;
