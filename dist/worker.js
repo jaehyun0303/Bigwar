@@ -6724,9 +6724,9 @@ RT.warDarkTick = function () {
       // 출발지(뒤쪽)와 도착지 뒤쪽에 검은 연기 포탈 쌍 — 양방향
       const back = Math.max(v.d.L, v.d.W) * 0.9 + 80, a = Math.atan2(v.y - oy, v.x - ox);
       RT.darkPortals = RT.darkPortals.filter((P0) => P0.v !== v);
-      RT.darkPortals.push({ id: RT.darkPid++, v, fac: v.fac, r: 70, ax: ox, ay: oy, az: W().surface(ox, oy), bx: G.clamp(v.x - Math.cos(a) * back, 60, W().PW - 60), by: G.clamp(v.y - Math.sin(a) * back, 60, W().PH - 60), bz: 0, until: RT.t + 900, n: 0 });
+      RT.darkPortals.push({ id: RT.darkPid++, v, fac: v.fac, r: 70, t0: RT.t, ax: ox, ay: oy, az: W().surface(ox, oy), bx: G.clamp(v.x - Math.cos(a) * back, 60, W().PW - 60), by: G.clamp(v.y - Math.sin(a) * back, 60, W().PH - 60), bz: 0, until: RT.t + 900, n: 0 });
       const P0 = RT.darkPortals[RT.darkPortals.length - 1]; P0.bz = W().surface(P0.bx, P0.by);
-      if (by) G.Net.notify(by, '🌑 도착! 아군 ' + moved + '개 동반 이동 · 다크 디멘션 포탈 유지 중 — 아군이 출발지와 여기를 계속 오갈 수 있습니다 (Shift+L 또는 [포탈 닫기])', 'good');
+      if (by) G.Net.notify(by, '🌑 도착! 아군 ' + moved + '개 동반 이동 · 다크 디멘션 포탈 유지 중 — 누구든(아군·적·데스스팅거 자신) 출발지와 여기를 오갈 수 있습니다 (Shift+L 또는 [포탈 닫기])', 'good');
     } else if (by) G.Net.notify(by, '🌑 도착! 아군 ' + moved + '개 동반 이동 · 포탈 즉시 소멸', 'good');
   }
   // 열린 포탈: 아군만 통과 (양방향), 근처 AI 아군은 포탈로 모여 넘어옴
@@ -6737,19 +6737,19 @@ RT.warDarkTick = function () {
     for (const [x, y, z, tx, ty] of ends) {
       for (const h of RT.humans) {
         if (h.dead || h.veh || h.aboard || h.room || (h._dpT || 0) > RT.t || Math.abs(h.x - x) > P0.r || Math.abs(h.y - y) > P0.r || Math.abs(h.z - z) > 40) continue;
-        if (Math.hypot(h.x - x, h.y - y) > P0.r || !(isFriend(P0.fac, h) || h.role === 'squad')) continue;
+        if (Math.hypot(h.x - x, h.y - y) > P0.r) continue; // 아군·적 모두 통과 가능
         RT.fxAdd({ k: 'dk', x: h.x, y: h.y, z: h.z + 1, r: 4 });
         RT.darkMove(h, tx + G.rand(-25, 25), ty + G.rand(-25, 25)); P0.n++;
         RT.fxAdd({ k: 'dk', x: h.x, y: h.y, z: h.z + 1, r: 4, yaw: 1 });
         if (h.pid) G.Net.notify(h.pid, '🌑 다크 디멘션 포탈 통과', 'info');
       }
       for (const o of RT.vehicles) {
-        if (o.dead || o.podAtt || o.d.mother || o.d.war || o.sat !== undefined || o.d.kind === 'static' || o.d.kind === 'jet' || (o._dpT || 0) > RT.t) continue;
+        if (o.dead || o.podAtt || o.d.mother || o.sat !== undefined || o.d.kind === 'static' || (o._dpT || 0) > RT.t || o.darkGo) continue;
         const rr = P0.r + Math.max(o.d.L, o.d.W) * 0.4;
         if (Math.abs(o.x - x) > rr || Math.abs(o.y - y) > rr || Math.hypot(o.x - x, o.y - y) > rr || Math.abs(o.z - z) > 80 + o.d.H) continue;
-        if (!(isFriend(P0.fac, o) || (o.driver && isFriend(P0.fac, o.driver)))) continue;
+        if (o.d.war && o === P0.v && RT.t - (P0.t0 || 0) < 4) continue; // 막 도착한 자기 자신은 바로 되돌아가지 않게
         RT.fxAdd({ k: 'dk', x: o.x, y: o.y, z: o.z + o.d.H * 0.5, r: Math.max(6, o.d.L * 0.6) });
-        if (RT.darkMove(o, tx + G.rand(-40, 40), ty + G.rand(-40, 40), { x, y })) { P0.n++; RT.fxAdd({ k: 'dk', x: o.x, y: o.y, z: o.z + o.d.H * 0.5, r: Math.max(6, o.d.L * 0.6), yaw: 1 }); if (o.driver && o.driver.pid) G.Net.notify(o.driver.pid, '🌑 다크 디멘션 포탈 통과', 'info'); }
+        if (RT.darkMove(o, tx + G.rand(-40, 40), ty + G.rand(-40, 40), { x, y })) { P0.n++; if (o.pods) RT.podPlace(o); RT.fxAdd({ k: 'dk', x: o.x, y: o.y, z: o.z + o.d.H * 0.5, r: Math.max(6, o.d.L * 0.6), yaw: 1 }); if (o.driver && o.driver.pid) G.Net.notify(o.driver.pid, '🌑 다크 디멘션 포탈 통과', 'info'); }
       }
     }
     // AI 아군 집결: 출발지 근처의 한가한 아군 병력이 포탈로 들어와 합류
