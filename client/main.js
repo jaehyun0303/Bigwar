@@ -2355,8 +2355,15 @@ function animSaurer(o, u, b, now, id) {
     const a = new THREE.Vector3(sx, sz, sy), e2 = new THREE.Vector3(ex, ez, ey), mid = a.clone().add(e2).multiplyScalar(0.5), len = a.distanceTo(e2) || 1;
     for (const [m, r0] of [[B.core, red ? 45 : 28], [B.glow, (red ? 130 : 85) * (1 + Math.sin(now * 40) * 0.12)]]) { m.position.copy(mid); m.scale.set(r0, len, r0); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), e2.clone().sub(a).normalize()); }
     B.glow.material.color.setHex(red ? 0xff1010 : 0x9a40ff); B.core.material.color.setHex(red ? 0xffd0c0 : 0xf4e8ff);
+    // 원거리 포격 중엔 빔이 나오는 다크 디멘션 포탈이 빔이 끝날 때까지 열려 있음 (입구: 입 앞 · 출구: 빔 시작점)
+    if (ph === 4) {
+      if (!B.port) { B.port = []; for (let i = 0; i < 2; i++) { const g0 = new THREE.Group(); g0.add(new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.MeshBasicMaterial({ color: 0x050008, transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide }))); const rm = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.06, 8, 48), new THREE.MeshBasicMaterial({ color: 0x9a50ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); rm.rotation.x = Math.PI / 2; g0.add(rm); g0.userData.rim = rm; scene.add(g0); B.port.push(g0); } }
+      const mp = new THREE.Vector3(); u.mouthGlow.getWorldPosition(mp); const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(o.quaternion);
+      const pts = [[sx, sz, sy, 300], [mp.x + fwd.x * 160, mp.y, mp.z + fwd.z * 160, 220]];
+      B.port.forEach((g0, i) => { const [px, py, pz, pr] = pts[i]; g0.position.set(px, py, pz); g0.scale.setScalar(pr * (1 + Math.sin(now * 6 + i) * 0.05)); g0.userData.rim.rotation.z += 0.12; if (Math.random() < 0.5) { const an = Math.random() * 6.283; puff(px + Math.cos(an) * pr * 1.3, pz + Math.sin(an) * pr * 1.3, py + G.rand(-pr * 0.3, pr * 0.3), { color: Math.random() < 0.2 ? 0x6a2aa0 : 0x0a0410, op: 0.85, size: pr * 0.25, life: 1, grow: -0.4, vx: -Math.cos(an) * pr * 0.9, vy: -Math.sin(an) * pr * 0.9, vz: 0 }); } });
+    } else if (B.port) { B.port.forEach((g0) => { scene.remove(g0); disposeObj(g0); }); B.port = null; }
     if (Math.random() < 0.7) puff(ex + G.rand(-100, 100), ey + G.rand(-100, 100), ez + G.rand(0, 150), { color: red ? 0xff3010 : 0xb070ff, add: true, op: 1, size: 120, life: 0.6, grow: 2, vz: 30 });
-  } else if (B) { scene.remove(B.core); scene.remove(B.glow); B.core.geometry.dispose(); B.glow.geometry.dispose(); B.core.material.dispose(); B.glow.material.dispose(); saurerBeams.delete(id); }
+  } else if (B) { if (B.port) B.port.forEach((g0) => { scene.remove(g0); disposeObj(g0); }); scene.remove(B.core); scene.remove(B.glow); B.core.geometry.dispose(); B.glow.geometry.dispose(); B.core.material.dispose(); B.glow.material.dispose(); saurerBeams.delete(id); }
 }
 // 다크 디멘션 포탈: 검은 연기 소용돌이 (양 끝)
 const dpObjs = new Map();
@@ -2686,10 +2693,21 @@ function onFxFinal(f) {
   } else if (k === 'rfl') { for (let i = 0; i < 6; i++) puff(x, y, z, { color: i % 2 ? 0xffffff : 0xff70e0, add: true, op: 1, size: 3 + r * 0.5, life: 0.3, grow: 2, vx: G.rand(-10, 10), vy: G.rand(-10, 10), vz: G.rand(-10, 10) }); Audio.zap(d, 1400, 60); }
   else if (k === 'tmw') { G.UI.timeWarp(); }
   else if (k === 'dsm') {
-    // 검은 연기: 개방(0) · 도착(1) · 소멸(2)
-    const n0 = k === 'dsm' ? 40 : 0;
-    for (let i = 0; i < n0; i++) { const a = Math.random() * 6.283, rr = Math.random() * r; puff(x + Math.cos(a) * rr, y + Math.sin(a) * rr, z + G.rand(-r * 0.3, r * 0.6), { color: i % 6 === 0 ? 0x5a1a8a : 0x07030c, op: 0.9, size: r * 0.25 + 4, life: f[5] === 2 ? 1.2 : 2.5, grow: f[5] === 1 ? 1.2 : 2, vx: -Math.cos(a) * (f[5] === 0 ? 8 : -6), vy: -Math.sin(a) * (f[5] === 0 ? 8 : -6), vz: G.rand(-2, 4) }); }
-    if (f[5] !== 2) { const sph = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.MeshBasicMaterial({ color: 0x050008, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); sph.position.set(x, z, y); scene.add(sph); const t0 = performance.now(); const iv = setInterval(() => { const t = (performance.now() - t0) / 1600; const s0 = r * (f[5] === 0 ? Math.min(1, t * 1.5) : Math.max(0.01, 1 - t)); sph.scale.setScalar(Math.max(0.01, s0)); sph.material.opacity = 0.8 * (f[5] === 0 ? 1 : 1 - t); if (t >= 1) { clearInterval(iv); scene.remove(sph); sph.geometry.dispose(); sph.material.dispose(); } }, 40); }
+    // 검은 연기 포탈: 개방(0) · 도착(1) · 소멸(2) · 10+초 = 공격이 끝날 때까지 열려 있는 포탈
+    const mode = f[5] >= 10 ? 0 : f[5], hold = f[5] >= 10 ? f[5] - 10 : mode === 0 ? 1.4 : 0;
+    for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, rr = Math.random() * r; puff(x + Math.cos(a) * rr, y + Math.sin(a) * rr, z + G.rand(-r * 0.3, r * 0.6), { color: i % 6 === 0 ? 0x5a1a8a : 0x07030c, op: 0.9, size: r * 0.25 + 4, life: mode === 2 ? 1.2 : 2.5, grow: mode === 1 ? 1.2 : 2, vx: -Math.cos(a) * (mode === 0 ? 8 : -6), vy: -Math.sin(a) * (mode === 0 ? 8 : -6), vz: G.rand(-2, 4) }); }
+    if (mode !== 2) {
+      const sph = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.MeshBasicMaterial({ color: 0x050008, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide })); sph.position.set(x, z, y); scene.add(sph);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 8, 48), new THREE.MeshBasicMaterial({ color: 0x9a50ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); rim.position.copy(sph.position); rim.rotation.x = Math.PI / 2; scene.add(rim);
+      const grow = mode === 0 ? 0.4 : 0, shrink = mode === 0 ? 0.8 : 1.6, tot = grow + hold + shrink, t0 = performance.now();
+      const iv = setInterval(() => {
+        const t = (performance.now() - t0) / 1000;
+        const k0 = t < grow ? t / grow : t < grow + hold ? 1 : Math.max(0, 1 - (t - grow - hold) / shrink), s0 = Math.max(0.01, r * k0);
+        sph.scale.setScalar(s0); rim.scale.setScalar(s0 * 1.08); rim.rotation.z += 0.15; sph.material.opacity = 0.85 * Math.min(1, k0 * 1.5); rim.material.opacity = 0.95 * k0;
+        if (k0 > 0.6 && Math.random() < 0.5) { const a = Math.random() * 6.283; puff(x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3, z + G.rand(-r * 0.3, r * 0.3), { color: Math.random() < 0.2 ? 0x6a2aa0 : 0x0a0410, op: 0.85, size: r * 0.2 + 4, life: 1, grow: -0.4, vx: -Math.cos(a) * r * 0.9, vy: -Math.sin(a) * r * 0.9, vz: 0 }); }
+        if (t >= tot) { clearInterval(iv); [sph, rim].forEach((o) => { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }); }
+      }, 40);
+    }
     Audio.boom(d, 25); Audio.zap(d, 60, 900);
   }
   else if (k === 'dhand') {
@@ -2886,7 +2904,7 @@ const Cine = (() => {
     at(T.jugg, () => { cap('저거넛 메카 돌격', '저거넛 캐논 — 붉은 에너지 포탄'); });
     for (let k = 0; k < 12; k++) at(T.jugg + 0.3 + k * 0.4, () => { const m = S.jm[k % S.jm.length]; const p = m.pos, tg = spt(G.rand(-0.1, 0.3), G.rand(0.3, 0.7), G.rand(-0.3, 0.3)); shoot('jugg', [p[0], p[1], p[2] + 20], tg, 1.4, (q) => { fx('jx', q[0], q[1], q[2], 120); shakeCam(q[0], q[1], q[2], 3); }); });
     // 다크 게이트 반사
-    at(T.gate, () => { const f = spt(0.55, 0.6, 0); fx('dg', f[0], f[1], f[2], 700); cap('다크 게이트', '공격이 암흑 차원으로 빨려 들어가 — 쏜 쪽으로 되돌아온다'); });
+    at(T.gate, () => { const f = spt(0.55, 0.6, 0); fx('dsm', f[0], f[1], f[2], 450, 15); cap('다크 게이트', '공격이 암흑 차원으로 빨려 들어가 — 쏜 쪽으로 되돌아온다'); });
     for (let k = 0; k < 14; k++) at(T.gate + 0.8 + k * 0.3, () => { const sh = S.fleet[(k * 5 + 2) % S.fleet.length]; if (sh.dead) return; const p = sh.o.position, f = spt(0.55, 0.6, G.rand(-0.4, 0.4)); fx('dk', f[0], f[1], f[2], 60); shoot(k % 2 ? 'energy' : 'missile', f, [p.x, p.z, p.y], 1.0, () => { fx('dk', p.x, p.z, p.y, 50, 1); if (k % 3 === 0) boom(sh, false); else hitFx([p.x, p.z, p.y], true); }); });
     // 하전입자포
     at(T.cpc, () => { cap('하전입자팬 가동', '모든 공격과 에너지를 흡수한다 — 연합군의 포탄마저'); S.sa.cpc = 1; });
@@ -2895,12 +2913,12 @@ const Cine = (() => {
     at(T.cpc + 4.5, () => { S.sa.cpc = 2; S.beamT0 = S.t; cap('하전입자포', '세계 최강의 빔이 함대를 가른다'); flashW(0.6); });
     at(T.cpc + 13, () => { S.sa.cpc = 0; });
     // 다크 디멘션 스킬
-    at(T.dark, () => { cap('다크 핸드', '바로 옆 함선 위로 — 암흑 차원에서 거대한 손이 튀어나온다'); const sh = S.hero.ship; const p = sh.o.position; fx('dsm', p.x, p.z, p.y + 120, 280); fx('dhand', p.x, p.z, p.y - 120, 320, 0); S.grab = { sh, t0: S.t }; });
-    at(T.dark + 5, () => { cap('다크 레인', '하늘에서 하전입자포가 12갈래로 쏟아진다'); const c = S.fleetC; fx('dsm', c[0], c[1], c[2] + 1700, 600); for (let k = 0; k < 16; k++) setTimeout(() => { if (!S) return; const sh = S.fleet.filter((q) => !q.dead)[(k * 3) % 20], a = Math.random() * 6.283, r = Math.random() * 1400; const x = sh && k % 2 ? sh.o.position.x : c[0] + Math.cos(a) * r, y = sh && k % 2 ? sh.o.position.z : c[1] + Math.sin(a) * r, z = ground(x, y); fx('rainb', x, y, z, c[2] + 1700 - z); fx('cpch', x, y, z, 260); if (sh && k % 2 && k % 3 === 1) boom(sh, true); }, 400 + k * 160); });
+    at(T.dark, () => { cap('다크 핸드', '바로 옆 함선 위로 — 암흑 차원에서 거대한 손이 튀어나온다'); const sh = S.hero.ship; const p = sh.o.position; fx('dsm', p.x, p.z, p.y + 120, 280, 14.5); fx('dhand', p.x, p.z, p.y - 120, 320, 0); S.grab = { sh, t0: S.t }; });
+    at(T.dark + 5, () => { cap('다크 레인', '하늘에서 하전입자포가 12갈래로 쏟아진다'); const c = S.fleetC; fx('dsm', c[0], c[1], c[2] + 1700, 600, 13.4); for (let k = 0; k < 16; k++) setTimeout(() => { if (!S) return; const sh = S.fleet.filter((q) => !q.dead)[(k * 3) % 20], a = Math.random() * 6.283, r = Math.random() * 1400; const x = sh && k % 2 ? sh.o.position.x : c[0] + Math.cos(a) * r, y = sh && k % 2 ? sh.o.position.z : c[1] + Math.sin(a) * r, z = ground(x, y); fx('rainb', x, y, z, c[2] + 1700 - z); fx('cpch', x, y, z, 260); if (sh && k % 2 && k % 3 === 1) boom(sh, true); }, 400 + k * 160); });
     at(T.dark + 10.5, () => { cap('다크 이터', '전투기 편대가 암흑 차원의 구멍으로 빨려 들어간다'); const c = S.jetC; fx('dbh', c[0], c[1], c[2], 1000, 5); S.eater = { c, t0: S.t }; });
-    at(T.dark + 14.5, () => { cap('다크 꼬리치기', '꼬리만 암흑 차원을 지나 — 저거넛 메카를 후려친다'); const m = S.jm[2]; fx('dsm', m.pos[0], m.pos[1], m.pos[2] + 200, 300); setTimeout(() => { if (!S) return; fx('dtail', m.pos[0], m.pos[1], m.pos[2] - 100, 500, S.sa.yaw); m.hitT = S.t; fx('jx', m.pos[0], m.pos[1], m.pos[2] + 30, 120); }, 800); });
+    at(T.dark + 14.5, () => { cap('다크 꼬리치기', '꼬리만 암흑 차원을 지나 — 저거넛 메카를 후려친다'); const m = S.jm[2]; S.tailCam = [over(m.pos, 900, 250, 650, spt(-0.3, 0.4, 0)), [m.pos[0], m.pos[1], m.pos[2] + 120]]; fx('dsm', m.pos[0], m.pos[1], m.pos[2] + 200, 300, 12.6); const tp0 = spt(-0.5, 0.25, 0); fx('dsm', tp0[0], tp0[1], tp0[2], 260, 12.6); setTimeout(() => { if (!S) return; fx('dtail', m.pos[0], m.pos[1], m.pos[2] - 100, 500, S.sa.yaw); m.hitT = S.t; fx('jx', m.pos[0], m.pos[1], m.pos[2] + 30, 120); }, 800); });
     // 원거리 포격
-    at(T.remote, () => { cap('원거리 하전입자포', '암흑 차원으로 쏜 빔이 수십 km 밖 연합군 기지 하늘에서 내리꽂힌다'); const b0 = S.base; fx('dsm', b0[0] - 1500, b0[1], b0[2] + 1700, 450); S.sa.cpc = 1; });
+    at(T.remote, () => { cap('원거리 하전입자포', '암흑 차원으로 쏜 빔이 수십 km 밖 연합군 기지 하늘에서 내리꽂힌다'); const b0 = S.base; fx('dsm', b0[0] - 1500, b0[1], b0[2] + 1700, 450, 12.7); S.sa.cpc = 1; });
     at(T.remote + 2.5, () => { S.sa.cpc = 4; });
     at(T.remote + 7.5, () => { S.sa.cpc = 0; const b0 = S.base; fx('n', b0[0], b0[1], b0[2], 1400, 1); flashW(0.8); });
     // 입체기동
@@ -3088,7 +3106,7 @@ const Cine = (() => {
     if (t < T.dark + 5) { const sh = S.hero.ship, sp = [sh.x, sh.y, sh.z]; shot('k', over(sp, 1300, 300, 900, spt(0.5, 0.6, 0)), lerp3(sp, spt(0.5, 0.6, 0), 0.4)); return; }
     if (t < T.dark + 10.5) { const c = S.fleetC; shot('l', [c[0] + 700, c[1] + 900, c[2] + 120], [c[0], c[1], c[2] + 600]); return; }
     if (t < T.dark + 14.5) { const c = S.jetC; shot('m', [c[0] + 800, c[1] + 600, c[2] + 150], c); return; }
-    if (t < T.remote) { const m = S.jm[2].pos; shot('n', over(m, 260, 90, 200, spt(0.2, 0.6, 0)), spt(0.2, 0.6, 0)); return; }
+    if (t < T.remote) { if (S.tailCam) { shot('n', S.tailCam[0], S.tailCam[1]); return; } const m = S.jm[2].pos; shot('n', over(m, 260, 90, 200, spt(0.2, 0.6, 0)), spt(0.2, 0.6, 0)); return; }
     if (t < T.odm) { const b0 = S.base; const tr = [b0[0] + 600, b0[1] + 300, ground(b0[0] + 600, b0[1] + 300) + 25]; shot('o', tr, [b0[0] - 1500, b0[1], b0[2] + 1500]); if (t > T.remote + 5) shot('o2', [b0[0] + 3500, b0[1] + 2500, b0[2] + 1200], [b0[0], b0[1], b0[2] + 600]); return; }
     if (t < T.tunnel) {
       // 특공대 추적 카메라 — 병사 바깥쪽 가까이, 데스사우러가 화면을 가득 채움
