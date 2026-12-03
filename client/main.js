@@ -2799,7 +2799,7 @@ const Cine = (() => {
   // 함선 폭발
   function boom(sh, big) { if (!sh || sh.dead) return; sh.dead = true; const p = sh.o.position; fx(big ? 'jx' : 'x', p.x, p.z, p.y, big ? 160 : 40); for (let i = 0; i < 6; i++) setTimeout(() => fx('x', p.x + G.rand(-60, 60), p.z + G.rand(-60, 60), p.y + G.rand(-30, 30), 30), i * 120); sh.fall = 0.01; }
   // 입체기동 병사
-  function mkSoldier(i) { const o = mkHuman(2, 0, i); o.scale.setScalar(4); /* 연출: 원경에서도 보이게 */ addObj(o); return { o, u: o.userData, b: new Array(19).fill(0), pos: [0, 0, 0], anchor: null, yaw: 0, id: -9100 - i }; }
+  function mkSoldier(i) { const o = mkHuman(2, 0, i); o.scale.setScalar(4); /* 연출: 원경에서도 보이게 */ const gl0 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xbfefff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.85, fog: false })); gl0.scale.setScalar(2.2); gl0.position.y = 1; o.add(gl0); addObj(o); return { o, u: o.userData, b: new Array(19).fill(0), pos: [0, 0, 0], anchor: null, yaw: 0, id: -9100 - i }; }
   function soldierDraw(s0, now, reel, burst) {
     place(s0.o, s0.pos[0], s0.pos[1], s0.pos[2], s0.yaw);
     s0.b[5] = s0.yaw; s0.b[14] = s0.anchor ? [s0.anchor[0], s0.anchor[1], s0.anchor[2]] : 0; s0.b[15] = 1;
@@ -2962,7 +2962,7 @@ const Cine = (() => {
         for (const [a, bb, t0, t1] of legs) if (kk >= t0) { const u = G.clamp((kk - t0) / (t1 - t0), 0, 1); const off = [(i - 2.5) * 12, (i % 2 ? 1 : -1) * 10, 0]; const A0 = [a[0] + off[0], a[1] + off[1], a[2]], B0 = [bb[0] + off[0], bb[1] + off[1], bb[2] + off[2]]; pos = swing(A0, B0, sm(u), 60 + i * 8); anc = u < 1 ? [B0[0], B0[1], B0[2] + 30] : null; reel = u < 1; }
         if (kk < 0) pos = start;
         s0.yaw = Math.atan2(chestA[1] - pos[1], chestA[0] - pos[0]); s0.pos = pos; s0.anchor = anc; soldierDraw(s0, now, reel, reel && Math.random() < 0.2);
-        if (reel && Math.random() < 0.4) puff(pos[0], pos[1], pos[2] + 1, { color: 0xffffff, op: 0.5, size: 2, life: 1, grow: 2, vz: 0 });
+        if (Math.random() < 0.6) puff(pos[0], pos[1], pos[2] + 3, { color: 0xffffff, op: 0.7, size: 6, life: 1.6, grow: 2.5, vz: 0 });
       });
       // 눈 레이저: 특공대를 노리지만 빗나감
       if (Math.random() < 0.08 && k < 14) { const e1 = spt(0.37, 0.93, 0.04), s0 = S.sold[Math.floor(Math.random() * S.sold.length)], tg = [s0.pos[0] + G.rand(-40, 40), s0.pos[1] + G.rand(-40, 40), s0.pos[2] + G.rand(-30, 30)]; shoot(5, e1, tg, 0.25, (q) => fx('x', q[0], q[1], q[2], 8)); }
