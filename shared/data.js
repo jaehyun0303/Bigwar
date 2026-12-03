@@ -585,6 +585,7 @@
     const c = Math.cos(v.yaw), s0 = Math.sin(v.yaw), fx = d.L * P0[0], fy = d.W * P0[2];
     return { x: v.x + c * fx - s0 * fy, y: v.y + s0 * fx + c * fy, z: v.z + d.H * P0[1] };
   };
+  G.ANC_SKILLS = [['hand', '1', '다크 핸드', '🖐'], ['grab', '2', '다크 그랩', '✊'], ['rain', '3', '다크 레인', '🌧'], ['eater', '4', '다크 이터', '🕳'], ['bind', '5', '다크 바인드', '⛓'], ['step', '6', '다크 스텝', '👣'], ['dome', '7', '다크 돔', '🛡'], ['disarm', '8', '다크 디스암', '🚫'], ['quake', '9', '지진 발구르기', '💥'], ['roar', '0', '포효', '📢'], ['missiles', '-', '등 미사일', '🚀'], ['ring', '=', '멸망의 고리', '⭕']];
   G.saurerSeats = [[-0.25, 0.42, 0.12], [-0.33, 0.36, -0.12], [-0.42, 0.3, 0.1], [0.2, 0.58, 0.22], [0.2, 0.58, -0.22], [0.06, 0.66, 0]];
   G.amsRect = function () { const Wd = G.World; return { x0: Wd.PW * 0.15, x1: Wd.PW * 0.85, y0: Wd.PH * 0.15, y1: Wd.PH * 0.85 }; };
   G.amsKeys = function () { const R = G.amsRect(), my = (R.y0 + R.y1) / 2; return { gate: { x: R.x0 + 900, y: my }, core: { x: R.x1 - 3200, y: my }, R }; };

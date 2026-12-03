@@ -1740,6 +1740,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyV' && C.fireCam) { C.fireCam = null; return; }
   if (e.code === 'KeyV') { if (C.me && C.me.vt && G.VEHICLES[C.me.vt].kind === 'ship' && !G.VEHICLES[C.me.vt].mother) { C.shipOut = !C.shipOut; G.UI.toast(C.shipOut ? '외부 시점' : '🚢 함교 내부 시점', 'info'); } else C.fp = !C.fp; }
   if (e.code === 'KeyR' && !(C.me && C.me.v)) G.Net.act('reload');
+  if (C.me && C.me.anc) { const kk = e.code.startsWith('Digit') ? e.code.slice(5) : e.code === 'Minus' ? '-' : e.code === 'Equal' ? '=' : null; const S0 = kk && G.ANC_SKILLS.find((q) => q[1] === kk); if (S0) { G.Net.act('anc', { sk: S0[0] }); return; } }
   if (/^Digit[1-8]$/.test(e.code) && !(C.me && C.me.v)) G.Net.act('weapon', { v: +e.code.slice(5) - 1 });
   if (e.code === 'KeyQ' && C.me && C.me.odm && !C.me.v) { G.Net.act('odm', { op: 'weap' }); return; }
   if (e.code === 'KeyQ' && !(C.me && C.me.v)) { const p = G.S.player; G.Net.act('weapon', { v: (p.cur + 1) % p.weapons.length }); }
@@ -2685,6 +2686,30 @@ function onFxFinal(f) {
     for (let i = 0; i < n0; i++) { const a = Math.random() * 6.283, rr = Math.random() * r; puff(x + Math.cos(a) * rr, y + Math.sin(a) * rr, z + G.rand(-r * 0.3, r * 0.6), { color: i % 6 === 0 ? 0x5a1a8a : 0x07030c, op: 0.9, size: r * 0.25 + 4, life: f[5] === 2 ? 1.2 : 2.5, grow: f[5] === 1 ? 1.2 : 2, vx: -Math.cos(a) * (f[5] === 0 ? 8 : -6), vy: -Math.sin(a) * (f[5] === 0 ? 8 : -6), vz: G.rand(-2, 4) }); }
     if (f[5] !== 2) { const sph = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.MeshBasicMaterial({ color: 0x050008, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); sph.position.set(x, z, y); scene.add(sph); const t0 = performance.now(); const iv = setInterval(() => { const t = (performance.now() - t0) / 1600; const s0 = r * (f[5] === 0 ? Math.min(1, t * 1.5) : Math.max(0.01, 1 - t)); sph.scale.setScalar(Math.max(0.01, s0)); sph.material.opacity = 0.8 * (f[5] === 0 ? 1 : 1 - t); if (t >= 1) { clearInterval(iv); scene.remove(sph); sph.geometry.dispose(); sph.material.dispose(); } }, 40); }
     Audio.boom(d, 25); Audio.zap(d, 60, 900);
+  }
+  else if (k === 'dhand') {
+    // 다크 디멘션에서 거대한 손(갈퀴 3개)만 튀어나와 할큄
+    const g0 = new THREE.Group(); g0.position.set(x, z, y); scene.add(g0); const gm = mat('#a2a5ac', { metalness: 0.8, roughness: 0.25 }), rm = mat('#d0141e', { metalness: 0.4 });
+    const arm = new THREE.Group(); arm.position.y = r * 0.8; g0.add(arm); const fa = box(r * 0.5, r * 0.18, r * 0.2, rm); fa.position.x = -r * 0.25; arm.add(fa);
+    for (let i = 0; i < 3; i++) { const cl = box(r * 0.6, r * 0.05, r * 0.06, gm); cl.geometry.translate(r * 0.3, 0, 0); cl.position.set(0, 0, (i - 1) * r * 0.12); cl.rotation.z = -0.4 - i * 0.1; arm.add(cl); }
+    const yaw = f[5] || 0, t0 = performance.now(); arm.rotation.y = -yaw;
+    const iv = setInterval(() => { const t = (performance.now() - t0) / 700; arm.rotation.z = -t * 1.6; arm.position.y = r * 0.8 - t * r * 0.6; if (t >= 1) { clearInterval(iv); scene.remove(g0); disposeObj(g0); } }, 30);
+    for (let i = 0; i < 18; i++) puff(x + G.rand(-r, r) * 0.5, y + G.rand(-r, r) * 0.5, z + 10, { color: i % 3 ? 0x8a7a60 : 0xffffff, op: 0.8, size: r * 0.15, life: 1.6, grow: 2, vz: 10 });
+    shakeCam(x, y, z, 3); Audio.boom(d * 0.4, 60);
+  }
+  else if (k === 'rainb') { const bm = new THREE.Mesh(new THREE.CylinderGeometry(25, 25, r, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xc080ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); bm.position.set(x, z + r / 2, y); scene.add(bm); let o = 0.85; const iv = setInterval(() => { o -= 0.08; bm.material.opacity = Math.max(0, o); bm.scale.x = bm.scale.z = 1 + (0.85 - o) * 2; if (o <= 0) { clearInterval(iv); scene.remove(bm); bm.geometry.dispose(); bm.material.dispose(); } }, 40); }
+  else if (k === 'dbh' || k === 'ddome') {
+    const dome = k === 'ddome', life = (f[5] || 4) * 1000, sph = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), new THREE.MeshBasicMaterial({ color: dome ? 0x1a0030 : 0x020004, transparent: true, opacity: dome ? 0.35 : 0.9, depthWrite: false, side: THREE.DoubleSide })); sph.position.set(x, z, y); scene.add(sph);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 8, 64), new THREE.MeshBasicMaterial({ color: 0x9a50ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })); rim.position.copy(sph.position); rim.rotation.x = Math.PI / 2; scene.add(rim);
+    const t0 = performance.now(), R0 = dome ? r : r * 0.25; const iv = setInterval(() => { const t = (performance.now() - t0) / life; const s0 = R0 * (t < 0.1 ? t / 0.1 : t > 0.9 ? (1 - t) / 0.1 : 1); sph.scale.setScalar(Math.max(0.01, s0)); rim.scale.setScalar(Math.max(0.01, dome ? s0 : r * (1 - t * 0.6))); rim.rotation.z += 0.08; if (!dome && Math.random() < 0.6) { const a = Math.random() * 6.283; puff(x + Math.cos(a) * r, y + Math.sin(a) * r, z + G.rand(-50, 150), { color: 0x2a1040, op: 0.8, size: 60, life: 1, grow: -0.5, vx: -Math.cos(a) * r, vy: -Math.sin(a) * r, vz: 0 }); } if (t >= 1) { clearInterval(iv); [sph, rim].forEach((q) => { scene.remove(q); q.geometry.dispose(); q.material.dispose(); }); } }, 40);
+    Audio.zap(d, 50, 1500);
+  }
+  else if (k === 'dbind') { for (let i = 0; i < 30; i++) { const a = Math.random() * 6.283, rr = Math.random() * r; puff(x + Math.cos(a) * rr, y + Math.sin(a) * rr, z + 2, { color: i % 4 ? 0x07030c : 0x6a2aa0, op: 0.9, size: 40, life: 3, grow: 0.5, vz: 2 }); } Audio.zap(d, 70, 700); }
+  else if (k === 'quake' || k === 'ring' || k === 'roar') {
+    const col = k === 'ring' ? 0xff2010 : k === 'roar' ? 0xffd0a0 : 0xa08a60, n0 = k === 'roar' ? 3 : 1;
+    for (let j = 0; j < n0; j++) setTimeout(() => { const rg = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 96), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: k === 'quake' ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, fog: false })); if (k !== 'roar') rg.rotation.x = -Math.PI / 2; else rg.lookAt(camera.position); rg.position.set(x, z + 5, y); scene.add(rg); let s0 = r * 0.05, o = 0.9; const iv = setInterval(() => { s0 += r * 0.045; o -= 0.04; rg.scale.setScalar(s0); rg.material.opacity = Math.max(0, o); if (o <= 0) { clearInterval(iv); scene.remove(rg); rg.geometry.dispose(); rg.material.dispose(); } }, 40); }, j * 250);
+    if (k === 'quake') for (let i = 0; i < 30; i++) { const a = Math.random() * 6.283, rr = Math.random() * r * 0.8; puff(x + Math.cos(a) * rr, y + Math.sin(a) * rr, z + 5, { color: 0x8a7a60, op: 0.8, size: 80, life: 3, grow: 2, vz: 12 }); }
+    shakeCam(x, y, z, k === 'roar' ? 4 : 7); Audio.boom(d * 0.3, 120);
   }
   else if (k === 'cpcc') {
     // 하전입자팬 흡수: 주변 입자가 팬으로 빨려 들어감

@@ -272,3 +272,9 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 #hud-odm { display: none; font-size: 12px; margin: 4px 0; max-width: 360px; pointer-events: auto; }
 #hud-odm .pbar { height: 6px; margin: 2px 0; }
 #hud-odm .btn { padding: 2px 8px; font-size: 12px; margin-top: 3px; }
+#hud-war .ancbar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 4px; }
+#hud-war .ancbar .btn.anc { padding: 2px 1px; font-size: 13px; line-height: 1.1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+#hud-war .ancbar .btn.anc b { font-size: 9px; opacity: 0.7; }
+#hud-war .ancbar .btn.anc small { font-size: 8px; white-space: nowrap; overflow: hidden; max-width: 100%; }
+#hud-war .ancbar .btn.anc.cd { opacity: 0.45; }
+#hud-war:has(.ancbar) { max-width: 380px; }
