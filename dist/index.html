@@ -283,6 +283,18 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 #hud-war .ancbar .btn.anc.cd { opacity: 0.45; }
 #hud-war:has(.ancbar) { max-width: 380px; }
 
+/* 시네마틱 */
+#cine { display: none; position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+#cine .lb { position: absolute; left: 0; right: 0; height: 11vh; background: #000; }
+#cine .lb.top { top: 0; } #cine .lb.bot { bottom: 0; }
+#cine-title { position: absolute; top: 40%; width: 100%; text-align: center; color: #f4e6d0; font-size: clamp(28px, 6vw, 64px); font-weight: 800; letter-spacing: 0.08em; text-shadow: 0 0 24px #a01010, 0 0 6px #000; opacity: 0; transition: opacity 1.5s; z-index: 3; }
+#cine-title small { display: block; font-size: clamp(13px, 2vw, 20px); font-weight: 400; letter-spacing: 0.02em; color: #e8d8c8; margin-top: 10px; }
+#cine-cap { position: absolute; bottom: 13vh; width: 100%; text-align: center; color: #fff; font-size: clamp(15px, 2.6vw, 26px); text-shadow: 0 0 8px #000, 0 0 3px #000; opacity: 0; transition: opacity 0.6s; z-index: 3; padding: 0 16px; box-sizing: border-box; }
+#cine-cap small { font-size: 0.65em; color: #ddd; }
+#cine-black { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 0.6s; z-index: 2; }
+#cine-skip { position: absolute; top: calc(11vh + 10px); right: 14px; pointer-events: auto; z-index: 4; font-size: 13px; opacity: 0.8; }
+body.cine #hud, body.cine #touch, body.cine #labels, body.cine #toasts, body.cine #clickhint, body.cine #wp { display: none !important; }
+
 html, body { height: 100%; background: #0d1117; }
 </style>
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
@@ -290,6 +302,7 @@ html, body { height: 100%; background: #0d1117; }
 
   <div id="view"></div>
   <div id="uwtint"></div>
+  <div id="cine"><div class="lb top"></div><div class="lb bot"></div><div id="cine-title"></div><div id="cine-cap"></div><div id="cine-black"></div><button id="cine-skip" class="btn">건너뛰기 ✕</button></div>
 
   <div id="hud" class="hidden">
     <div id="hud-tl"><div id="hud-date"></div><div id="hud-loc"></div><div id="hud-missions"></div><div id="hud-minv"></div></div>
@@ -347,10 +360,10 @@ html, body { height: 100%; background: #0d1117; }
   </div>
   <div id="loading" class="hidden">월드 생성 중...</div>
 
-  <script>window.BIGWAR_LOCAL = true; window.BIGWAR_VER = "2612031353"; window.BIGWAR_WORKER_URL = "worker.js?v=2612031353";</script>
-  <script charset="utf-8" src="shared/util.js?v=2612031353"></script>
-  <script charset="utf-8" src="shared/data.js?v=2612031353"></script>
-  <script charset="utf-8" src="shared/world.js?v=2612031353"></script>
-  <script charset="utf-8" src="shared/sim.js?v=2612031353"></script>
-  <script charset="utf-8" src="ui.js?v=2612031353"></script>
-  <script type="module" charset="utf-8" src="main.js?v=2612031353"></script>
+  <script>window.BIGWAR_LOCAL = true; window.BIGWAR_VER = "2612031414"; window.BIGWAR_WORKER_URL = "worker.js?v=2612031414";</script>
+  <script charset="utf-8" src="shared/util.js?v=2612031414"></script>
+  <script charset="utf-8" src="shared/data.js?v=2612031414"></script>
+  <script charset="utf-8" src="shared/world.js?v=2612031414"></script>
+  <script charset="utf-8" src="shared/sim.js?v=2612031414"></script>
+  <script charset="utf-8" src="ui.js?v=2612031414"></script>
+  <script type="module" charset="utf-8" src="main.js?v=2612031414"></script>
