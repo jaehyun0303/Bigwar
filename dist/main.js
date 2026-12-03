@@ -1272,6 +1272,7 @@ var puffTex = tex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 2, 
 const parts = [];
 function puff(x, y, z, o) {
   if (parts.length > 700) return;
+  { const cx = camera.position.x - x, cy = camera.position.y - z, cz = camera.position.z - y, sz = (o.size || 2) * (1 + (o.grow || 1)); if (cx * cx + cy * cy + cz * cz < sz * sz * 1.2) return; } // 카메라를 덮는 입자는 생략 (화면이 하얘지는 현상 방지)
   const m = new THREE.SpriteMaterial({ map: puffTex, color: o.color || 0x888888, transparent: true, opacity: o.op || 0.6, depthWrite: false, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending });
   const s = new THREE.Sprite(m);
   toThree(x, y, z, s.position);
@@ -1838,7 +1839,7 @@ function sendInput(dt) {
     t: 'in', k: { w: !!k.KeyW, a: !!k.KeyA, s: !!k.KeyS, d: !!k.KeyD, shift: !!(k.ShiftLeft || k.ShiftRight), ctrl: !!(k.ControlLeft || k.ControlRight || (k.KeyC && !C.me.mech)), space: !!k.Space, z: !!k.KeyZ, x: !!(k.KeyX && !C.me.v), b: !!k.KeyB },
     mk: C.me.mech ? { q: !!k.KeyQ, f: !!k.KeyF, c: !!k.KeyC, x: !!k.KeyX } : undefined,
     f1: C.mouse.l && C.locked, f2: C.mouse.r && C.locked && !!C.me.v, f3: (C.mouse.m || (k.KeyX && !C.me.mech) || (inJet && !G.VEHICLES[C.me.vt].vtol && k.Space)) && C.locked,
-    f4: !!(C.me.v && k.KeyR && C.locked), ads: !C.me.v && C.ads,
+    f4: !!(C.me.v && k.KeyR && C.locked), ads: !C.me.v && C.ads && !C.me.odm, hk: !C.me.v && !!(k.Hook || (C.me.odm && (C.mouse.r || C.ads) && C.locked)),
     aim: C.aim, cy: C.yaw, cp: C.pitch, st: [sp, sr, sy],
   });
 }
@@ -2329,8 +2330,9 @@ function odmVisual(o, u, b, flags, now, id) {
     if (A) { const loc = o.worldToLocal(new THREE.Vector3(A[0] + s * 0.25 * Math.sin(b[5]), A[2], A[1] - s * 0.25 * Math.cos(b[5]))); const pa = w.geometry.attributes.position; pa.setXYZ(0, -0.02, 0.98, s * 0.31); pa.setXYZ(1, loc.x, loc.y, loc.z); pa.needsUpdate = true; w.geometry.computeBoundingSphere(); }
   }
   const wx = o.position.x, wy = o.position.z, wz = o.position.y;
-  if ((flags & 1024) && Math.random() < 0.5) puff(wx - Math.cos(b[5]) * 0.3, wy - Math.sin(b[5]) * 0.3, wz + 0.9, { color: 0xf0f0f0, op: 0.5, size: 0.45, life: 0.7, grow: 2.5, vz: 0.3 });
-  if ((flags & 2048) && Math.random() < 0.9) puff(wx - Math.cos(b[5]) * 0.4, wy - Math.sin(b[5]) * 0.4, wz + 0.9, { color: 0xffffff, op: 0.8, size: 0.8, life: 0.8, grow: 3, vz: 0 });
+  const mine = C.me && id === C.me.e;
+  if ((flags & 1024) && Math.random() < (mine ? 0.12 : 0.5)) puff(wx - Math.cos(b[5]) * 0.3, wy - Math.sin(b[5]) * 0.3, wz + 0.9, { color: 0xf0f0f0, op: 0.5, size: 0.45, life: 0.7, grow: 2.5, vz: 0.3 });
+  if ((flags & 2048) && Math.random() < (mine ? 0.3 : 0.9)) puff(wx - Math.cos(b[5]) * 0.4, wy - Math.sin(b[5]) * 0.4, wz + 0.9, { color: 0xffffff, op: 0.8, size: 0.8, life: 0.8, grow: 3, vz: 0 });
 }
 // 데스스팅거 내부 (동력로 구역)
 const dsiView = (() => {
@@ -2875,6 +2877,9 @@ if (C.touch) (function () {
       <button class="tb" data-hold="KeyX" id="tb-blink">대시</button>
       <button class="tb" data-hold="KeyZ" id="tb-warp">공간도약</button>
       <button class="tb" data-tap="ads" id="tb-ads">조준</button>
+      <button class="tb big" data-hold="Hook" id="tb-hook" style="display:none">🪝앵커</button>
+      <button class="tb" data-tap="odm" id="tb-odm" style="display:none">🪝입체기동</button>
+      <button class="tb" data-hold="ShiftLeft" id="tb-reel" style="display:none">고속감기</button>
       <button class="tb" data-hold="KeyB" id="tb-boost">부스트</button>
       <button class="tb" data-hold="KeyZ" id="tb-down">하강</button>
       <button class="tb" data-hold="ShiftLeft" id="tb-thr">추력+</button>
@@ -2944,7 +2949,9 @@ if (C.touch) (function () {
     if (t === 'enter') G.Net.act('enter');
     else if (t === 'use') useKey();
     else if (t === 'reload') G.Net.act('reload');
+    else if (t === 'next' && C.me && C.me.odm) G.Net.act('odm', { op: 'weap' });
     else if (t === 'next') { const p = G.S.player; G.Net.act('weapon', { v: (p.cur + 1) % p.weapons.length }); }
+    else if (t === 'odm') G.Net.act('odm', { op: 'toggle' });
     else if (t === 'view' && C.fireCam) C.fireCam = null;
     else if (t === 'view') { if (C.me && C.me.vt && G.VEHICLES[C.me.vt].kind === 'ship' && !G.VEHICLES[C.me.vt].mother) C.shipOut = !C.shipOut; else C.fp = !C.fp; }
     else if (t === 'ads') { C.ads = !C.ads; b.classList.toggle('on', C.ads); }
@@ -2978,16 +2985,21 @@ if (C.touch) (function () {
     show('tb-up', kind === 'foot' || kind === 'heli' || kind === 'mech' || (d && (d.vtol || d.sub)));
     show('tb-blink', (kind === 'foot' && agMe) || kind === 'mech');
     show('tb-warp', kind === 'foot' && agMe);
-    show('tb-ads', kind === 'foot');
+    { const nn0 = G.S.nations[G.S.player.nation], odmT = !!(nn0 && nn0.techs.inf_odm); show('tb-odm', kind === 'foot' && odmT); $('tb-odm').textContent = me.odm ? (me.odm.t === 'ap' ? '🪝대인형→해제' : '🪝→대인형/해제') : '🪝입체기동'; show('tb-hook', kind === 'foot' && !!me.odm); show('tb-reel', kind === 'foot' && !!me.odm); }
+    show('tb-ads', kind === 'foot' && !me.odm);
+    if (me.odm && C.ads) { C.ads = false; $('tb-ads').classList.remove('on'); }
     if (kind !== 'foot' && C.ads) { C.ads = false; $('tb-ads').classList.remove('on'); }
     show('tb-boost', !!(d && (d.hover || d.vtol || d.grav) && kind !== 'mech') || !!(d && d.gf && kind === 'mech'));
     $('tb-boost').textContent = d && d.grav ? '초공간' : '부스트';
-    $('tb-up').textContent = kind === 'foot' ? '점프' : d && d.sub ? '부상' : '상승';
+    $('tb-up').textContent = kind === 'foot' ? (me.odm ? '💨가스분사' : '점프') : d && d.sub ? '부상' : '상승';
     show('tb-down', kind === 'heli' || (d && (d.vtol || d.sub || (kind === 'mech' && d.hover))));
     $('tb-down').textContent = d && d.sub ? '잠항' : '하강';
     $('tb-down').dataset.hold = kind === 'heli' ? 'ControlLeft' : 'KeyZ';
     show('tb-thr', kind === 'jet' || (kind === 'mech' && d.jugg)); show('tb-thrd', kind === 'jet' || (kind === 'mech' && d.jugg));
-    show('tb-reload', kind === 'foot'); show('tb-next', kind === 'foot'); show('tb-run', kind === 'foot');
+    show('tb-reload', kind === 'foot'); show('tb-next', kind === 'foot'); show('tb-run', kind === 'foot' && !me.odm);
+    if (me.odm && C.keys.ShiftLeft && $('tb-run').classList.contains('on')) { C.keys.ShiftLeft = false; $('tb-run').classList.remove('on'); }
+    $('tb-next').textContent = me.odm ? (me.odm.w === 'spear' ? '⚡뇌창' : me.odm.t === 'ap' ? '🔫산탄' : '🗡칼날') : '무기';
+    $('tb-reload').textContent = me.odm && me.odm.t !== 'ap' ? '칼날교체' : '장전';
     $('tb-enter').textContent = d ? (kind === 'jet' ? '탈출' : kind === 'ship' ? '하선' : '하차') : '탑승';
     const np = kind === 'foot' ? nearPoints() : {};
     show('tb-use', !!(np.hq || np.armory || np.shop));

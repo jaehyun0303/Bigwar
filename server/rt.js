@@ -515,7 +515,7 @@ RT.update = function (dt) {
       const g = Math.max(W().ground(h.x, h.y), h.z >= pz - 3 ? pz : -1e9);
       if (h.chute) { h.z -= 6 * dt; if (h.z <= g) { h.z = g; h.chute = false; } }
       else if (h.air) {
-        h.vz = (h.vz || 0) - GRAV * (h.agv ? (h.agDash > RT.t ? 0.15 : 0.55) : h.glide && h.vz < 0 ? 0.12 : 0.75) * dt;
+        if (!h.odmFly) h.vz = (h.vz || 0) - GRAV * (h.agv ? (h.agDash > RT.t ? 0.15 : 0.55) : h.glide && h.vz < 0 ? 0.12 : 0.75) * dt;
         if (h.glide && h.vz < -3) h.vz = -3;
         h.z += h.vz * dt;
         const floor = Math.max(g, W().tileAt(h.x, h.y) === W().TT.BUILD ? W().buildingH(h.x, h.y) : g);

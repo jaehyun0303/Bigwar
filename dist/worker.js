@@ -2883,7 +2883,7 @@ RT.update = function (dt) {
       const g = Math.max(W().ground(h.x, h.y), h.z >= pz - 3 ? pz : -1e9);
       if (h.chute) { h.z -= 6 * dt; if (h.z <= g) { h.z = g; h.chute = false; } }
       else if (h.air) {
-        h.vz = (h.vz || 0) - GRAV * (h.agv ? (h.agDash > RT.t ? 0.15 : 0.55) : h.glide && h.vz < 0 ? 0.12 : 0.75) * dt;
+        if (!h.odmFly) h.vz = (h.vz || 0) - GRAV * (h.agv ? (h.agDash > RT.t ? 0.15 : 0.55) : h.glide && h.vz < 0 ? 0.12 : 0.75) * dt;
         if (h.glide && h.vz < -3) h.vz = -3;
         h.z += h.vz * dt;
         const floor = Math.max(g, W().tileAt(h.x, h.y) === W().TT.BUILD ? W().buildingH(h.x, h.y) : g);
@@ -6290,7 +6290,7 @@ RT.odmAct = function (p, a) {
     if (want === 'ap' && !n.techs.inf_odmap) return '대인 입체기동장치 기술이 필요합니다.';
     if (h.veh || h.aboard) return '차량·모선에서는 장착할 수 없습니다.';
     if (!p.odm) p.odm = Object.assign(RT.odmFull(p, n), { spearsMax: n && n.techs.inf_tspear ? 4 : 0 });
-    h.odmOn = want || null; h.hook = null; h.odV = { x: 0, y: 0 }; p.odmW = want === 'ap' ? 'gun' : 'blade';
+    h.odmOn = want || null; h.hook = null; h.odmFly = false; h.odV = { x: 0, y: 0 }; p.odmW = want === 'ap' ? 'gun' : 'blade';
     G.Net.notify(p.id, want ? '🪝 ' + RT.ODM[want].name + ' 장착 — 우클릭 꾹: 앵커 · Space: 가스 분사 · 좌클릭: ' + (want === 'ap' ? '산탄총' : '칼날') + (p.odm.spears ? ' · Q: 뇌창' : '') + ' · G: 전환/해제' : '입체기동장치 해제', 'good');
     return null;
   }
@@ -6301,7 +6301,7 @@ RT.odmAct = function (p, a) {
     const cur = h.odmOn || '', nx = order[(order.indexOf(cur) + 1) % order.length];
     if (!p.odm) p.odm = RT.odmFull(p, n);
     if (p.odm.spears === undefined || (n.techs.inf_tspear && p.odm.spearsMax !== 4)) { p.odm.spears = n.techs.inf_tspear ? 4 : 0; p.odm.spearsMax = n.techs.inf_tspear ? 4 : 0; }
-    h.odmOn = nx || null; h.hook = null; h.odV = { x: 0, y: 0 }; p.odmW = nx === 'ap' ? 'gun' : 'blade';
+    h.odmOn = nx || null; h.hook = null; h.odmFly = false; h.odV = { x: 0, y: 0 }; p.odmW = nx === 'ap' ? 'gun' : 'blade';
     G.Net.notify(p.id, nx ? '🪝 ' + RT.ODM[nx].name + ' 장착 — 우클릭(누르고 있기): 앵커 발사·감기 · Space: 가스 분사 · Shift: 고속 감기 · WASD: 공중 조향 · 좌클릭: ' + (nx === 'ap' ? '산탄총' : '칼날 베기(빠를수록 강함)') + ' · Q: ' + (p.odm.spears ? '뇌창 전환' : '—') + ' · R: ' + (nx === 'ap' ? '재장전' : '칼날 교체') + ' · 도시에서 F: 가스 보급' : '입체기동장치 해제', 'info');
     return null;
   }
@@ -6365,61 +6365,90 @@ RT.odmAnchorPos = function (a) {
   const c = Math.cos(v.yaw), s = Math.sin(v.yaw);
   return { x: v.x + a.lx * c - a.ly * s, y: v.y + a.lx * s + a.ly * c, z: v.z + a.lz };
 };
+// 앵커 조준 보조: 정확히 맞지 않으면 시선 주변 원뿔(최대 ~28°)에서 가장 가까운 걸 곳을 찾는다 (폰 조작 배려)
+RT.odmAssist = function (h, aim, range) {
+  const ex = h.x, ey = h.y, ez = h.z + 1.4;
+  let dx, dy, dz;
+  if (aim) { dx = aim[0] - ex; dy = aim[1] - ey; dz = aim[2] - ez; } else { dx = Math.cos(h.yaw); dy = Math.sin(h.yaw); dz = Math.sin(h.pitch || 0); }
+  const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+  const tryDir = (x, y, z) => RT.odmFindAnchor(h, [ex + x * 500, ey + y * 500, ez + z * 500], range);
+  let a = tryDir(dx, dy, dz);
+  if (a) return a;
+  // 수직 보조 벡터
+  let ux = -dy, uy = dx, uz = 0; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
+  const vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
+  for (const ang of [0.12, 0.24, 0.36, 0.48]) for (let k = 0; k < 8; k++) {
+    const t = (k / 8) * 6.283 + ang * 3, c = Math.cos(t) * Math.tan(ang), s0 = Math.sin(t) * Math.tan(ang);
+    let x = dx + ux * c + vx * s0, y = dy + uy * c + vy * s0, z = dz + uz * c + vz * s0 + (k === 2 ? 0.05 : 0);
+    const n = Math.hypot(x, y, z); a = tryDir(x / n, y / n, z / n);
+    if (a) return a;
+  }
+  return null;
+};
+// 입체기동 비행: 위치 기반 와이어(진자) · 자체 중력 · 가스 감기/분사 · 관성
 RT.odmMove = function (p, h, inp, k, mf, ms, cy, dt) {
   const n = P.nation(p), O = p.odm || (p.odm = RT.odmFull(p, n)), C0 = RT.ODM[h.odmOn];
   h.yaw = cy; h.pitch = inp.cp || 0; h.ads = false; h.agv = false; h.glide = false;
   h.weapon = C0.wpn;
   const v = h.odV || (h.odV = { x: 0, y: 0 });
   let vz = h.vz || 0;
-  // 앵커 발사 / 해제
-  if (inp.ads && !h.hook && !p._hkHeld) {
+  const hk = !!(inp.hk || inp.ads);
+  // 앵커 발사 (누르는 순간) / 해제 (뗄 때)
+  if (hk && !h.hook && !p._hkHeld) {
     p._hkHeld = true;
     if (O.gas > 0.5) {
-      const a = RT.odmFindAnchor(h, inp.aim, C0.range);
-      if (a) { h.hook = a; const A = RT.odmAnchorPos(a); h.hookL = Math.hypot(A.x - h.x, A.y - h.y, A.z - h.z - 1); RT.fxAdd({ k: 'hk', x: A.x, y: A.y, z: A.z, r: 1 }); }
-      else G.Net.notify(p.id, '🪝 와이어가 닿는 곳이 없습니다 (사거리 ' + C0.range + 'm)', 'bad');
+      const a = RT.odmAssist(h, inp.aim, C0.range);
+      if (a) { h.hook = a; const A = RT.odmAnchorPos(a); h.hookL = Math.hypot(A.x - h.x, A.y - h.y, A.z - h.z - 1); h.air = true; RT.fxAdd({ k: 'hk', x: A.x, y: A.y, z: A.z, r: 1 }); }
+      else G.Net.notify(p.id, '🪝 와이어가 닿는 곳이 없습니다 (' + C0.range + 'm 안의 건물·나무·지형을 향해 쏘세요)', 'bad');
     } else G.Net.notify(p.id, '⛽ 가스 없음 — 도시에서 보급 (F)', 'bad');
   }
-  if (!inp.ads) { p._hkHeld = false; if (h.hook) h.hook = null; }
+  if (!hk) { p._hkHeld = false; if (h.hook) { h.hook = null; } }
   let A = h.hook ? RT.odmAnchorPos(h.hook) : null;
   if (h.hook && !A) h.hook = null;
   h.reeling = false;
-  if (A) {
-    let dx = A.x - h.x, dy = A.y - h.y, dz = A.z - (h.z + 1), d = Math.hypot(dx, dy, dz) || 1;
-    dx /= d; dy /= d; dz /= d;
-    if (O.gas > 0) {
-      const fast = k.shift ? 1.7 : 1;
-      h.hookL = Math.max(2.5, Math.min(h.hookL, d) - 18 * fast * dt);
+  const flying = h.air || !!A;
+  // 지붕·바닥 위에 서 있음 (와이어 없음): 걷기 속도로 마찰
+  const surf = h.z > 3000 ? RT.floorAt(h.x, h.y, h.z) : Math.max(W().ground(h.x, h.y), W().tileAt(h.x, h.y) === W().TT.BUILD ? W().buildingH(h.x, h.y) : -1e9);
+  const onSurf = !A && h.z <= surf + 0.15 && vz <= 0.5;
+  if (flying && onSurf) {
+    const l = Math.hypot(mf, ms), sp = h.speed * (k.shift ? 1.65 : 1);
+    const wx = l ? ((Math.cos(cy) * mf - Math.sin(cy) * ms) / l) * sp : 0, wy = l ? ((Math.sin(cy) * mf + Math.cos(cy) * ms) / l) * sp : 0;
+    const f = Math.min(1, dt * 8); v.x += (wx - v.x) * f; v.y += (wy - v.y) * f;
+    mf = 0; ms = 0;
+  }
+  if (flying) {
+    // 1) 힘: 중력 · 감기 견인 · 조향 · 분사
+    vz -= GRAV * dt;
+    if (A && h.z <= surf + 0.3) { h.z = surf + 0.35; vz = Math.max(vz, 4); } // 와이어가 걸리면 바닥에서 떠오름
+    if (A && O.gas > 0) {
+      const fast = k.shift ? 1.6 : 1, dx = A.x - h.x, dy = A.y - h.y, dz = A.z - (h.z + 1), d = Math.hypot(dx, dy, dz) || 1;
+      h.hookL = Math.max(3, Math.min(h.hookL, d) - 16 * fast * dt);
+      const acc = (d > 6 ? 26 : 8) * fast;
+      v.x += (dx / d) * acc * dt; v.y += (dy / d) * acc * dt; vz += (dz / d) * acc * dt;
       O.gas = Math.max(0, O.gas - C0.reel * fast * dt);
-      v.x += dx * C0.pull * fast * dt; v.y += dy * C0.pull * fast * dt; vz += dz * C0.pull * fast * dt + GRAV * 0.5 * dt;
       h.reeling = true;
     }
-    if (dz > 0.15 || d > h.hookL) { h.air = true; }
-    // 와이어 장력: 바깥 방향 속도 제거 (진자 운동)
-    if (d >= h.hookL) { const vr = v.x * dx + v.y * dy + vz * dz; if (vr < 0) { v.x -= dx * vr; v.y -= dy * vr; vz -= dz * vr; } const corr = (d - h.hookL) * 5 * dt; v.x += dx * corr * 10; v.y += dy * corr * 10; vz += dz * corr * 10; }
-    if (d < 3.5 && dz > 0.5) { vz = Math.max(vz, 4); } // 앵커 지점 도착: 위로 살짝
-  }
-  // 공중 조향 (가스)
-  if ((mf || ms) && h.air && O.gas > 0) {
-    const l = Math.hypot(mf, ms), ax = (Math.cos(cy) * mf - Math.sin(cy) * ms) / l, ay = (Math.sin(cy) * mf + Math.cos(cy) * ms) / l;
-    v.x += ax * 11 * dt; v.y += ay * 11 * dt; O.gas = Math.max(0, O.gas - C0.steer * dt);
-  }
-  // Space: 지상 = 점프 / 공중 = 가스 분사 (시선 + 이동 방향)
-  if (k.space && !p._sp) {
-    if (!h.air) { h.air = true; vz = 7; }
-    else if (O.gas >= C0.burst * 0.5) {
-      const cp = inp.cp || 0; let bx = Math.cos(cy) * Math.cos(cp), by = Math.sin(cy) * Math.cos(cp), bz = Math.sin(cp) + 0.35;
-      if (mf || ms) { const l = Math.hypot(mf, ms); bx = (Math.cos(cy) * mf - Math.sin(cy) * ms) / l; by = (Math.sin(cy) * mf + Math.cos(cy) * ms) / l; bz = 0.3; }
-      const bl = Math.hypot(bx, by, bz) || 1, imp = 20 * (k.shift ? 1.4 : 1);
-      v.x += (bx / bl) * imp; v.y += (by / bl) * imp; vz += (bz / bl) * imp;
-      O.gas = Math.max(0, O.gas - C0.burst * (k.shift ? 1.4 : 1)); h.burstT = RT.t + 0.35;
-      RT.fxAdd({ k: 'odmg', x: h.x, y: h.y, z: h.z + 1, r: 2 });
+    if ((mf || ms) && O.gas > 0) {
+      const l = Math.hypot(mf, ms), ax = (Math.cos(cy) * mf - Math.sin(cy) * ms) / l, ay = (Math.sin(cy) * mf + Math.cos(cy) * ms) / l;
+      v.x += ax * 12 * dt; v.y += ay * 12 * dt; O.gas = Math.max(0, O.gas - C0.steer * dt);
     }
-  }
-  p._sp = !!k.space;
-  // 지상 보행 (와이어 없음)
-  if (!h.air && !A) {
-    v.x = 0; v.y = 0;
+    // 공기 저항 · 최고 속도
+    const drag = 1 - 0.06 * dt; v.x *= drag; v.y *= drag; vz *= drag;
+    const sp0 = Math.hypot(v.x, v.y, vz), cap = 75; if (sp0 > cap) { v.x *= cap / sp0; v.y *= cap / sp0; vz *= cap / sp0; }
+    // 2) 예상 위치 → 와이어 길이 제약 (팽팽하면 구면 위로 투영 = 진자 스윙)
+    let nx = h.x + v.x * dt, ny = h.y + v.y * dt, nz = h.z + vz * dt;
+    if (A) {
+      const ddx = nx - A.x, ddy = ny - A.y, ddz = nz + 1 - A.z, dd = Math.hypot(ddx, ddy, ddz) || 1;
+      if (dd > h.hookL) { const s0 = h.hookL / dd; nx = A.x + ddx * s0; ny = A.y + ddy * s0; nz = A.z + ddz * s0 - 1; v.x = (nx - h.x) / dt; v.y = (ny - h.y) / dt; vz = (nz - h.z) / dt; }
+    }
+    // 3) 충돌 (벽에 닿으면 그 축 속도를 줄여 미끄러짐)
+    const bl = (x, y, z) => (z > 3000 ? RT.platformZ(x, y, z) < -1e8 || RT.amsSolid(x, y, z, 0.5) : W().blocked3(x, y, z + 0.6) || (W().tileAt(x, y) === W().TT.WATER && z < 0.5));
+    if (!bl(nx, h.y, h.z)) h.x = nx; else v.x *= -0.15;
+    if (!bl(h.x, ny, h.z)) h.y = ny; else v.y *= -0.15;
+    h.x = G.clamp(h.x, 2, W().PW - 2); h.y = G.clamp(h.y, 2, W().PH - 2);
+    h.air = true; h.odmFly = true; h.moving = 1;
+  } else {
+    h.odmFly = false; v.x = 0; v.y = 0;
     if (mf || ms) {
       const l = Math.hypot(mf, ms), sp = h.speed * (k.shift ? 1.65 : 1), ax = (Math.cos(cy) * mf - Math.sin(cy) * ms) / l, ay = (Math.sin(cy) * mf + Math.cos(cy) * ms) / l;
       const nx = h.x + ax * sp * dt, ny = h.y + ay * sp * dt;
@@ -6427,19 +6456,21 @@ RT.odmMove = function (p, h, inp, k, mf, ms, cy, dt) {
       if (!bl(nx, h.y)) h.x = nx; if (!bl(h.x, ny)) h.y = ny;
     }
     h.moving = mf || ms ? 1 : 0;
-  } else {
-    // 공중: 감속·최고 속도
-    const sp = Math.hypot(v.x, v.y, vz), cap = 70;
-    if (sp > cap) { v.x *= cap / sp; v.y *= cap / sp; vz *= cap / sp; }
-    const drag = 1 - 0.12 * dt; v.x *= drag; v.y *= drag;
-    const nx = h.x + v.x * dt, ny = h.y + v.y * dt;
-    const bl = (x, y) => (h.z > 3000 ? RT.platformZ(x, y, h.z) < -1e8 || RT.amsSolid(x, y, h.z, 0.5) : W().blocked3(x, y, h.z + 0.6) || (W().tileAt(x, y) === W().TT.WATER && h.z < 0.5));
-    if (!bl(nx, h.y)) h.x = nx; else { v.x *= -0.25; }
-    if (!bl(h.x, ny)) h.y = ny; else { v.y *= -0.25; }
-    h.x = G.clamp(h.x, 2, W().PW - 2); h.y = G.clamp(h.y, 2, W().PH - 2);
-    h.moving = 1;
   }
-  h.vz = vz;
+  // Space: 지상 = 점프 / 공중 = 가스 분사 (시선 방향, 이동키를 누르면 그 방향)
+  if (k.space && !p._sp) {
+    if (!flying) { h.air = true; h.odmFly = true; vz = 8; }
+    else if (O.gas >= C0.burst * 0.5) {
+      const cp = inp.cp || 0; let bx = Math.cos(cy) * Math.cos(cp), by = Math.sin(cy) * Math.cos(cp), bz = Math.sin(cp) + 0.25;
+      if (mf || ms) { const l = Math.hypot(mf, ms); bx = (Math.cos(cy) * mf - Math.sin(cy) * ms) / l; by = (Math.sin(cy) * mf + Math.cos(cy) * ms) / l; bz = 0.25; }
+      const bl2 = Math.hypot(bx, by, bz) || 1, imp = 18 * (k.shift ? 1.35 : 1);
+      v.x += (bx / bl2) * imp; v.y += (by / bl2) * imp; vz += (bz / bl2) * imp;
+      O.gas = Math.max(0, O.gas - C0.burst * (k.shift ? 1.35 : 1)); h.burstT = RT.t + 0.35;
+      RT.fxAdd({ k: 'odmg', x: h.x, y: h.y, z: h.z + 1, r: 2 });
+    }
+  }
+  p._sp = !!k.space;
+  h.vz = vz; // z는 메인 루프가 vz로 적분하고 착지 처리 (odmFly 동안 중력은 여기서만)
   h.odSpd = Math.hypot(v.x, v.y, vz);
   // 공격
   if (h.rl > 0 || (p._odmRl || 0) > RT.t) { if (!inp.f1) p._fired = false; return; }
@@ -6746,6 +6777,7 @@ RT.controlPlayer = function (p, h, dt) {
     return;
   }
   if (h.odmOn && (h.veh || h.aboard || h.room)) { h.hook = null; }
+  h.odmFly = false;
   return _cp(p, h, dt);
 };
 const _upd3 = RT.update;
