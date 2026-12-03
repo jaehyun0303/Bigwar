@@ -76,6 +76,7 @@ G.Net = {
   send: (pid, o) => { const ws = clients.get(pid); if (ws) send(ws, o); },
   notify: (pid, msg, type) => { const ws = clients.get(pid); if (ws) send(ws, { t: 'toast', msg, type: type || 'player' }); else if (G.S.players[pid]) P.note(G.S.players[pid], msg); },
   broadcastChat: (msg) => chat({ from: '📢', msg, ch: 'all' }),
+  pushAll: () => { for (const [pid] of clients) if (G.S.players[pid]) pushState(G.S.players[pid]); },
 };
 function chat(c) {
   c.day = G.S.day;
@@ -130,7 +131,7 @@ function snapFor(p, lastTm) {
     if (Math.abs(q.x - cx) > PR || Math.abs(q.y - cy) > PR) continue;
     pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav', 'jugg', 'sbeam', 'sting', 'spear'].indexOf(q.sting ? 'sting' : q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
   }
-  const BIGFX = { rb: 4000, mb: 15000, mbx: 15000, n: 30000, jx: 12000, hj: 6000, tb: 6000, bda: 6000, mcas: 40000, amx: 40000, emp: 8000, stf: 8000, jaw: 6000, claw: 6000, arc: 4000, dg: 4000, dk: 4000 };
+  const BIGFX = { rb: 4000, mb: 15000, mbx: 15000, n: 30000, jx: 12000, hj: 6000, tb: 6000, bda: 6000, mcas: 40000, amx: 40000, emp: 8000, stf: 8000, jaw: 6000, claw: 6000, arc: 4000, dg: 4000, dk: 4000, dsm: 8000 };
   const fx = RT.fx.filter((f) => { const R = BIGFX[f.k] || 3000; return f.tm > lastTm && Math.abs(f.x - cx) < R && Math.abs(f.y - cy) < R; }).map((f) => [f.k, r1(f.x), r1(f.y), r1(f.z), f.r || f.vt || 0, f.yaw || f.id || 0]);
   const pk = RT.pickups.filter((k) => Math.abs(k.x - cx) < 300 && Math.abs(k.y - cy) < 300).map((k) => [k.id, r1(k.x), r1(k.y), r1(k.z)]);
   const v = me.veh;
@@ -155,7 +156,9 @@ function snapFor(p, lastTm) {
   if (v && v.d.war && v.pods) meInfo.pods = v.pods.map((q) => (!q || q.dead ? 'x' : q.podAtt ? (q.npcCrew || q.driver ? 'C' : 'A') : q.podMode));
   if (p._hj) meInfo.hj = Math.max(0, Math.ceil((p._hj.t - RT.t) * 10) / 10);
   if (v) Object.assign(meInfo, { v: v.id, vt: v.vt, vhp: Math.round(v.hp), vmax: v.maxHp, ws: v.weapons, vmag: v.mag, vrl: v.rl.map((x) => x > 0), thr: r2(v.thr), spd: r1(v.spd), agl: r1(v.z - G.World.surface(v.x, v.y)), fl: v.flight || 0 });
-  return { t: 's', tm: RT.t, e, p: pr, fx, k: pk, me: meInfo };
+  const dp = RT.darkPortalSnap(cx, cy);
+  if (v && v.d.war) meInfo.wdark = { cd: v.darkCd > RT.t ? Math.ceil(v.darkCd - RT.t) : 0, open: RT.darkPortals.some((P0) => P0.v === v) ? 1 : 0, go: v.darkGo ? 1 : 0 };
+  return { t: 's', tm: RT.t, e, p: pr, fx, k: pk, me: meInfo, dp };
 }
 
 // ------------------------------------------------------------ 행동 처리
@@ -364,6 +367,7 @@ const ACTS = {
   hjump(p, a) { return RT.hyperJump(p, +a.x, +a.y); },
   pod(p, a) { return RT.podAct(p, a); },
   odm(p, a) { return RT.odmAct(p, a); },
+  warDark(p, a) { return RT.warDark(p, a); },
   minvEnter(p) { return RT.minvEnter(p); },
   minvExit(p) { const h = p._e; if (!h || !(h.z > 20000)) return '외계 마더쉽에 있지 않습니다.'; if (h.aboard || (h.veh && h.veh.d.mother)) return '모선에 탑승 중입니다 — 모선은 격침 후 자동 귀환합니다.'; RT.minvExit(p); },
   minvCall(p) { return RT.minvCall(p); },

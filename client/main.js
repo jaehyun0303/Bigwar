@@ -1535,6 +1535,7 @@ function onSnap(m) {
   }
   C.me = m.me;
   C.projSnap = { list: m.p, recv: now };
+  darkPortals(m.dp || []);
   C.pickups = m.k;
   for (const f of m.fx) onFx(f);
 }
@@ -1716,6 +1717,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyY') { e.preventDefault(); if (!$('modal').classList.contains('hidden') && UI.modalKind === 'sat') UI.closeAll(); else { document.exitPointerLock(); UI.openSat(); } return; }
   if (e.code === 'KeyH') { satFire(); return; }
   if (e.code === 'KeyP') { G.Net.act('emergency'); return; }
+  if (e.code === 'KeyL' && e.shiftKey && C.me && C.me.war) { if (C.me.wdark && C.me.wdark.open) G.Net.act('warDark', { op: 'close' }); else { document.exitPointerLock(); UI.darkMode = true; UI.openBigmap(); } return; }
   if (e.code === 'KeyL') { if (e.shiftKey || (C.me && C.me.dark)) { if (C.me && C.me.dark) G.Net.act('dark'); else { document.exitPointerLock(); UI.darkMode = true; UI.openBigmap(); } } else G.Net.act('darkGate'); return; }
   if (e.code === 'KeyU') { G.Net.act('crewUp'); return; }
   if (e.code === 'KeyI') { G.Net.act('sonar'); return; }
@@ -2241,6 +2243,29 @@ function animStinger(o, u, b, now, id) {
   if (u.needle) u.needle.visible = !(flags & 131072);
   if (u.coreOrb) { const hit = flags & 8; u.coreOrb.scale.setScalar(hit ? 1.3 : 1 + Math.sin(now * 4) * 0.06); u.coreOrb.material.color.setHex(hit ? 0xffffff : 0xff60d0); u.coreGlow.material.opacity = hit ? 1 : 0.6 + Math.sin(now * 4) * 0.15; }
 }
+// 다크 디멘션 포탈: 검은 연기 소용돌이 (양 끝)
+const dpObjs = new Map();
+function mkSmoke(r) {
+  const g = new THREE.Group(), parts0 = [];
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(r * 0.6, 32), new THREE.MeshBasicMaterial({ color: 0x050008, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })); disc.rotation.x = -Math.PI / 2; disc.position.y = 1; g.add(disc);
+  for (let i = 0; i < 26; i++) { const s0 = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: i % 5 === 0 ? 0x5a1a8a : 0x0a0410, transparent: true, opacity: 0.75, depthWrite: false })); s0.scale.setScalar(r * 0.5); g.add(s0); parts0.push({ s: s0, a: Math.random() * 6.28, h: Math.random(), sp: 0.6 + Math.random() }); }
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.62, 1.2, 6, 40), new THREE.MeshBasicMaterial({ color: 0x8a40ff, transparent: true, opacity: 0.7 })); rim.rotation.x = Math.PI / 2; rim.position.y = 1.5; g.add(rim);
+  g.userData = { parts0, r };
+  return g;
+}
+function darkPortals(list) {
+  const seen = new Set();
+  for (const [id, ax, ay, az, bx, by, bz, r] of list) {
+    seen.add(id);
+    let o = dpObjs.get(id);
+    if (!o) { o = [mkSmoke(r), mkSmoke(r)]; o.forEach((q) => scene.add(q)); dpObjs.set(id, o); }
+    o[0].position.set(ax, az, ay); o[1].position.set(bx, bz, by);
+  }
+  for (const [id, o] of dpObjs) if (!seen.has(id)) { o.forEach((q) => { scene.remove(q); disposeObj(q); }); dpObjs.delete(id); }
+}
+function darkPortalAnim(now) {
+  for (const o of dpObjs.values()) for (const g of o) { const U = g.userData; for (const P0 of U.parts0) { P0.a += 0.02 * P0.sp; const hh = (P0.h + now * 0.15 * P0.sp) % 1; const rr = U.r * (0.7 - hh * 0.5); P0.s.position.set(Math.cos(P0.a) * rr, hh * U.r * 1.6, Math.sin(P0.a) * rr); P0.s.material.opacity = 0.8 * (1 - hh); P0.s.scale.setScalar(U.r * (0.4 + hh * 0.5)); } }
+}
 // 데스스팅거 꼬리 마디: 분리 모드별 (전투탱크 · 강습 비행정 · 제트기 · 함선)
 function mkPod(vt) {
   const d = G.VEHICLES[vt], m = d.pod, g = new THREE.Group(), u = { pod: m };
@@ -2544,6 +2569,13 @@ function onFxFinal(f) {
     Audio.zap(d, 80, 500);
   } else if (k === 'rfl') { for (let i = 0; i < 6; i++) puff(x, y, z, { color: i % 2 ? 0xffffff : 0xff70e0, add: true, op: 1, size: 3 + r * 0.5, life: 0.3, grow: 2, vx: G.rand(-10, 10), vy: G.rand(-10, 10), vz: G.rand(-10, 10) }); Audio.zap(d, 1400, 60); }
   else if (k === 'tmw') { G.UI.timeWarp(); }
+  else if (k === 'dsm') {
+    // 검은 연기: 개방(0) · 도착(1) · 소멸(2)
+    const n0 = k === 'dsm' ? 40 : 0;
+    for (let i = 0; i < n0; i++) { const a = Math.random() * 6.283, rr = Math.random() * r; puff(x + Math.cos(a) * rr, y + Math.sin(a) * rr, z + G.rand(-r * 0.3, r * 0.6), { color: i % 6 === 0 ? 0x5a1a8a : 0x07030c, op: 0.9, size: r * 0.25 + 4, life: f[5] === 2 ? 1.2 : 2.5, grow: f[5] === 1 ? 1.2 : 2, vx: -Math.cos(a) * (f[5] === 0 ? 8 : -6), vy: -Math.sin(a) * (f[5] === 0 ? 8 : -6), vz: G.rand(-2, 4) }); }
+    if (f[5] !== 2) { const sph = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.MeshBasicMaterial({ color: 0x050008, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); sph.position.set(x, z, y); scene.add(sph); const t0 = performance.now(); const iv = setInterval(() => { const t = (performance.now() - t0) / 1600; const s0 = r * (f[5] === 0 ? Math.min(1, t * 1.5) : Math.max(0.01, 1 - t)); sph.scale.setScalar(Math.max(0.01, s0)); sph.material.opacity = 0.8 * (f[5] === 0 ? 1 : 1 - t); if (t >= 1) { clearInterval(iv); scene.remove(sph); sph.geometry.dispose(); sph.material.dispose(); } }, 40); }
+    Audio.boom(d, 25); Audio.zap(d, 60, 900);
+  }
   else if (k === 'hk') { for (let i = 0; i < 6; i++) puff(x, y, z, { color: 0xffe0a0, add: true, op: 1, size: 0.3, life: 0.25, grow: 1.5, vx: G.rand(-3, 3), vy: G.rand(-3, 3), vz: G.rand(-1, 3) }); Audio.zap(d, 1800, 40); }
   else if (k === 'odmg') { for (let i = 0; i < 4 + r * 4; i++) puff(x + G.rand(-0.5, 0.5), y + G.rand(-0.5, 0.5), z + G.rand(-0.3, 0.3), { color: 0xf4f4f4, op: 0.75, size: 0.6 + r * 0.3, life: 0.9, grow: 3, vx: G.rand(-2, 2), vy: G.rand(-2, 2), vz: G.rand(-1, 1) }); Audio.zap(d, 400, 120); }
   else if (k === 'odms') { const yaw = f[5], sp = r || 0, R0 = 2.5 + sp * 0.06; for (let i = -5; i <= 5; i++) { const a = yaw + i * 0.2; puff(x + Math.cos(a) * R0, y + Math.sin(a) * R0, z + i * 0.08, { color: i % 2 ? 0xffffff : 0xcfe8ff, add: true, op: 1, size: 0.35 + sp * 0.01, life: 0.18, grow: 1.3, vz: 0 }); } Audio.zap(d, 2400 - Math.min(1500, sp * 25), 70); }
@@ -2716,6 +2748,7 @@ function frame() {
     spaceView();
     ams.tick();
     dsiView.tick();
+    darkPortalAnim(performance.now() / 1000);
     msTick();
     sonarHud();
     roomTick();

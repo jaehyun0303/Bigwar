@@ -79,7 +79,7 @@
     const mm = $('minimap'); if (mm) { mm.style.filter = m.jam ? 'grayscale(1) blur(4px) contrast(2)' : ''; const jl = $('jam'); if (jl) { jl.style.display = m.jam ? 'block' : 'none'; jl.textContent = '📡 통신 교란' + (m.jamT ? ' ' + m.jamT + '초 — 호출·순간이동 불가' : ''); } }
     const hw = $('hud-war');
     if (hw) {
-      if (m.war) { const t = m.war.ch, lv = t >= 6 ? 3 : t >= 2.5 ? 2 : t > 0 ? 1 : 0; hw.style.display = 'block'; hw.innerHTML = '🦂 에너지 독침 ' + (lv ? '충전 ' + t.toFixed(1) + '초 — <b class="' + (lv === 3 ? 'bad' : lv === 2 ? 'warn' : 'good') + '">' + lv + '단계 ' + ['', '통신 교란·마비·쉴드 해제', '핵 위력', '저거넛 이상'][lv] + '</b>' : m.war.cd ? '재충전 ' + m.war.cd + '초' : '준비 (좌클릭 꾹 → 놓으면 발사: 2.5초 2단계 · 6초 3단계)') + '<div class="pbar"><div style="width:' + Math.min(100, (t / 6) * 100) + '%;background:' + (lv === 3 ? '#ff3020' : lv === 2 ? '#ffa020' : '#ff40c0') + '"></div></div><small>우클릭 턱(함대 파쇄) · 휠클릭 집게(에너지 반사) · C 꼬리 휩쓸기</small>'; }
+      if (m.war) { const t = m.war.ch, lv = t >= 6 ? 3 : t >= 2.5 ? 2 : t > 0 ? 1 : 0; hw.style.display = 'block'; hw.innerHTML = '🦂 에너지 독침 ' + (lv ? '충전 ' + t.toFixed(1) + '초 — <b class="' + (lv === 3 ? 'bad' : lv === 2 ? 'warn' : 'good') + '">' + lv + '단계 ' + ['', '통신 교란·마비·쉴드 해제', '핵 위력', '저거넛 이상'][lv] + '</b>' : m.war.cd ? '재충전 ' + m.war.cd + '초' : '준비 (좌클릭 꾹 → 놓으면 발사: 2.5초 2단계 · 6초 3단계)') + '<div class="pbar"><div style="width:' + Math.min(100, (t / 6) * 100) + '%;background:' + (lv === 3 ? '#ff3020' : lv === 2 ? '#ffa020' : '#ff40c0') + '"></div></div><small>우클릭 턱(함대 파쇄) · 휠클릭 집게(에너지 반사) · C 꼬리 휩쓸기</small>' + (m.wdark ? '<br>🌑 다크 디멘션 ' + (m.wdark.go ? '<b>이동 중...</b>' : m.wdark.cd ? '재충전 ' + m.wdark.cd + '초' : '준비 (Shift+L)') + ' ' + (m.wdark.open ? btn('warDarkClose', '', '포탈 닫기') : btn('warDarkMap', '', '목적지 선택')) : ''); }
       else hw.style.display = 'none';
     }
   };
@@ -318,7 +318,7 @@
     { const myN = me().nation; for (const n of S().nations) { if (n.dead || !n.bases) continue; for (const b of n.bases) { if (b.secret && n.id !== myN && !(myN >= 0 && Sim().allied(n.id, myN))) continue; const x = (b.x / Wd.T) * s, y = (b.y / Wd.T) * s; c2.font = '15px sans-serif'; c2.fillStyle = b.down ? '#777' : '#fff'; c2.fillText((b.secret ? '🕵' : G.BASE_TYPES[b.type].icon), x, y + 5); c2.strokeStyle = n.color; c2.lineWidth = 2; c2.beginPath(); c2.arc(x, y, 9, 0, 7); c2.stroke(); } } }
     if (UI.basePlace) { cv.style.cursor = 'crosshair'; c2.fillStyle = 'rgba(255,200,80,0.1)'; c2.fillRect(0, 0, cv.width, cv.height); c2.font = 'bold 18px sans-serif'; c2.fillStyle = '#ffe08a'; c2.fillText(G.BASE_TYPES[UI.basePlace].icon + ' ' + G.BASE_TYPES[UI.basePlace].name + ' 건설 위치를 클릭하세요 (자국 영토, 도시 밖' + (G.BASE_TYPES[UI.basePlace].water ? ', 해안 바다' : '') + ')', cv.width / 2, 26); }
     if (UI.darkMode) { cv.style.cursor = 'crosshair'; c2.fillStyle = 'rgba(20,0,40,0.35)'; c2.fillRect(0, 0, cv.width, cv.height); c2.font = 'bold 18px sans-serif'; c2.fillStyle = '#c8a0ff'; c2.fillText('🌑 다크 디멘션 — 도착 지점을 클릭하세요', cv.width / 2, 26); } else if (UI.jumpMode) { cv.style.cursor = 'crosshair'; c2.fillStyle = 'rgba(30,120,255,0.12)'; c2.fillRect(0, 0, cv.width, cv.height); c2.font = 'bold 18px sans-serif'; c2.fillStyle = '#9fe0ff'; c2.fillText('🌀 초공간 도약 — 도착 지점을 클릭하세요', cv.width / 2, 26); } else cv.style.cursor = '';
-    const jb = UI.canHyper() ? '<div class="card">' + btn('jumpMode', '', UI.jumpMode ? '🌀 도약 지점을 클릭 (취소)' : '🌀 초공간 도약 모드', false, UI.jumpMode ? 'danger' : '') + '</div>' : '';
+    const jb = (UI.darkMode && G.Client.me && G.Client.me.war ? '<div class="card"><b>🌑 워 메카 다크 디멘션</b><br><small>접촉한 아군 병사·전차·함선과 함께 이동</small><br>' + btn('darkKeep', '', UI.darkKeep === false ? '포탈: 도착 후 바로 소멸' : '포탈: 열어두기 (아군 계속 이동)', false, UI.darkKeep === false ? '' : 'on') + '</div>' : '') + (UI.canHyper() ? '<div class="card">' + btn('jumpMode', '', UI.jumpMode ? '🌀 도약 지점을 클릭 (취소)' : '🌀 초공간 도약 모드', false, UI.jumpMode ? 'danger' : '') + '</div>' : '');
     const id = UI.bmHover, info = $('bigmapinfo');
     if (id === undefined || id === null) { info.innerHTML = jb + '<h3>전략 지도</h3><p class="hint">빨간 점선 = 교전 전선<br>금색 테두리 = 수도<br>✈ = 작전 중인 편대 목표<br>막대 = 지역 통제력</p>' + UI.legend(); return; }
     const p = S().provinces[id], n = Sim().N(p.owner);
@@ -873,6 +873,9 @@
     minvCall() { act('minvCall'); },
     podAct(v) { act('pod', { op: v }); },
     odmSupply() { act('odm', { op: 'supply' }); },
+    darkKeep() { UI.darkKeep = UI.darkKeep === false; UI.drawBigmap(); },
+    warDarkMap() { UI.darkMode = true; UI.openBigmap(); },
+    warDarkClose() { act('warDark', { op: 'close' }); },
     odmEquip(v) { act('odm', { op: 'equip', v }); setTimeout(() => UI.ctxCity !== undefined && UI.openArmory(UI.ctxCity), 400); },
     darkMode() { UI.darkMode = true; UI.closeAll(); UI.openBigmap(); },
     tmTravel(v) { UI.ask('이 시점으로 시간 여행을 떠납니까? 세계 전체가 일시적으로 과거로 돌아갑니다.', () => { act('tmTravel', { i: +v }); UI.closeAll(); }); },
@@ -945,7 +948,7 @@
       bmPick(ev);
       const w = toWorld(ev);
       if (UI.basePlace) { act('baseBuild', { type: UI.basePlace, x: Math.round(w.x), y: Math.round(w.y), secret: UI.baseSecret }); UI.basePlace = null; UI.closeAll(); UI.openPanel('bases'); return; }
-      if (UI.darkMode) { act('dark', { x: Math.round(w.x), y: Math.round(w.y) }); UI.darkMode = false; UI.closeAll(); return; }
+      if (UI.darkMode) { if (G.Client.me && G.Client.me.war) act('warDark', { x: Math.round(w.x), y: Math.round(w.y), keep: UI.darkKeep !== false }); else act('dark', { x: Math.round(w.x), y: Math.round(w.y) }); UI.darkMode = false; UI.closeAll(); return; }
       if (UI.jumpMode) {
         act('hjump', { x: Math.round(w.x), y: Math.round(w.y) });
         UI.toast('🌀 도약 좌표 지정: ' + (w.x / 1000).toFixed(1) + 'km, ' + (w.y / 1000).toFixed(1) + 'km' + (G.World.isWater(w.x, w.y) ? ' (바다)' : ' (육지)'), 'info');

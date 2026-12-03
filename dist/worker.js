@@ -5689,7 +5689,9 @@ RT.stingEmp = function (x, y, z, R, att, lv) {
   // 기지·도시 방어막(돔) 해제: 단계가 높을수록 넓고 오래 (재생 불가)
   const dR = R + (lv - 1) * 1500, off = 90 * lv;
   for (const D of RT.domeList.slice()) { if (Math.hypot(D.c.px - x, D.c.py - y) < dR + D.R && att && !RT.friendFac(att.fac, D.n.id)) { if (D.n.domes) D.n.domes[D.pid] = 0; RT.domeOff[D.n.id + ':' + D.pid] = RT.t + off; RT.fxAdd({ k: 'domex', x: D.c.px, y: D.c.py, z: D.c.elev, r: D.R, yaw: D.tier }); Sim.log('🦂 데스스팅거 독침에 ' + D.c.name + '의 방어막이 해제되었습니다 (' + off + '초간 재가동 불가)', 'war', [D.n.id]); } }
+  const nOff = RT.domeList.filter((D) => RT.domeIsOff(D.n.id, D.pid)).length;
   RT.domeList = RT.domeList.filter((D) => !RT.domeIsOff(D.n.id, D.pid));
+  if (nOff && G.Net.pushAll) G.Net.pushAll(); // 화면의 돔도 즉시 사라지게
   for (const n of G.S.nations) if (n.sat && att && n.id !== att.fac && !n.dead) { const S0 = n.sat; if (S0.shield && Math.hypot(S0.x - x, S0.y - y) < R) { S0.energy = 0; } }
 };
 // 턱 (함대 파쇄) / 집게 (에너지 블레이드 · 반사)
@@ -5787,6 +5789,7 @@ RT.warTick = function (v, dt) {
 RT.darkEnter = function (p, x, y) {
   const h = p._e, n = P.nation(p);
   if (!h || h.dead) return;
+  if (h.veh && h.veh.d.war && !h.dark) return RT.warDark(p, { x, y, keep: true });
   if (!(n && n.techs.dd_dark) && !p.admin) return '다크 디멘션 기술이 필요합니다.';
   if (h.dark) return RT.darkExit(p);
   if ((p._darkCd || 0) > RT.t) return '다크 디멘션 재진입 대기 ' + Math.ceil(p._darkCd - RT.t) + '초';
@@ -5862,7 +5865,7 @@ RT.visionFuture = function (p, days) {
 RT.darkGate = function (p) {
   const h = p._e, n = P.nation(p);
   if (!h || h.dead || h.dark) return;
-  if (!(n && n.techs.dd_dark) && !p.admin) return '다크 디멘션 기술이 필요합니다.';
+  if (!(n && n.techs.dd_dark) && !p.admin && !(h.veh && h.veh.d.war)) return '다크 디멘션 기술이 필요합니다.';
   if ((p._gateCd || 0) > RT.t) return '다크 게이트 대기 ' + Math.ceil(p._gateCd - RT.t) + '초';
   p._gateCd = RT.t + 7;
   const e = h.veh || h;
@@ -6620,6 +6623,114 @@ RT.damage = function (t, dmg, anti, att) {
   return _dmg3(t, dmg, anti, att);
 };
 
+// ============================================================ 워 메카 탑재: 다크 디멘션 순간이동 (반중력 장치 대신)
+// 접촉한 아군 병사·차량·전차·함선을 검은 연기에 감싸 함께 이동. 포탈을 열어두면 아군이 계속 오갈 수 있다.
+RT.darkPortals = [];
+RT.darkPid = 1;
+const isFriend = (fac, e) => { const f = e.kind === 'h' ? (e.pid ? (G.S.players[e.pid] || {}).nation : e.fac) : e.fac; return f !== null && f !== undefined && f >= 0 && RT.friendFac(fac, f); };
+RT.warContacts = function (v) {
+  const R = Math.max(v.d.L, v.d.W) * 0.65, out = [];
+  for (const h of RT.humans) { if (h.dead || h.veh || h.aboard || h.room || h === v.driver) continue; if (Math.hypot(h.x - v.x, h.y - v.y) < R + 8 && Math.abs(h.z - v.z) < v.d.H * 2.5 && (isFriend(v.fac, h) || h.role === 'squad')) out.push(h); }
+  for (const o of RT.vehicles) {
+    if (o === v || o.dead || o.podAtt || o.d.mother || o.d.war || o.sat !== undefined || o.d.kind === 'static' || o.aboardMs) continue;
+    if (Math.hypot(o.x - v.x, o.y - v.y) - Math.max(o.d.L, o.d.W) * 0.5 > R + 15 || Math.abs(o.z - v.z) > v.d.H * 3 + o.d.H) continue;
+    if (isFriend(v.fac, o) || (o.driver && isFriend(v.fac, o.driver)) || (!o.driver && !o.ai && o.fac === v.fac)) out.push(o);
+  }
+  return out;
+};
+// 한 개체를 목적지로 옮김 (종류별 높이·바다 처리)
+RT.darkMove = function (e, x, y, src) {
+  x = G.clamp(x, 60, W().PW - 60); y = G.clamp(y, 60, W().PH - 60);
+  if (e.kind === 'h') {
+    let q = { x, y }; if (W().collides(x, y, 0.5)) q = W().randomWalkable(x, y, 1, 120) || q;
+    e.x = q.x; e.y = q.y; e.z = W().ground(q.x, q.y); e.air = false; e.vz = 0; e.hook = null; e.chute = false; e.goal = null;
+    e.protect = Math.max(e.protect || 0, RT.t + 2); e._dpT = RT.t + 6;
+    return true;
+  }
+  const d = e.d, k = d.kind;
+  if (k === 'ship' && !d.grav) { const w = W().isWater(x, y) ? { x, y } : W().randomWater(x, y, 1, 4000); if (!w) return false; e.x = w.x; e.y = w.y; e.z = d.sub ? e.z : 0; }
+  else if (k === 'ship') { e.x = x; e.y = y; e.z = Math.max(W().surface(x, y), W().buildingH(x, y)) + 40 + (e.alt || 0); }
+  else if (k === 'jet') { e.x = x; e.y = y; e.z = Math.max(W().surface(x, y) + 200, Math.min(e.z, 6000)); if (e.q) RT.setEuler(e); }
+  else if (k === 'heli') { e.x = x; e.y = y; e.z = W().surface(x, y) + Math.max(20, Math.min(400, e.z - W().surface(src ? src.x : x, src ? src.y : y))); }
+  else if (k === 'mech') { let q = { x, y }; if (!d.hover && W().isWater(x, y) && W().ground(x, y) < -d.H * 0.5) q = W().randomWalkable(x, y, 1, 4000) || q; e.x = q.x; e.y = q.y; e.z = d.hover ? Math.max(W().surface(q.x, q.y), W().buildingH(q.x, q.y) + 3) : W().ground(q.x, q.y); e.vx = e.vy = e.vz = 0; }
+  else { let q = { x, y }; if (W().collides(x, y, Math.max(d.W, 2))) q = W().randomWalkable(x, y, 1, 400) || q; e.x = q.x; e.y = q.y; e.z = d.hover ? W().surface(q.x, q.y) + 1.6 : W().ground(q.x, q.y); e.spd = 0; }
+  e._dpT = RT.t + 6;
+  for (const h of RT.humans) if (h.veh === e) { h.x = e.x; h.y = e.y; h.z = e.z; }
+  return true;
+};
+RT.warDark = function (p, a) {
+  const h = p._e, v = h && h.veh;
+  if (!v || !v.d.war) return '워 메카 조종석에서만 사용할 수 있습니다.';
+  if (a.op === 'close') { const n0 = RT.darkPortals.length; RT.darkPortals = RT.darkPortals.filter((P0) => { if (P0.v !== v) return true; RT.fxAdd({ k: 'dsm', x: P0.ax, y: P0.ay, z: P0.az, r: P0.r, yaw: 2 }); RT.fxAdd({ k: 'dsm', x: P0.bx, y: P0.by, z: P0.bz, r: P0.r, yaw: 2 }); return false; }); return n0 !== RT.darkPortals.length ? (G.Net.notify(p.id, '🌑 다크 디멘션 포탈을 닫았습니다', 'info'), null) : '열린 포탈이 없습니다.'; }
+  if (RT.jamLeft(p)) return '📡 통신 교란 중 — 다크 디멘션 불가';
+  if (v.darkGo) return '이미 다크 디멘션으로 이동 중입니다.';
+  if ((v.darkCd || 0) > RT.t) return '다크 디멘션 재충전 ' + Math.ceil(v.darkCd - RT.t) + '초';
+  if (v.z > 20000) return '외계 마더쉽·고고도 공간에서는 사용할 수 없습니다.';
+  const x = G.clamp(+a.x || v.x, 300, W().PW - 300), y = G.clamp(+a.y || v.y, 300, W().PH - 300);
+  const group = RT.warContacts(v);
+  v.darkGo = { x, y, t: RT.t + 1.6, group, keep: a.keep !== false && a.keep !== 'false', ox: v.x, oy: v.y, oz: v.z };
+  v.stunT = Math.max(v.stunT || 0, RT.t + 1.6);
+  RT.fxAdd({ k: 'dsm', x: v.x, y: v.y, z: v.z + v.d.H * 0.5, r: Math.round(Math.max(v.d.L, v.d.W) * 0.8), yaw: 0 });
+  G.Net.notify(p.id, '🌑 다크 디멘션 개방 — 검은 연기가 ' + v.d.name + '와(과) 접촉한 아군 ' + group.length + '개를 감쌉니다...', 'major');
+  return null;
+};
+RT.warDarkTick = function () {
+  for (const v of RT.vehicles) {
+    const D = v.darkGo; if (!D || v.dead) { if (v.darkGo && v.dead) v.darkGo = null; continue; }
+    if (RT.t < D.t) continue;
+    v.darkGo = null; v.darkCd = RT.t + 20;
+    const ox = v.x, oy = v.y;
+    let q = { x: D.x, y: D.y }; if (W().isWater(D.x, D.y) && W().ground(D.x, D.y) < -v.d.H * 0.5) q = W().randomWalkable(D.x, D.y, 1, 6000) || q;
+    v.x = q.x; v.y = q.y; v.z = W().ground(q.x, q.y); v.vx = v.vy = v.vz = 0;
+    for (const h of RT.humans) if (h.veh === v) { h.x = v.x; h.y = v.y; h.z = v.z; }
+    if (v.pods) RT.podPlace(v);
+    let moved = 0;
+    for (const e of D.group) { if (e.dead) continue; if (RT.darkMove(e, v.x + (e.x - ox), v.y + (e.y - oy), { x: ox, y: oy })) moved++; }
+    const R = Math.round(Math.max(v.d.L, v.d.W) * 0.8);
+    RT.fxAdd({ k: 'dsm', x: v.x, y: v.y, z: v.z + v.d.H * 0.5, r: R, yaw: 1 });
+    const by = v.driver && v.driver.pid;
+    if (D.keep) {
+      // 출발지(뒤쪽)와 도착지 뒤쪽에 검은 연기 포탈 쌍 — 양방향
+      const back = Math.max(v.d.L, v.d.W) * 0.9 + 80, a = Math.atan2(v.y - oy, v.x - ox);
+      RT.darkPortals = RT.darkPortals.filter((P0) => P0.v !== v);
+      RT.darkPortals.push({ id: RT.darkPid++, v, fac: v.fac, r: 70, ax: ox, ay: oy, az: W().surface(ox, oy), bx: G.clamp(v.x - Math.cos(a) * back, 60, W().PW - 60), by: G.clamp(v.y - Math.sin(a) * back, 60, W().PH - 60), bz: 0, until: RT.t + 900, n: 0 });
+      const P0 = RT.darkPortals[RT.darkPortals.length - 1]; P0.bz = W().surface(P0.bx, P0.by);
+      if (by) G.Net.notify(by, '🌑 도착! 아군 ' + moved + '개 동반 이동 · 다크 디멘션 포탈 유지 중 — 아군이 출발지와 여기를 계속 오갈 수 있습니다 (Shift+L 또는 [포탈 닫기])', 'good');
+    } else if (by) G.Net.notify(by, '🌑 도착! 아군 ' + moved + '개 동반 이동 · 포탈 즉시 소멸', 'good');
+  }
+  // 열린 포탈: 아군만 통과 (양방향), 근처 AI 아군은 포탈로 모여 넘어옴
+  if (!RT.darkPortals.length) return;
+  RT.darkPortals = RT.darkPortals.filter((P0) => !P0.v.dead && RT.t < P0.until && RT.vehicles.includes(P0.v));
+  for (const P0 of RT.darkPortals) {
+    const ends = [[P0.ax, P0.ay, P0.az, P0.bx, P0.by], [P0.bx, P0.by, P0.bz, P0.ax, P0.ay]];
+    for (const [x, y, z, tx, ty] of ends) {
+      for (const h of RT.humans) {
+        if (h.dead || h.veh || h.aboard || h.room || (h._dpT || 0) > RT.t || Math.abs(h.x - x) > P0.r || Math.abs(h.y - y) > P0.r || Math.abs(h.z - z) > 40) continue;
+        if (Math.hypot(h.x - x, h.y - y) > P0.r || !(isFriend(P0.fac, h) || h.role === 'squad')) continue;
+        RT.fxAdd({ k: 'dk', x: h.x, y: h.y, z: h.z + 1, r: 4 });
+        RT.darkMove(h, tx + G.rand(-25, 25), ty + G.rand(-25, 25)); P0.n++;
+        RT.fxAdd({ k: 'dk', x: h.x, y: h.y, z: h.z + 1, r: 4, yaw: 1 });
+        if (h.pid) G.Net.notify(h.pid, '🌑 다크 디멘션 포탈 통과', 'info');
+      }
+      for (const o of RT.vehicles) {
+        if (o.dead || o.podAtt || o.d.mother || o.d.war || o.sat !== undefined || o.d.kind === 'static' || o.d.kind === 'jet' || (o._dpT || 0) > RT.t) continue;
+        const rr = P0.r + Math.max(o.d.L, o.d.W) * 0.4;
+        if (Math.abs(o.x - x) > rr || Math.abs(o.y - y) > rr || Math.hypot(o.x - x, o.y - y) > rr || Math.abs(o.z - z) > 80 + o.d.H) continue;
+        if (!(isFriend(P0.fac, o) || (o.driver && isFriend(P0.fac, o.driver)))) continue;
+        RT.fxAdd({ k: 'dk', x: o.x, y: o.y, z: o.z + o.d.H * 0.5, r: Math.max(6, o.d.L * 0.6) });
+        if (RT.darkMove(o, tx + G.rand(-40, 40), ty + G.rand(-40, 40), { x, y })) { P0.n++; RT.fxAdd({ k: 'dk', x: o.x, y: o.y, z: o.z + o.d.H * 0.5, r: Math.max(6, o.d.L * 0.6), yaw: 1 }); if (o.driver && o.driver.pid) G.Net.notify(o.driver.pid, '🌑 다크 디멘션 포탈 통과', 'info'); }
+      }
+    }
+    // AI 아군 집결: 출발지 근처의 한가한 아군 병력이 포탈로 들어와 합류
+    if ((P0._aiT || 0) < RT.t) {
+      P0._aiT = RT.t + 2;
+      for (const h of RT.humans) if (!h.dead && !h.pid && !h.veh && !h.aboard && h.role !== 'civ' && h.fac === P0.fac && !h.tgt && Math.hypot(h.x - P0.ax, h.y - P0.ay) < 700) { h.objective = { x: P0.ax, y: P0.ay }; h.goal = null; }
+      for (const o of RT.vehicles) if (!o.dead && !o.driver && o.ai === 'mil' && o.fac === P0.fac && !o.tgt && o.d.kind !== 'jet' && !o.d.mother && !o.d.war && !o.podOf && Math.hypot(o.x - P0.ax, o.y - P0.ay) < 1500) o.objective = { x: P0.ax, y: P0.ay };
+    }
+  }
+};
+RT.darkPortalSnap = (cx, cy) => RT.darkPortals.filter((P0) => Math.min(Math.hypot(P0.ax - cx, P0.ay - cy), Math.hypot(P0.bx - cx, P0.by - cy)) < 20000).map((P0) => [P0.id, Math.round(P0.ax), Math.round(P0.ay), Math.round(P0.az), Math.round(P0.bx), Math.round(P0.by), Math.round(P0.bz), P0.r]);
+
 // ============================================================ 연결
 const _cp = RT.controlPlayer;
 RT.controlPlayer = function (p, h, dt) {
@@ -6642,6 +6753,7 @@ RT.update = function (dt) {
   _upd3(dt);
   RT.dsiClamp();
   RT.spearTick();
+  RT.warDarkTick();
 };
 const _sp3 = RT.spawner;
 RT.spawner = function () { _sp3(); RT.dsiTick(Object.values(G.S.players).filter((p) => p.online && p._e)); };
@@ -7048,6 +7160,7 @@ G.Net = {
   send: (pid, o) => { const ws = clients.get(pid); if (ws) send(ws, o); },
   notify: (pid, msg, type) => { const ws = clients.get(pid); if (ws) send(ws, { t: 'toast', msg, type: type || 'player' }); else if (G.S.players[pid]) P.note(G.S.players[pid], msg); },
   broadcastChat: (msg) => chat({ from: '📢', msg, ch: 'all' }),
+  pushAll: () => { for (const [pid] of clients) if (G.S.players[pid]) pushState(G.S.players[pid]); },
 };
 function chat(c) {
   c.day = G.S.day;
@@ -7102,7 +7215,7 @@ function snapFor(p, lastTm) {
     if (Math.abs(q.x - cx) > PR || Math.abs(q.y - cy) > PR) continue;
     pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav', 'jugg', 'sbeam', 'sting', 'spear'].indexOf(q.sting ? 'sting' : q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
   }
-  const BIGFX = { rb: 4000, mb: 15000, mbx: 15000, n: 30000, jx: 12000, hj: 6000, tb: 6000, bda: 6000, mcas: 40000, amx: 40000, emp: 8000, stf: 8000, jaw: 6000, claw: 6000, arc: 4000, dg: 4000, dk: 4000 };
+  const BIGFX = { rb: 4000, mb: 15000, mbx: 15000, n: 30000, jx: 12000, hj: 6000, tb: 6000, bda: 6000, mcas: 40000, amx: 40000, emp: 8000, stf: 8000, jaw: 6000, claw: 6000, arc: 4000, dg: 4000, dk: 4000, dsm: 8000 };
   const fx = RT.fx.filter((f) => { const R = BIGFX[f.k] || 3000; return f.tm > lastTm && Math.abs(f.x - cx) < R && Math.abs(f.y - cy) < R; }).map((f) => [f.k, r1(f.x), r1(f.y), r1(f.z), f.r || f.vt || 0, f.yaw || f.id || 0]);
   const pk = RT.pickups.filter((k) => Math.abs(k.x - cx) < 300 && Math.abs(k.y - cy) < 300).map((k) => [k.id, r1(k.x), r1(k.y), r1(k.z)]);
   const v = me.veh;
@@ -7127,7 +7240,9 @@ function snapFor(p, lastTm) {
   if (v && v.d.war && v.pods) meInfo.pods = v.pods.map((q) => (!q || q.dead ? 'x' : q.podAtt ? (q.npcCrew || q.driver ? 'C' : 'A') : q.podMode));
   if (p._hj) meInfo.hj = Math.max(0, Math.ceil((p._hj.t - RT.t) * 10) / 10);
   if (v) Object.assign(meInfo, { v: v.id, vt: v.vt, vhp: Math.round(v.hp), vmax: v.maxHp, ws: v.weapons, vmag: v.mag, vrl: v.rl.map((x) => x > 0), thr: r2(v.thr), spd: r1(v.spd), agl: r1(v.z - G.World.surface(v.x, v.y)), fl: v.flight || 0 });
-  return { t: 's', tm: RT.t, e, p: pr, fx, k: pk, me: meInfo };
+  const dp = RT.darkPortalSnap(cx, cy);
+  if (v && v.d.war) meInfo.wdark = { cd: v.darkCd > RT.t ? Math.ceil(v.darkCd - RT.t) : 0, open: RT.darkPortals.some((P0) => P0.v === v) ? 1 : 0, go: v.darkGo ? 1 : 0 };
+  return { t: 's', tm: RT.t, e, p: pr, fx, k: pk, me: meInfo, dp };
 }
 
 // ------------------------------------------------------------ 행동 처리
@@ -7336,6 +7451,7 @@ const ACTS = {
   hjump(p, a) { return RT.hyperJump(p, +a.x, +a.y); },
   pod(p, a) { return RT.podAct(p, a); },
   odm(p, a) { return RT.odmAct(p, a); },
+  warDark(p, a) { return RT.warDark(p, a); },
   minvEnter(p) { return RT.minvEnter(p); },
   minvExit(p) { const h = p._e; if (!h || !(h.z > 20000)) return '외계 마더쉽에 있지 않습니다.'; if (h.aboard || (h.veh && h.veh.d.mother)) return '모선에 탑승 중입니다 — 모선은 격침 후 자동 귀환합니다.'; RT.minvExit(p); },
   minvCall(p) { return RT.minvCall(p); },

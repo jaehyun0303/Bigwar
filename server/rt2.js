@@ -347,7 +347,9 @@ RT.stingEmp = function (x, y, z, R, att, lv) {
   // 기지·도시 방어막(돔) 해제: 단계가 높을수록 넓고 오래 (재생 불가)
   const dR = R + (lv - 1) * 1500, off = 90 * lv;
   for (const D of RT.domeList.slice()) { if (Math.hypot(D.c.px - x, D.c.py - y) < dR + D.R && att && !RT.friendFac(att.fac, D.n.id)) { if (D.n.domes) D.n.domes[D.pid] = 0; RT.domeOff[D.n.id + ':' + D.pid] = RT.t + off; RT.fxAdd({ k: 'domex', x: D.c.px, y: D.c.py, z: D.c.elev, r: D.R, yaw: D.tier }); Sim.log('🦂 데스스팅거 독침에 ' + D.c.name + '의 방어막이 해제되었습니다 (' + off + '초간 재가동 불가)', 'war', [D.n.id]); } }
+  const nOff = RT.domeList.filter((D) => RT.domeIsOff(D.n.id, D.pid)).length;
   RT.domeList = RT.domeList.filter((D) => !RT.domeIsOff(D.n.id, D.pid));
+  if (nOff && G.Net.pushAll) G.Net.pushAll(); // 화면의 돔도 즉시 사라지게
   for (const n of G.S.nations) if (n.sat && att && n.id !== att.fac && !n.dead) { const S0 = n.sat; if (S0.shield && Math.hypot(S0.x - x, S0.y - y) < R) { S0.energy = 0; } }
 };
 // 턱 (함대 파쇄) / 집게 (에너지 블레이드 · 반사)
@@ -445,6 +447,7 @@ RT.warTick = function (v, dt) {
 RT.darkEnter = function (p, x, y) {
   const h = p._e, n = P.nation(p);
   if (!h || h.dead) return;
+  if (h.veh && h.veh.d.war && !h.dark) return RT.warDark(p, { x, y, keep: true });
   if (!(n && n.techs.dd_dark) && !p.admin) return '다크 디멘션 기술이 필요합니다.';
   if (h.dark) return RT.darkExit(p);
   if ((p._darkCd || 0) > RT.t) return '다크 디멘션 재진입 대기 ' + Math.ceil(p._darkCd - RT.t) + '초';
@@ -520,7 +523,7 @@ RT.visionFuture = function (p, days) {
 RT.darkGate = function (p) {
   const h = p._e, n = P.nation(p);
   if (!h || h.dead || h.dark) return;
-  if (!(n && n.techs.dd_dark) && !p.admin) return '다크 디멘션 기술이 필요합니다.';
+  if (!(n && n.techs.dd_dark) && !p.admin && !(h.veh && h.veh.d.war)) return '다크 디멘션 기술이 필요합니다.';
   if ((p._gateCd || 0) > RT.t) return '다크 게이트 대기 ' + Math.ceil(p._gateCd - RT.t) + '초';
   p._gateCd = RT.t + 7;
   const e = h.veh || h;
