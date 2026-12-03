@@ -1795,19 +1795,22 @@ function aimPoint() {
   const o = camera.position;
   const ox = o.x, oy = o.z, oz = o.y, dx = camDir.x, dy = camDir.z, dz = camDir.y;
   const mv = C.me && C.me.v && C.ents.get(C.me.v);
-  let best = C.me && C.me.ms && C.me.st ? 30000 : C.satAim ? 5000 : mv && (mv.vt === 'tel' || mv.vt === 'mlrs') ? 20000 : C.me && C.me.w === 'jcannon' ? 5000 : 1500;
+  const warM = mv && G.VEHICLES[mv.vt] && G.VEHICLES[mv.vt].war;
+  let best = warM ? 30000 : C.me && C.me.ms && C.me.st ? 30000 : C.satAim ? 5000 : mv && (mv.vt === 'tel' || mv.vt === 'mlrs') ? 20000 : C.me && C.me.w === 'jcannon' ? 5000 : 1500;
+  // 워 메카: 카메라와 기체 사이(자기 몸)는 건너뛰고, 그 너머의 지형·적을 조준 → 위아래 자유롭게 내려다보면 땅을 쏨
+  const tMin = warM && mv.pos ? Math.max(0, Math.hypot(mv.pos.x - ox, mv.pos.y - oy, mv.pos.z + G.VEHICLES[mv.vt].H * 0.5 - oz) - G.VEHICLES[mv.vt].L * 0.3) : 0;
   for (const [id, r] of C.ents) {
-    if (!r.pos || id === (C.me && C.me.e) || id === (C.me && C.me.v)) continue;
+    if (!r.pos || id === (C.me && C.me.e) || id === (C.me && C.me.v) || (r.vt && (G.VEHICLES[r.vt].fixed || G.VEHICLES[r.vt].pod) && warM)) continue;
     const cz = r.type === 'h' ? r.pos.z + 0.9 : r.pos.z + 1, rad = r.type === 'h' ? 0.5 : Math.max(G.VEHICLES[r.vt].L, 4) * 0.4;
     const fx = r.pos.x - ox, fy = r.pos.y - oy, fz = cz - oz, t = fx * dx + fy * dy + fz * dz;
-    if (t < 0 || t > best) continue;
+    if (t < tMin || t > best) continue;
     const d2 = fx * fx + fy * fy + fz * fz - t * t;
     if (d2 < rad * rad) best = t;
   }
-  let t = 0.5;
+  let t = Math.max(0.5, tMin);
   while (t < best) {
     if (W().blocked3(ox + dx * t, oy + dy * t, oz + dz * t) || oz + dz * t < 0) { best = t; break; }
-    t += t < 60 ? 0.5 : t < 300 ? 2 : t < 2000 ? 5 : 25;
+    t += t < 60 ? 0.5 : t < 300 ? 2 : t < 2000 ? 5 : t < 8000 ? 25 : 60;
   }
   return [ox + dx * best, oy + dy * best, oz + dz * best];
 }
@@ -1926,7 +1929,7 @@ function updateCamera(dt) {
   else { target = toThree(p.x, p.y, p.z + 1.6); dist = C.ads ? Math.min(C.camDist, 2.2) : C.camDist; }
   if (C.fp && !d) { camera.position.copy(target).addScaledVector(dir, 0.3); camera.lookAt(target.clone().addScaledVector(dir, 10)); }
   else {
-    const off = d ? 0 : 0.7;
+    const off = d ? (d.war ? d.W * 0.9 : 0) : 0.7;
     let want = target.clone().addScaledVector(dir, -dist).addScaledVector(right, off);
     // 카메라 충돌
     const steps = msE || RM || (d && d.mother) ? 0 : 20;
