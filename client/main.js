@@ -2879,6 +2879,8 @@ if (C.touch) (function () {
       <button class="tb" data-tap="ads" id="tb-ads">조준</button>
       <button class="tb big" data-hold="Hook" id="tb-hook" style="display:none">🪝앵커</button>
       <button class="tb" data-tap="odm" id="tb-odm" style="display:none">🪝입체기동</button>
+      <button class="tb" data-tap="wdark" id="tb-wdark" style="display:none">🌑다크디멘션</button>
+      <button class="tb" data-tap="wpod" id="tb-wpod" style="display:none">🦂마디출격</button>
       <button class="tb" data-hold="ShiftLeft" id="tb-reel" style="display:none">고속감기</button>
       <button class="tb" data-hold="KeyB" id="tb-boost">부스트</button>
       <button class="tb" data-hold="KeyZ" id="tb-down">하강</button>
@@ -2952,6 +2954,8 @@ if (C.touch) (function () {
     else if (t === 'next' && C.me && C.me.odm) G.Net.act('odm', { op: 'weap' });
     else if (t === 'next') { const p = G.S.player; G.Net.act('weapon', { v: (p.cur + 1) % p.weapons.length }); }
     else if (t === 'odm') G.Net.act('odm', { op: 'toggle' });
+    else if (t === 'wdark') { if (C.me && C.me.wdark && C.me.wdark.open) G.Net.act('warDark', { op: 'close' }); else { G.UI.darkMode = true; G.UI.openBigmap(); } }
+    else if (t === 'wpod') { const out = C.me && C.me.pods && C.me.pods.some((q) => 'thjs'.includes(q)); G.Net.act('pod', { op: out ? 'recall' : 'launch' }); }
     else if (t === 'view' && C.fireCam) C.fireCam = null;
     else if (t === 'view') { if (C.me && C.me.vt && G.VEHICLES[C.me.vt].kind === 'ship' && !G.VEHICLES[C.me.vt].mother) C.shipOut = !C.shipOut; else C.fp = !C.fp; }
     else if (t === 'ads') { C.ads = !C.ads; b.classList.toggle('on', C.ads); }
@@ -2987,6 +2991,8 @@ if (C.touch) (function () {
     show('tb-warp', kind === 'foot' && agMe);
     { const nn0 = G.S.nations[G.S.player.nation], odmT = !!(nn0 && nn0.techs.inf_odm); show('tb-odm', kind === 'foot' && odmT); $('tb-odm').textContent = me.odm ? (me.odm.t === 'ap' ? '🪝대인형→해제' : '🪝→대인형/해제') : '🪝입체기동'; show('tb-hook', kind === 'foot' && !!me.odm); show('tb-reel', kind === 'foot' && !!me.odm); }
     show('tb-ads', kind === 'foot' && !me.odm);
+    show('tb-wdark', !!me.war); if (me.wdark) $('tb-wdark').textContent = me.wdark.open ? '🌑포탈닫기' : me.wdark.go ? '🌑이동중' : me.wdark.cd ? '🌑' + me.wdark.cd + '초' : '🌑다크디멘션';
+    show('tb-wpod', !!me.pods); if (me.pods) $('tb-wpod').textContent = me.pods.some((q) => 'thjs'.includes(q)) ? '🦂마디귀환' : '🦂마디출격';
     if (me.odm && C.ads) { C.ads = false; $('tb-ads').classList.remove('on'); }
     if (kind !== 'foot' && C.ads) { C.ads = false; $('tb-ads').classList.remove('on'); }
     show('tb-boost', !!(d && (d.hover || d.vtol || d.grav) && kind !== 'mech') || !!(d && d.gf && kind === 'mech'));

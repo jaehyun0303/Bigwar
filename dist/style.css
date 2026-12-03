@@ -252,7 +252,8 @@ body.portrait #touch::after { content: '가로 화면으로 돌리면 더 편하
 /* 마더쉽 인베이드 · 다크 디멘션 · 통신 교란 · 워 메카 */
 #hud-minv { display: none; margin-top: 6px; padding: 6px 8px; background: rgba(40, 10, 40, 0.75); border: 1px solid #ff3a8a; border-radius: 6px; font-size: 12px; max-width: 360px; pointer-events: auto; }
 #hud-minv .btn { padding: 2px 8px; font-size: 12px; margin: 4px 4px 0 0; }
-#hud-war { display: none; font-size: 12px; margin: 4px 0; max-width: 320px; }
+#hud-war { display: none; font-size: 12px; margin: 4px 0; max-width: 320px; pointer-events: auto; }
+#hud-war .btn, #hud-minv .btn, #hud-pod .btn, #hud-odm .btn { pointer-events: auto; position: relative; z-index: 5; }
 #hud-war .pbar { height: 6px; margin: 2px 0; }
 #jam { display: none; position: absolute; right: 12px; top: 96px; color: #ff6a6a; font-weight: bold; text-shadow: 0 0 4px #000; pointer-events: none; z-index: 3; }
 #dark { display: none; position: fixed; inset: 0; z-index: 40; pointer-events: none; background: radial-gradient(ellipse at center, rgba(30, 0, 60, 0.55) 0%, rgba(5, 0, 12, 0.96) 70%); animation: darkpulse 3s ease-in-out infinite; }
