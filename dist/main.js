@@ -2731,7 +2731,7 @@ function onFxFinal(f) {
     const arm = new THREE.Group(); g0.add(arm);
     for (let i = 0; i < 7; i++) { const sg = box(80, 70 - i * 6, 80 - i * 6, i % 2 ? rm : m); sg.position.set(i * 70, 260 - i * 30, 0); arm.add(sg); }
     const yaw = f[5] || 0, t0 = performance.now(); arm.rotation.y = -yaw + 1.6;
-    const iv = setInterval(() => { const t = (performance.now() - t0) / 900; arm.rotation.y = -yaw + 1.6 - t * 3.2; g0.position.y = z - Math.max(0, t - 0.7) * 600; if (t >= 1) { clearInterval(iv); scene.remove(g0); disposeObj(g0); } }, 30);
+    const iv = setInterval(() => { const t = (performance.now() - t0) / 1600; arm.rotation.y = -yaw + 1.6 - t * 3.2; g0.position.y = z - Math.max(0, t - 0.7) * 600; if (t >= 1) { clearInterval(iv); scene.remove(g0); disposeObj(g0); } }, 30);
     for (let i = 0; i < 24; i++) { const a = Math.random() * 6.283; puff(x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, z + 20, { color: 0x8a7a60, op: 0.85, size: 60, life: 2.5, grow: 2, vz: 15 }); }
     shakeCam(x, y, z, 5); Audio.boom(d * 0.4, 90);
   }
@@ -3016,7 +3016,7 @@ const Cine = (() => {
     else if (t < T.remote + 2.5) { id = 'm'; shot(fwd(1400, 900, d.H * 0.95), spt(0.45, 0.86, 0)); }
     else if (t < T.odm) { id = 'n'; const b0 = S.base; shot([b0[0] + 3500, b0[1] + 2500, b0[2] + 1600], [b0[0], b0[1], b0[2] + 400]); }
     else if (t < T.tunnel) { id = 'o'; const s1 = S.sold[0]; if (s1 && s1.pos[0]) { const k = t - T.odm, nx = -s0, ny = c; // 몸 바깥쪽에서 특공대를 비춤
-        const out = [s1.pos[0] + nx * 260 - c * 120, s1.pos[1] + ny * 260 - s0 * 120, s1.pos[2] + 60]; shot(k < 2 ? fwd(2600, 1500, 800) : out, k < 2 ? spt(0, 0.5, 0.3) : [s1.pos[0] - nx * 60, s1.pos[1] - ny * 60, s1.pos[2] + 10]); id = k < 2 ? 'o0' : 'o'; } }
+        const out = [s1.pos[0] + nx * 650 - c * 250, s1.pos[1] + ny * 650 - s0 * 250, s1.pos[2] + 120]; shot(k < 2 ? fwd(2600, 1500, 800) : out, k < 2 ? spt(0, 0.5, 0.3) : [s1.pos[0] - nx * 60, s1.pos[1] - ny * 60, s1.pos[2] + 10]); id = k < 2 ? 'o0' : 'o'; } }
     else if (t < T.core) { id = 'p'; const s1 = S.sold[0]; shot([s1.pos[0] - 90, s1.pos[1] + 50, s1.pos[2] + 25], [s1.pos[0] + 200, s1.pos[1], s1.pos[2] - 10]); if (Math.floor((t - T.tunnel) / 6) % 2 === 1) { const st = S.stingers[0]; shot([st.x - 120, st.y + 160, 90000 + 160], [st.x + 200, st.y, 90000 + 60]); } }
     else if (t < T.fall) { id = 'q'; const rp = S.reactor.position; shot([rp.x - 420, rp.z + 220, rp.y + 200], [rp.x, rp.z, rp.y + 130]); }
     else if (t < T.end) { id = 'r'; const k = (t - T.fall) / (T.end - T.fall); shot(fwd(3200 + k * 1500, 2200 + k * 1000, 600 + k * 900), [sa.x, sa.y, sa.z + d.H * 0.4]); }
