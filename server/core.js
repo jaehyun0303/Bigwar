@@ -10,6 +10,7 @@ const P = require('./players.js');
 const RT = require('./rt.js');
 require('./rt2.js');
 require('./rt3.js');
+require('./rt4.js');
 const Cmd = require('./command.js');
 let host = null;
 let accounts = {};
@@ -120,10 +121,10 @@ function snapFor(p, lastTm) {
     if (v.d.sub && v.z < -15 && v !== me.veh && v.fac !== p.nation && !(v.revealT > RT.t) && Math.hypot(v.x - cx, v.y - cy) > 700) continue;
     if (v.secret && v.fac !== p.nation && !(p.nation >= 0 && v.fac >= 0 && Sim.allied(v.fac, p.nation)) && Math.hypot(v.x - cx, v.y - cy) > 600) continue;
     if (v.driver && v.driver.dark && v !== me.veh) continue;
-    const R = v.d.mother ? 45000 : v.minv === 'heart' || v.minv === 'core' ? 30000 : v.fortress || v.minv || v.d.war || v.sat !== undefined || v.d.giant ? 9000 : air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
+    const R = v.d.mother ? 45000 : v.minv === 'heart' || v.minv === 'core' ? 30000 : v.d.ancient ? 30000 : v.fortress || v.minv || v.d.war || v.sat !== undefined || v.d.giant ? 9000 : air ? 7000 : v.d.kind === 'ship' ? 7000 : 1300;
     if (Math.abs(v.x - cx) > R || Math.abs(v.y - cy) > R) continue;
     const q = v.q ? [r2(v.q.x * 100) / 100, r2(v.q.y * 100) / 100, r2(v.q.z * 100) / 100, r2(v.q.w * 100) / 100] : null;
-    e.push(['v', v.id, v.vt, r1(v.x), r1(v.y), r1(v.z), r2(v.yaw), r2(v.pitch), r2(v.roll), r2(v.turret), r2(v.gunPitch), r2(v.hp / v.maxHp), v.fac === null ? -1 : v.fac, (v.driver ? 1 : 0) | (v.ai ? 2 : 0) | (v.flight ? 4 : 0) | (v.hitT > 0 ? 8 : 0) | (v.shieldOn || v.shUp ? 16 : 0) | (v.spinT > RT.t ? 32 : 0) | (v.eyeT > RT.t ? 64 : 0) | (v.meleeT > RT.t ? 128 : 0) | (v.meleeSlot === 1 ? 256 : 0) | (v.pend && Object.keys(v.pend).length ? 512 : 0) | (v.stCh ? 1024 | (RT.t - v.stCh >= 2.5 ? 2048 : 0) | (RT.t - v.stCh >= 6 ? 4096 : 0) : 0) | (v.meleeSlot === 2 ? 8192 : 0) | (v.stingT > RT.t ? 16384 : 0) | (v.stunT > RT.t ? 32768 : 0) | (v.reflectT > RT.t ? 65536 : 0) | (v.stingOutT > RT.t ? 131072 : 0), r1(v.spd), v.color, q, v.driver && v.driver.name ? v.driver.name : v.flight ? '#' + v.flight + '-' + v.slot : '', v.d.war && v.pods ? v.pods.reduce((m, q, i) => m | (!q || q.dead || !q.podAtt ? 1 << i : 0), 0) : v.podAtt ? 1 : 0]);
+    e.push(['v', v.id, v.vt, r1(v.x), r1(v.y), r1(v.z), r2(v.yaw), r2(v.pitch), r2(v.roll), r2(v.turret), r2(v.gunPitch), r2(v.hp / v.maxHp), v.fac === null ? -1 : v.fac, (v.driver ? 1 : 0) | (v.ai ? 2 : 0) | (v.flight ? 4 : 0) | (v.hitT > 0 ? 8 : 0) | (v.shieldOn || v.shUp ? 16 : 0) | (v.spinT > RT.t ? 32 : 0) | (v.eyeT > RT.t ? 64 : 0) | (v.meleeT > RT.t ? 128 : 0) | (v.meleeSlot === 1 ? 256 : 0) | (v.pend && Object.keys(v.pend).length ? 512 : 0) | (v.stCh ? 1024 | (RT.t - v.stCh >= 2.5 ? 2048 : 0) | (RT.t - v.stCh >= 6 ? 4096 : 0) : 0) | (v.meleeSlot === 2 ? 8192 : 0) | (v.stingT > RT.t ? 16384 : 0) | (v.stunT > RT.t ? 32768 : 0) | (v.reflectT > RT.t ? 65536 : 0) | (v.stingOutT > RT.t ? 131072 : 0) | (v.coreOpenT > RT.t ? 262144 : 0) | (v.eyeT > RT.t ? 64 : 0), r1(v.spd), v.color, q, v.driver && v.driver.name ? v.driver.name : v.flight ? '#' + v.flight + '-' + v.slot : '', v.d.ancient ? v.cpcSnap || 0 : v.d.war && v.pods ? v.pods.reduce((m, q, i) => m | (!q || q.dead || !q.podAtt ? 1 << i : 0), 0) : v.podAtt ? 1 : 0]);
   }
   const pr = [];
   for (const q of RT.projs) {
@@ -157,6 +158,7 @@ function snapFor(p, lastTm) {
   if (p._hj) meInfo.hj = Math.max(0, Math.ceil((p._hj.t - RT.t) * 10) / 10);
   if (v) Object.assign(meInfo, { v: v.id, vt: v.vt, vhp: Math.round(v.hp), vmax: v.maxHp, ws: v.weapons, vmag: v.mag, vrl: v.rl.map((x) => x > 0), thr: r2(v.thr), spd: r1(v.spd), agl: r1(v.z - G.World.surface(v.x, v.y)), fl: v.flight || 0 });
   const dp = RT.darkPortalSnap(cx, cy);
+  if (v && v.d.ancient) meInfo.anc = { cpc: v.cpc ? v.cpc.ph : 0, cpcCd: v.cpcCd > RT.t ? Math.ceil(v.cpcCd - RT.t) : 0, doom: v.doom ? 1 : 0, doomCd: v.doomCd > RT.t ? Math.ceil(v.doomCd - RT.t) : 0, dtCd: v.dtCd > RT.t ? Math.ceil(v.dtCd - RT.t) : 0, core: v.coreOpenT > RT.t ? Math.ceil(v.coreOpenT - RT.t) : 0, gate: v.gateMode || 'reflect' };
   if (v && v.d.war) meInfo.wdark = { cd: v.darkCd > RT.t ? Math.ceil(v.darkCd - RT.t) : 0, open: RT.darkPortals.some((P0) => P0.v === v) ? 1 : 0, go: v.darkGo ? 1 : 0 };
   return { t: 's', tm: RT.t, e, p: pr, fx, k: pk, me: meInfo, dp };
 }
@@ -180,7 +182,7 @@ const ACTS = {
     if (h.room) return RT.exitRoom(p);
     if (!h.veh) { // 데스스팅거 내부 출입 (등 코어 ↔ 동력로 구역)
       const inV = RT.dsiOf(h);
-      if (inV) { const R = G.dsiRect(inV.dsiSlot); if (Math.hypot(h.x - R.gate.x, h.y - R.gate.y) < 90 && h.z < G.DSI.z + 60) return RT.dsiExit(p); return '서쪽 끝 입구(🌀)에서 E로 나갈 수 있습니다.'; }
+      if (inV) { const R = G.dsiRect(inV.dsiSlot); if (Math.hypot(h.x - R.gate.x, h.y - R.gate.y) < 90 && h.z < R.z + 60) return RT.dsiExit(p); return '서쪽 끝 입구(🌀)에서 E로 나갈 수 있습니다.'; }
       const st = RT.vehicles.find((v) => !v.dead && v.d.war && (() => { const c = G.warCore(v, v.d); return Math.hypot(c.x - h.x, c.y - h.y, c.z - h.z) < c.r + 30; })());
       if (st) return RT.dsiEnter(p, st);
     }
@@ -193,9 +195,9 @@ const ACTS = {
     let best = null, bd = 4;
     for (const v of RT.vehicles) { if (v.dead || v.driver || (v.ai && v.ai !== 'traffic')) continue; const hd = v.d.war ? G.warHead(v, v.d) : null; const d = hd ? Math.hypot(hd.x - h.x, hd.y - h.y) - 35 : Math.hypot(v.x - h.x, v.y - h.y) - Math.max(v.d.L, v.d.W) / 2; if (d < bd && Math.abs(v.z - h.z) < 4) { bd = d; best = v; } }
     if (!best) { // 데스스팅거 꼬리 쪽: 빈 꼬리 마디에 탑승
-      const st = RT.vehicles.find((v) => !v.dead && v.d.war && Math.hypot(v.x - Math.cos(v.yaw) * v.d.L * 0.3 - h.x, v.y - Math.sin(v.yaw) * v.d.L * 0.3 - h.y) < 110 && (v.fac === p.nation || (p.nation >= 0 && v.fac >= 0 && Sim.allied(v.fac, p.nation))));
+      const st = RT.vehicles.find((v) => !v.dead && v.d.war && (Math.hypot(v.x - Math.cos(v.yaw) * v.d.L * 0.3 - h.x, v.y - Math.sin(v.yaw) * v.d.L * 0.3 - h.y) < (v.d.ancient ? 260 : 110) || (v.d.ancient && Math.hypot(v.x + Math.cos(v.yaw) * v.d.L * 0.13 - h.x, v.y + Math.sin(v.yaw) * v.d.L * 0.13 - h.y) < 220)) && (v.fac === p.nation || (p.nation >= 0 && v.fac >= 0 && Sim.allied(v.fac, p.nation))));
       const q = st && RT.podsOf(st).filter((o) => o.podAtt && !o.driver).sort((a, b) => (a.npcCrew ? 1 : 0) - (b.npcCrew ? 1 : 0))[0];
-      if (q) { if (q.npcCrew) RT.podLeave(q.npcCrew); RT.fxAdd({ k: 'tb', x: h.x, y: h.y, z: h.z, r: Math.max(50, q.z - h.z) }); RT.enterVehicle(h, q); G.Net.notify(p.id, '🦂 꼬리 ' + (q.podIdx + 1) + '번 마디 탑승 — 조준·사격 가능 · [N] 분리 시 모드 · [Shift+N] 분리 출격', 'good'); return; }
+      if (q) { if (q.npcCrew) RT.podLeave(q.npcCrew); RT.fxAdd({ k: 'tb', x: h.x, y: h.y, z: h.z, r: Math.max(50, q.z - h.z) }); RT.enterVehicle(h, q); G.Net.notify(p.id, q.d.fixed ? '🦖 데스사우러 ' + (q.podIdx < 3 ? '꼬리' : '코어 주변') + ' 포좌 탑승 — 조준·사격' : '🦂 꼬리 ' + (q.podIdx + 1) + '번 마디 탑승 — 조준·사격 가능 · [N] 분리 시 모드 · [Shift+N] 분리 출격', 'good'); return; }
     }
     if (best) RT.enterVehicle(h, best);
     else return RT.enterRoom(p);
@@ -368,6 +370,8 @@ const ACTS = {
   pod(p, a) { return RT.podAct(p, a); },
   odm(p, a) { return RT.odmAct(p, a); },
   warDark(p, a) { return RT.warDark(p, a); },
+  cpcRemote(p, a) { return RT.cpcRemote(p, a); },
+  warGate(p) { return RT.warGateMode(p); },
   minvEnter(p) { return RT.minvEnter(p); },
   minvExit(p) { const h = p._e; if (!h || !(h.z > 20000)) return '외계 마더쉽에 있지 않습니다.'; if (h.aboard || (h.veh && h.veh.d.mother)) return '모선에 탑승 중입니다 — 모선은 격침 후 자동 귀환합니다.'; RT.minvExit(p); },
   minvCall(p) { return RT.minvCall(p); },

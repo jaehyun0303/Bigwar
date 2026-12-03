@@ -287,7 +287,7 @@ RT.warFire = function (v, i, dx, dy, dz) {
 };
 RT.aiWar = function (v, t, c, dist) {
   if (dist < 260) { if (Math.random() < 0.5) RT.warMelee(v, 'claw', [c.x, c.y, c.z], null); else RT.warMelee(v, 'jaw', [c.x, c.y, c.z], null); }
-  else if (dist < 9000 && !(v.stCd > RT.t)) { const lv = dist > 1500 && Math.random() < 0.25 ? 2 : 1; RT.stingFire(v, lv, [c.x, c.y, c.z]); }
+  else if (dist < 9000 && !(v.stCd > RT.t)) { const lv = !v.noBig && dist > 1500 && Math.random() < 0.25 ? 2 : 1; RT.stingFire(v, lv, [c.x, c.y, c.z]); }
 };
 RT.stingFire = function (v, lv, aim) {
   if ((v.stCd || 0) > RT.t) { const by = v.driver && v.driver.pid; if (by) G.Net.notify(by, '독침 재충전 ' + Math.ceil(v.stCd - RT.t) + '초', 'bad'); return; }
@@ -417,16 +417,17 @@ RT.warSkill = function (v, key, aim, by) {
 };
 // 약점: 등의 코어 — 코어에 맞으면 ×3, 다른 곳(두꺼운 장갑)은 ×0.3
 RT.warCoreDmg = function (v, dmg, att) {
+  if (v.d.ancient && !(v.coreOpenT > RT.t)) return dmg * 0.25; // 고대병기: 코어를 열었을 때만 약점 노출
   const C0 = RT._dmgCtx, c = G.warCore(v, v.d);
   let src = C0 && C0.x !== undefined ? C0 : null;
   if (!src && att && att.x !== undefined && att !== v) src = att;
   let core = false;
-  if (src) { const dxy = Math.hypot(src.x - c.x, src.y - c.y); core = dxy < c.r + (C0 && C0.jugg ? 40 : 0) && (src.z === undefined || src.z > v.z + v.d.H * 0.6); }
-  if (!core) return dmg * 0.3;
+  if (src) { const dxy = Math.hypot(src.x - c.x, src.y - c.y); core = dxy < c.r + (C0 && C0.jugg ? 40 : 0) && (src.z === undefined || (v.d.ancient ? Math.abs(src.z - c.z) < c.r * 1.6 : src.z > v.z + v.d.H * 0.6)); }
+  if (!core) return dmg * (v.d.ancient ? 0.25 : 0.3);
   v.coreHitT = RT.t + 0.5;
   if (!(v._coreFx > RT.t)) { v._coreFx = RT.t + 0.3; RT.fxAdd({ k: 'rfl', x: c.x, y: c.y, z: c.z, r: 40 }); }
-  if (v.driver && v.driver.pid && !(v._coreWarn > RT.t)) { v._coreWarn = RT.t + 3; G.Net.notify(v.driver.pid, '⚠ 등 코어(약점) 피격! 피해 ×3', 'bad'); }
-  return dmg * 3;
+  if (v.driver && v.driver.pid && !(v._coreWarn > RT.t)) { v._coreWarn = RT.t + 3; G.Net.notify(v.driver.pid, v.d.ancient ? '⚠ 노출된 가슴 코어 피격! 피해 ×4' : '⚠ 등 코어(약점) 피격! 피해 ×3', 'bad'); }
+  return dmg * (v.d.ancient ? 4 : 3);
 };
 // 탑승은 머리 쪽 조종석, 하차도 머리 앞으로
 const _exitV = RT.exitVehicle;
@@ -543,6 +544,7 @@ RT.darkGateTick = function () {
       if (Math.hypot(p.x - ex, p.y - ey, p.z - e.z) > R + Math.hypot(p.vx, p.vy, p.vz) / 30 + 5) continue;
       const o = p.owner; const own = e.kind === 'h' ? e : e.driver || e;
       if (!o || o === e || o === own || !RT.hostile(own, o)) continue;
+      if (e.gateMode === 'flow') { RT.fxAdd({ k: 'dk', x: p.x, y: p.y, z: p.z, r: 4 }); p.dead = true; continue; } // 다크 디멘션으로 흘려보냄
       // 공격만 쏜 쪽 앞으로 순간이동
       RT.fxAdd({ k: 'dk', x: p.x, y: p.y, z: p.z, r: 3 });
       const tz = o.z + (o.kind === 'v' ? o.d.H * 0.5 : 1), back = 40 + (o.kind === 'v' ? Math.max(o.d.L, o.d.W) * 0.6 : 2);
@@ -661,8 +663,8 @@ RT.friendTileOf = (v, i) => { const pr = G.S.provinces[W().prov[i]]; return !!pr
 const _mf = RT.msFacOf;
 RT.msFacOf = function (src) {
   if (!src) return null;
-  if (src.d && (src.d.war || src.d.pod)) return src.fac;
-  if (src.veh && src.veh.d && (src.veh.d.war || src.veh.d.pod)) return src.veh.fac;
+  if (src.d && (src.d.war || src.d.pod || src.d.fixed)) return src.fac;
+  if (src.veh && src.veh.d && (src.veh.d.war || src.veh.d.pod || src.veh.d.fixed)) return src.veh.fac;
   return _mf(src);
 };
 const warCtx = (v, f) => { const c0 = RT._dmgCtx; if (c0 && c0.msFac !== undefined && c0.msFac !== null) return f(); RT._dmgCtx = { msFac: v.fac, x: c0 && c0.x, y: c0 && c0.y, z: c0 && c0.z, jugg: c0 && c0.jugg }; try { return f(); } finally { RT._dmgCtx = c0; } };
@@ -677,9 +679,11 @@ RT.podsOf = (v) => (v.pods || []).filter((q) => q && !q.dead);
 RT.podEnsure = function (v) {
   if (v.pods) { for (let i = 0; i < RT.POD_N; i++) { const q = v.pods[i]; if (q && q.dead && q.podAtt) v.pods[i] = null; } return; }
   v.pods = [];
+  if (v.d.ancient) { for (let i = 0; i < G.saurerSeats.length; i++) { const q = RT.mkVehicle('dsgun', v.x, v.y, v.yaw, v.fac, 'aa', null); q.podOf = v; q.podIdx = i; q.podAtt = true; q.podMode = 'g'; q.keep = true; v.pods.push(q); } return; }
   for (let i = 0; i < RT.POD_N; i++) { const q = RT.mkVehicle('dspod_h', v.x, v.y, v.yaw, v.fac, 'aa', v.fac >= 0 ? G.S.nations[v.fac] : null); q.podOf = v; q.podIdx = i; q.podAtt = true; q.podMode = 'h'; q.keep = true; v.pods.push(q); }
 };
 RT.podPlace = function (v) {
+  if (v.d.ancient) { const c = Math.cos(v.yaw), sn = Math.sin(v.yaw), d = v.d; v.pods.forEach((q, i) => { if (!q || q.dead || !q.podAtt) return; const S0 = G.saurerSeats[i], fx = d.L * S0[0], fy = d.W * S0[2]; q.x = v.x + c * fx - sn * fy; q.y = v.y + sn * fx + c * fy; q.z = v.z + d.H * S0[1]; q.yaw = v.yaw; q.fac = v.fac; q.vel = v.vel; }); return; }
   const T = G.stingerTail(v, v.d);
   for (let i = 0; i < RT.POD_N; i++) { const q = v.pods[i]; if (!q || q.dead || !q.podAtt) continue; const pt = T[i]; q.x = pt.x; q.y = pt.y; q.z = pt.z - q.d.H * 0.5; q.yaw = v.yaw; q.spd = 0; q.vx = q.vy = q.vz = 0; q.vel = v.vel; q.fac = v.fac; if (q.q) RT.setEuler(q); }
 };
@@ -727,6 +731,7 @@ RT.podAct = function (p, a) {
     if (a.op === 'launch') { let k = 0; for (const q of RT.podsOf(v)) if (q.podAtt && q.npcCrew && !q.driver && k < 3) { const m = a.m && G.POD_MODES.includes(a.m) ? a.m : 'h'; RT.podDetach(q, m); q.podAI = 'out'; q.ai = 'mil'; q.objective = v.aimPt ? { x: v.aimPt[0], y: v.aimPt[1] } : { x: v.x + Math.cos(v.yaw) * 1500, y: v.y + Math.sin(v.yaw) * 1500 }; q.outT = RT.t; k++; } return k ? (G.Net.notify(p.id, '🦂 AI 꼬리 마디 ' + k + '개 출격', 'good'), null) : '출격시킬 승무원 탑승 마디가 없습니다 (분대원이 꼬리에 타야 함).'; }
     return null;
   }
+  if (v && v.d.fixed) return '데스사우러 포좌는 분리할 수 없습니다 (조준·사격 전용).';
   if (!v || !v.d.pod) return '데스스팅거 꼬리 마디에 타고 있지 않습니다.';
   if (a.op === 'mode') {
     const i = (G.POD_MODES.indexOf(v.podMode) + 1) % 4; let m = G.POD_MODES[i];
@@ -755,8 +760,9 @@ RT.podTick = function (dt) {
     RT.podPlace(v);
   }
   for (const q of RT.vehicles) {
-    if (!q.d.pod || q.dead) continue;
+    if (!(q.d.pod || q.d.fixed) || q.dead) continue;
     const v = q.podOf;
+    if ((!v || v.dead) && q.d.fixed) { q.dead = true; continue; }
     if (!v || v.dead) { if (q.podAtt) { q.podAtt = false; RT.podSetMode(q, 'h'); if (q.npcCrew) q.podAI = null; } if (q.npcCrew && !q.driver) q.ai = 'mil'; continue; }
     if (!q.npcCrew || q.npcCrew.dead || q.driver) { if (q.npcCrew && q.npcCrew.dead) q.npcCrew = null; if (!q.driver && q.podAtt) q.ai = null; continue; }
     // AI 승무원
@@ -769,7 +775,7 @@ RT.podTick = function (dt) {
       q._aimPt = [c.x, c.y, c.z]; q.turret = Math.atan2(c.y - q.y, c.x - q.x);
       q.weapons.forEach((w, i) => { const dx = c.x - q.x, dy = c.y - q.y, dz = c.z - q.z, l = Math.hypot(dx, dy, dz) || 1; if (l < G.WEAPONS[w].range) RT.vehFire(q, i, dx / l, dy / l, dz / l, t); });
       // 필요하면 스스로 분리 출격: 공중 적 → 제트기, 바다 위 적 함선 → 함선, 먼 지상 적 → 탱크/비행정
-      if ((q._decT || 0) < RT.t) {
+      if (!q.d.fixed && (q._decT || 0) < RT.t) {
         q._decT = RT.t + 6;
         const out = RT.podsOf(v).filter((o) => !o.podAtt && o.podAI).length;
         const dist = Math.hypot(t.x - q.x, t.y - q.y);

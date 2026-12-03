@@ -2832,14 +2832,14 @@ RT.roomUse = function (p, a) {
   }
   if (what === 'warmech') {
     if (!n || R.fac !== n.id) return '자국 기지가 아닙니다.';
-    const vt = 'dstinger', d = G.VEHICLES[vt];
-    if (!n.techs.wm_stinger) return '워 메카 연구(데스스팅거)가 필요합니다.';
-    if ((n.stock.u_dstinger || 0) < 1) return '데스스팅거 재고가 없습니다 (군수·생산에서 생산).';
+    const vt = a.vt === 'dsaurer' ? 'dsaurer' : 'dstinger', d = G.VEHICLES[vt], u0 = d.units[0], tk = vt === 'dsaurer' ? 'wm_saurer' : 'wm_stinger';
+    if (!n.techs[tk]) return d.name + ' 연구가 필요합니다.';
+    if ((n.stock[u0] || 0) < 1) return d.name + ' 재고가 없습니다 (군수·생산에서 생산).';
     if (n.leaderPid !== p.id && p.rank < d.rank) return G.RANKS[Math.min(d.rank, G.RANKS.length - 1)].name + ' 이상만 사용할 수 있습니다.';
-    n.stock.u_dstinger -= 1;
-    const pos = W().randomWalkable(R.x, R.y, 350, 900) || { x: R.x + 400, y: R.y };
+    n.stock[u0] -= 1;
+    const pos = W().randomWalkable(R.x, R.y, vt === 'dsaurer' ? 900 : 350, vt === 'dsaurer' ? 2500 : 900) || { x: R.x + 400, y: R.y };
     h.room = null;
-    const v = RT.mkVehicle(vt, pos.x, pos.y, 0, n.id, 'aa', n); v.unit = 'u_dstinger'; v.keep = true;
+    const v = RT.mkVehicle(vt, pos.x, pos.y, 0, n.id, 'aa', n); v.unit = u0; v.keep = true;
     RT.fxAdd({ k: 'stomp', x: v.x, y: v.y, z: v.z + 0.5, r: 400 });
     h.x = v.x; h.y = v.y; RT.enterVehicle(h, v);
     return null;

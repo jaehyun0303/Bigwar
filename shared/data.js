@@ -266,6 +266,7 @@
   t('dd_dark', 'dd', '다크 디멘션', ['fut_hyperjump', 'fut_singularity', 'shd_jugg', 'mec_jugg'], { res: 0.1 }, [], '[마더쉽 인베이드 클리어 필요] 암흑 차원을 지나 원하는 곳으로 이동한다(Shift+L). 오래 머무르면 과거와 미래가 보인다. L: 다크 게이트 — 적 공격만 부분 순간이동시켜 되돌려 보낸다(반사).');
   t('dd_time', 'dd', '타임머신', ['dd_dark', 'fut_agi', 'fut_qnet', 'fut_antimatter'], { res: 0.5 }, [], '시간 연구소. 내가 전쟁하던 과거로 일시적으로 돌아가기·하루 속도 가속·연구 속도 가속(연구 +50%, 가속 모드 ×3).');
   t('wm_frame', 'wm', '워 메카 골격', ['mec_jugg', 'fut_titan'], { powArm: 0.1 }, [], '[마더쉽 인베이드 클리어 필요] 모선을 능가하는 초거대 전쟁 메카의 골격·동력 이론. 외계 마더쉽의 기술로만 가능하다.');
+  t('wm_saurer', 'wm', '고대병기 발굴: 데스사우러', ['wm_stinger', 'dd_dark', 'fut_antimatter'], { powArm: 0.4 }, ['u_dsaurer'], '미래 기술이 아닌, 세상의 멸망을 불러온 고대의 초거대 병기를 발굴·재가동한다(반중력 장치 장착 불가). 세계 최강의 하전입자포(모선 에너지포의 5배, 7초간 조준을 따라 회전), 등의 하전입자팬(주변의 공격·에너지·통신·방어막 흡수), 눈 레이저, 가슴 코어를 열어 쏘는 붉은 멸망의 빛, 다크 디멘션 꼬리치기·원거리 포격.');
   t('wm_stinger', 'wm', '데스스팅거', ['wm_frame', 'shd_jugg', 'fut_antimatter'], { powArm: 0.3 }, ['u_dstinger'], '전갈형 워 메카. 3단계 충전 에너지 독침(1단계 통신 교란·마비·에너지 쉴드 해제 / 2단계 핵 위력 / 3단계 저거넛 이상)·함대를 씹어 부수는 턱·에너지 블레이드 집게(에너지 공격 반사).');
   // tier/cost 계산
   const TECH = {};
@@ -370,6 +371,7 @@
   u('u_warmech', '중장 메카 대대', 'mec_heavy', 'arm', 'powArm', 14000, 400, 80, { atk: 120, aa: 40, def: 90 });
   u('u_gravmech', '반중력 메카 대대', 'mec_grav', 'arm', 'powArm', 20000, 520, 80, { atk: 150, aa: 60, def: 110 });
   u('u_juggmech', '저거넛 메카', 'mec_jugg', 'arm', 'powArm', 60000, 1200, 100, { atk: 400, aa: 120, def: 350 });
+  u('u_dsaurer', '데스사우러', 'wm_saurer', 'arm', 'powArm', 12000000, 150000, 1000, { atk: 40000, aa: 15000, def: 40000, nav: 15000 });
   u('u_dstinger', '데스스팅거', 'wm_stinger', 'arm', 'powArm', 2500000, 30000, 300, { atk: 9000, aa: 3000, def: 9000, nav: 4000 });
   u('u_juggernaut', '저거넛 캐논', 'fut_juggernaut', 'nuke', 'pow', 30000, 700, 0, { nuke: 1 });
   u('u_antimatter', '반물질 탄두', 'fut_antimatter', 'nuke', 'pow', 40000, 900, 0, { nuke: 1 });
@@ -408,6 +410,9 @@
     odm_blade: { name: '입체기동 쌍칼날', dmg: 40, rate: 3, range: 4, melee: true, mag: 9999, reload: 0, anti: true },
     odm_gun: { name: '대인 입체기동 산탄총', dmg: 26, pellets: 9, rate: 4, spread: 0.06, speed: 650, range: 90, mag: 2, reload: 1.3, anti: false },
     tspear: { name: '뇌창', dmg: 0, splash: 0, rate: 1.2, spread: 0.004, speed: 160, range: 260, mag: 4, reload: 0, proj: 'spear', anti: true, airHit: true },
+    w_eye2: { name: '눈 레이저', dmg: 5000, rate: 12, spread: 0.002, speed: 30000, range: 9000, mag: 9999, reload: 0, proj: 'laser', anti: true, airHit: true },
+    w_claw2: { name: '거대 갈퀴 손톱', dmg: 120000, rate: 0.8, range: 300, melee: true, mag: 9999, reload: 0, anti: true, claw: true },
+    w_tail2: { name: '꼬리 휩쓸기', dmg: 150000, rate: 0.3, range: 700, melee: true, mag: 9999, reload: 0, anti: true },
     w_sting: { name: '에너지 독침', dmg: 30000, splash: 220, rate: 0.5, spread: 0, speed: 700, range: 9000, mag: 9999, reload: 0, proj: 'sting', anti: true, airHit: true, hold: 3 },
     w_jaw: { name: '파쇄 턱', dmg: 90000, rate: 0.8, range: 120, melee: true, mag: 9999, reload: 0, anti: true, jaw: true },
     w_claw: { name: '에너지 블레이드 집게', dmg: 40000, rate: 1.4, range: 210, melee: true, mag: 9999, reload: 0, anti: true, claw: true },
@@ -501,6 +506,8 @@
     warmech: { name: '중장 전투 메카', kind: 'mech', hp: 28000, speed: 14, L: 12, W: 10, H: 17, weapons: ['m_ecannon', 'm_missile', 'm_gun'], armor: 0.75, rank: 9, units: ['u_warmech'], jump: 12, crush: true, skills: { q: 'barrage', f: 'stomp' } },
     gravmech: { name: '반중력 메카', kind: 'mech', hover: true, gf: true, hp: 30000, speed: 40, L: 11, W: 9, H: 15, weapons: ['m_laser', 'm_ecannon', 'm_missile'], armor: 0.75, rank: 10, units: ['u_gravmech'], crush: true, skills: { q: 'spin', f: 'eyelaser' } },
     juggmech: { name: '저거넛 메카', kind: 'mech', hover: true, gf: true, jugg: true, hp: 160000, speed: 85, L: 16, W: 16, H: 22, weapons: ['m_jcannon', 'm_punch', 'm_laser'], armor: 0.9, rank: 12, units: ['u_juggmech'], crush: true, ram: true, shield: 'jugg', skills: { q: 'spin', f: 'eyelaser', c: 'charge' } },
+    dsaurer: { name: '데스사우러', kind: 'mech', war: true, ancient: true, hp: 20000000, speed: 50, L: 1300, W: 480, H: 900, weapons: ['w_eye2', 'w_claw2', 'w_tail2'], armor: 0.98, rank: 15, units: ['u_dsaurer'], crush: true, ram: true, shield: 'jugg', jump: 0, skills: { q: 'cpc', f: 'darktail', c: 'doom' }, headF: [0.33, 0.9], coreF: [0.13, 0.52, 0.09] },
+    dsgun: { name: '데스사우러 포좌', kind: 'static', fixed: true, hp: 200000, L: 30, W: 30, H: 20, weapons: ['m_ecannon', 'm_laser'], armor: 0.9 },
     dstinger: { name: '데스스팅거', kind: 'mech', war: true, hp: 3000000, speed: 70, L: 300, W: 230, H: 95, weapons: ['w_sting', 'w_jaw', 'w_claw'], armor: 0.97, rank: 14, units: ['u_dstinger'], crush: true, ram: true, shield: 'jugg', jump: 0, skills: { q: 'jaw', f: 'claw', c: 'tailsweep' } },
     dsreactor: { name: '데스스팅거 동력로', kind: 'static', hp: 250000, L: 70, W: 70, H: 120, armor: 0, weapons: [] },
     dspod_t: { name: '스팅거 마디 · 전투탱크', kind: 'ground', pod: 't', hp: 150000, speed: 30, accel: 6, turn: 0.8, L: 26, W: 20, H: 16, weapons: ['m_ecannon', 'm_gun'], armor: 0.9, turret: true, tank: true, rank: 6 },
@@ -545,9 +552,20 @@
   // 데스스팅거 꼬리: 클라이언트 모델과 같은 관절 계산 → 마디 중심 6개 + 고정 마디 + 독침 끝 (월드 좌표)
   // 데스스팅거 내부 (등 코어로 진입하는 동력로 구역): 고도 60km 별도 공간, 스팅거마다 칸 하나
   G.DSI = { w: 2400, d: 1600, H: 420, z: 60000, cell: 200 };
-  G.dsiRect = (slot) => { const cx = 2600 + (slot % 8) * 3200, cy = 2600 + Math.floor(slot / 8) * 2600, D = G.DSI; return { cx, cy, x0: cx - D.w / 2, x1: cx + D.w / 2, y0: cy - D.d / 2, y1: cy + D.d / 2, z: D.z, gate: { x: cx - D.w / 2 + 140, y: cy }, reactor: { x: cx + D.w / 2 - 260, y: cy } }; };
-  G.dsiSlotAt = (x, y) => { const i = Math.floor((x - 1000) / 3200), j = Math.floor((y - 1300) / 2600); if (i < 0 || i > 7 || j < 0 || j > 7) return -1; const s = j * 8 + i, R = G.dsiRect(s); return x > R.x0 && x < R.x1 && y > R.y0 && y < R.y1 ? s : -1; };
-  G.dsiPillar = (slot, x, y) => { const R = G.dsiRect(slot), c = G.DSI.cell, i = Math.floor((x - R.x0) / c), j = Math.floor((y - R.y0) / c), px = R.x0 + (i + 0.5) * c, py = R.y0 + (j + 0.5) * c; if (px - R.x0 < 220 || R.x1 - px < 420 || Math.abs(py - R.cy) < 60) return null; return { x: px, y: py, r: 18 }; };
+  G.DSI2 = { w: 6000, d: 3000, H: 900, z: 70000, cell: 350 };
+  G.dsiDim = (slot) => (slot >= 100 ? G.DSI2 : G.DSI);
+  G.dsiRect0 = (slot) => { const cx = 2600 + (slot % 8) * 3200, cy = 2600 + Math.floor(slot / 8) * 2600, D = G.DSI; return { cx, cy, x0: cx - D.w / 2, x1: cx + D.w / 2, y0: cy - D.d / 2, y1: cy + D.d / 2, z: D.z, gate: { x: cx - D.w / 2 + 140, y: cy }, reactor: { x: cx + D.w / 2 - 260, y: cy } }; };
+  // 데스사우러 내부 (슬롯 100~): 훨씬 큰 공간, 고도 70km
+  G.dsiRect = (slot) => {
+    if (slot < 100) return Object.assign(G.dsiRect0(slot), { z: G.DSI.z, H: G.DSI.H });
+    const k = slot - 100, D = G.DSI2, cx = 4000 + (k % 6) * 7400, cy = 4000 + Math.floor(k / 6) * 4200;
+    return { cx, cy, x0: cx - D.w / 2, x1: cx + D.w / 2, y0: cy - D.d / 2, y1: cy + D.d / 2, z: D.z, H: D.H, gate: { x: cx - D.w / 2 + 200, y: cy }, reactor: { x: cx + D.w / 2 - 450, y: cy } };
+  };
+  G.dsiSlotAt = (x, y, z) => {
+    if (z !== undefined && z > 66000) { const i = Math.floor((x - 300) / 7400), j = Math.floor((y - 1900) / 4200); if (i < 0 || i > 5 || j < 0 || j > 7) return -1; const s = 100 + j * 6 + i, R = G.dsiRect(s); return x > R.x0 && x < R.x1 && y > R.y0 && y < R.y1 ? s : -1; }
+    const i = Math.floor((x - 1000) / 3200), j = Math.floor((y - 1300) / 2600); if (i < 0 || i > 7 || j < 0 || j > 7) return -1; const s = j * 8 + i, R = G.dsiRect(s); return x > R.x0 && x < R.x1 && y > R.y0 && y < R.y1 ? s : -1;
+  };
+  G.dsiPillar = (slot, x, y) => { const big = slot >= 100, R = G.dsiRect(slot), c = G.dsiDim(slot).cell, i = Math.floor((x - R.x0) / c), j = Math.floor((y - R.y0) / c), px = R.x0 + (i + 0.5) * c, py = R.y0 + (j + 0.5) * c; if (px - R.x0 < (big ? 400 : 220) || R.x1 - px < (big ? 900 : 420) || Math.abs(py - R.cy) < (big ? 150 : 60)) return null; return { x: px, y: py, r: big ? 40 : 18 }; };
   G.POD_MODES = ['t', 'h', 'j', 's'];
   G.POD_NAMES = { t: '전투탱크', h: '강습 비행정', j: '제트기', s: '함선' };
   G.stingerTail = function (v, d) {
@@ -559,8 +577,15 @@
     const cy = Math.cos(v.yaw), sy = Math.sin(v.yaw);
     return pts.map(([fx, fz]) => ({ x: v.x + cy * fx, y: v.y + sy * fx, z: v.z + fz }));
   };
-  G.warHead = (v, d) => ({ x: v.x + Math.cos(v.yaw) * d.L * 0.45, y: v.y + Math.sin(v.yaw) * d.L * 0.45 });
-  G.warCore = (v, d) => ({ x: v.x - Math.cos(v.yaw) * d.L * 0.05, y: v.y - Math.sin(v.yaw) * d.L * 0.05, z: v.z + d.H * 1.05, r: d.H * 0.6 });
+  G.warHead = (v, d) => (d.headF ? { x: v.x + Math.cos(v.yaw) * d.L * d.headF[0], y: v.y + Math.sin(v.yaw) * d.L * d.headF[0], z: v.z + d.H * d.headF[1] } : { x: v.x + Math.cos(v.yaw) * d.L * 0.45, y: v.y + Math.sin(v.yaw) * d.L * 0.45 });
+  G.warCore = (v, d) => (d.coreF ? { x: v.x + Math.cos(v.yaw) * d.L * d.coreF[0], y: v.y + Math.sin(v.yaw) * d.L * d.coreF[0], z: v.z + d.H * d.coreF[1], r: d.H * d.coreF[2] } : { x: v.x - Math.cos(v.yaw) * d.L * 0.05, y: v.y - Math.sin(v.yaw) * d.L * 0.05, z: v.z + d.H * 1.05, r: d.H * 0.6 });
+  // 데스사우러 부위 (월드 좌표): 입(하전입자포), 등 하전입자팬, 꼬리, 포좌 6곳 (꼬리 3 · 코어 주변 3)
+  G.saurerPt = function (v, d, part) {
+    const P0 = { mouth: [0.42, 0.86, 0], fan: [-0.06, 0.78, 0], tail: [-0.45, 0.32, 0], eyeL: [0.37, 0.93, -0.04], eyeR: [0.37, 0.93, 0.04] }[part];
+    const c = Math.cos(v.yaw), s0 = Math.sin(v.yaw), fx = d.L * P0[0], fy = d.W * P0[2];
+    return { x: v.x + c * fx - s0 * fy, y: v.y + s0 * fx + c * fy, z: v.z + d.H * P0[1] };
+  };
+  G.saurerSeats = [[-0.25, 0.42, 0.12], [-0.33, 0.36, -0.12], [-0.42, 0.3, 0.1], [0.2, 0.58, 0.22], [0.2, 0.58, -0.22], [0.06, 0.66, 0]];
   G.amsRect = function () { const Wd = G.World; return { x0: Wd.PW * 0.15, x1: Wd.PW * 0.85, y0: Wd.PH * 0.15, y1: Wd.PH * 0.85 }; };
   G.amsKeys = function () { const R = G.amsRect(), my = (R.y0 + R.y1) / 2; return { gate: { x: R.x0 + 900, y: my }, core: { x: R.x1 - 3200, y: my }, R }; };
   G.amsHash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };

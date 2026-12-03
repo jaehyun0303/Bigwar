@@ -11,7 +11,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'shared'), { recursive: true });
 
 // ---- 워커 번들
-const mods = ['shared/util.js', 'shared/data.js', 'shared/world.js', 'shared/sim.js', 'server/math.js', 'server/players.js', 'server/rt.js', 'server/rt2.js', 'server/rt3.js', 'server/command.js', 'server/core.js'];
+const mods = ['shared/util.js', 'shared/data.js', 'shared/world.js', 'shared/sim.js', 'server/math.js', 'server/players.js', 'server/rt.js', 'server/rt2.js', 'server/rt3.js', 'server/rt4.js', 'server/command.js', 'server/core.js'];
 let bundle = "'use strict';\nconst __defs = {};\n";
 for (const m of mods) {
   const src = fs.readFileSync(path.join(ROOT, m), 'utf8').replace(/^'use strict';\n/, '');
