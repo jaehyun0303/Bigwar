@@ -1414,7 +1414,7 @@ function onFx(f) {
     juggBurst(x, y, z, r, k === 'mbx');
     flash(x, y, z + 20, 60000, r * 20);
     shakeCam(x, y, z, k === 'mbx' ? 3 : 4);
-    if (d < r * 6 && !(C.me && C.me.ms)) G.UI.redFlash();
+    if (d < r * 6 && !(C.me && C.me.ms) && !C.cine) G.UI.redFlash();
     Audio.boom(d * 0.3, 120);
   }
   else if (k === 'wa') {
@@ -1458,7 +1458,7 @@ function onFx(f) {
     } };
     bigFx.push(o);
     flash(x, y, z + 50, main ? 15000 : 4000, 3000);
-    if (!(C.me && C.me.ms) && Math.hypot(C.me ? C.me.x - x : 1e9, C.me ? C.me.y - y : 0) < 2500) G.UI.redFlash();
+    if (!C.cine && !(C.me && C.me.ms) && Math.hypot(C.me ? C.me.x - x : 1e9, C.me ? C.me.y - y : 0) < 2500) G.UI.redFlash();
     Audio.boom(d * 0.2, 150);
   }
   else if (k === 'shb' || k === 'shx' || k === 'dome') {
@@ -2616,9 +2616,39 @@ function odmVisual(o, u, b, flags, now, id) {
 // 데스스팅거 내부 (동력로 구역)
 const dsiView = (() => {
   let g = null, slot = -1, portal = null;
-  function build(s) {
+  let mad = 0, coreLb = null;
+  // 매드썬더 내부: 고대 최강국의 지하 기지 (석조·청동 미로, 푸른 룬 등)
+  function buildMad(s) {
+    const R = G.dsiRect(s), D = Object.assign({}, G.dsiDim(s), { z: R.z }), M = G.madMaze(s), c0 = M.c, T0 = G.MADM.T;
+    const stoneT = tex(256, 256, (c, w, h) => { c.fillStyle = '#4a4436'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) for (let x = (y / 32) % 2 ? -32 : 0; x < w; x += 64) { c.fillStyle = ['#575040', '#4e473a', '#5e5646', '#443e32'][(x + y * 3) & 3]; c.fillRect(x + 2, y + 2, 60, 28); } c.strokeStyle = '#2a2620'; c.lineWidth = 2; for (let i = 0; i < 14; i++) { c.beginPath(); let x = Math.random() * w, y = Math.random() * h; c.moveTo(x, y); for (let k = 0; k < 4; k++) { x += G.rand(-20, 20); y += G.rand(-20, 20); c.lineTo(x, y); } c.stroke(); } });
+    stoneT.wrapS = stoneT.wrapT = THREE.RepeatWrapping;
+    const runeT = tex(256, 512, (c, w, h) => { c.fillStyle = '#3c3628'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 40) { c.fillStyle = '#4c4534'; c.fillRect(0, y, w, 36); } c.strokeStyle = '#40d8ff'; c.lineWidth = 3; c.shadowColor = '#40d8ff'; c.shadowBlur = 8; for (let i = 0; i < 9; i++) { const y = 60 + i * 50; c.beginPath(); c.moveTo(20, y); for (let x = 20; x < w - 20; x += 18) c.lineTo(x + 9, y + (((x / 18) | 0) % 2 ? -8 : 8)); c.stroke(); } c.fillStyle = '#80ecff'; for (let i = 0; i < 18; i++) c.fillRect(30 + (i % 6) * 36, 470 - Math.floor(i / 6) * 14, 10, 6); });
+    const fm = new THREE.MeshStandardMaterial({ map: stoneT, roughness: 0.9, metalness: 0.1, emissive: 0x0e0c08 }); stoneT.repeat.set(D.w / 120, D.d / 120);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(D.w, D.d), fm); floor.rotation.x = -Math.PI / 2; floor.position.set(R.cx, D.z, R.cy); g.add(floor);
+    const wT = stoneT.clone(); wT.needsUpdate = true; wT.repeat.set(D.w / 200, D.H / 200);
+    const wm = new THREE.MeshStandardMaterial({ map: wT, roughness: 0.9, metalness: 0.1, emissive: 0x0c0a06, side: THREE.BackSide });
+    const room = new THREE.Mesh(new THREE.BoxGeometry(D.w, D.H, D.d), [wm, wm, wm, new THREE.MeshBasicMaterial({ visible: false }), wm, wm]); room.position.set(R.cx, D.z + D.H / 2, R.cy); g.add(room);
+    const rm = new THREE.MeshStandardMaterial({ map: runeT, roughness: 0.8, metalness: 0.3, emissive: 0x1a6080, emissiveMap: runeT, emissiveIntensity: 0.6 });
+    const bz = new THREE.MeshStandardMaterial({ color: 0x8a6a30, metalness: 0.85, roughness: 0.35 }), cry = new THREE.MeshBasicMaterial({ color: 0x60e0ff });
+    const wallG = new THREE.BoxGeometry(1, 1, 1);
+    const wall = (x, y, lx, ly) => { const m = new THREE.Mesh(wallG, rm); m.scale.set(lx, D.H, ly); m.position.set(x, D.z + D.H / 2, y); g.add(m); };
+    for (let i = 0; i < M.nx; i++) for (let j = 0; j < M.ny; j++) {
+      const x0 = R.x0 + i * c0, y0 = R.y0 + j * c0;
+      if (i < M.nx - 1 && M.E[i][j]) wall(x0 + c0, y0 + c0 / 2, T0, c0 + T0);
+      if (j < M.ny - 1 && M.S[i][j]) wall(x0 + c0 / 2, y0 + c0, c0 + T0, T0);
+      if (i > 0 && j > 0) { const col = cyl(T0 * 0.9, T0 * 1.1, D.H, bz, 8); col.position.set(x0, D.z + D.H / 2, y0); g.add(col); }
+      if ((i * 7 + j * 3) % 5 === 0) { const cr = new THREE.Mesh(new THREE.OctahedronGeometry(14, 0), cry); cr.position.set(x0 + c0 / 2, D.z + D.H - 60, y0 + c0 / 2); g.add(cr); }
+    }
+    // 바닥 가이드 문양 (입구 근처만 — 깊은 곳은 어둠)
+    const lt = new THREE.PointLight(0x60d0ff, 2, 900, 1.4); lt.position.set(R.gate.x + 200, D.z + 300, R.gate.y); g.add(lt);
+    const rl = new THREE.PointLight(0x40c0ff, 3, 700, 1.2); rl.position.set(M.reactor.x, D.z + 200, M.reactor.y); g.add(rl);
+    coreLb = textSprite('⚡ 매드썬더 동력 코어', '#80e0ff', 20); coreLb.position.set(M.reactor.x, D.z + 260, M.reactor.y); g.add(coreLb); coreLb.visible = false;
+    const lb0 = textSprite('🏛 고대 최강국의 지하 기지 — 동력 코어는 가장 깊은 곳에', '#ffe0a0', 16); lb0.position.set(R.gate.x + 160, D.z + 140, R.gate.y); g.add(lb0);
+  }
+  function build(s, isMad) {
     if (g) { scene.remove(g); disposeObj(g); }
-    const R = G.dsiRect(s), D = Object.assign({}, G.dsiDim(s), { z: R.z }); g = new THREE.Group(); scene.add(g); slot = s;
+    const R = G.dsiRect(s), D = Object.assign({}, G.dsiDim(s), { z: R.z }); g = new THREE.Group(); scene.add(g); slot = s; mad = isMad ? 1 : 0; coreLb = null;
+    if (isMad) { buildMad(s); portal = new THREE.Group(); portal.position.set(R.gate.x, D.z + 40, R.gate.y); g.add(portal); const ring = new THREE.Mesh(new THREE.TorusGeometry(36, 4, 10, 40), new THREE.MeshBasicMaterial({ color: 0x80e0ff })); ring.rotation.y = Math.PI / 2; portal.add(ring); const disc = new THREE.Mesh(new THREE.CircleGeometry(33, 32), new THREE.MeshBasicMaterial({ color: 0x2080a0, transparent: true, opacity: 0.6, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); disc.rotation.y = Math.PI / 2; portal.add(disc); portal.userData.disc = disc; const lb = textSprite('🌀 입구 — E: 등 위로 나가기', '#b0f0ff', 14); lb.position.y = 60; portal.add(lb); return; }
     const fleshT = tex(256, 256, (c, w, h) => { c.fillStyle = '#2a1030'; c.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { c.strokeStyle = ['#5a2050', '#3a1238', '#7a2a5a'][i % 3]; c.lineWidth = 2 + Math.random() * 5; c.beginPath(); c.moveTo(Math.random() * w, Math.random() * h); c.bezierCurveTo(Math.random() * w, Math.random() * h, Math.random() * w, Math.random() * h, Math.random() * w, Math.random() * h); c.stroke(); } c.fillStyle = '#ff3aa0'; for (let i = 0; i < 18; i++) c.fillRect(Math.random() * w, Math.random() * h, 3, 3); });
     fleshT.wrapS = fleshT.wrapT = THREE.RepeatWrapping; fleshT.repeat.set(D.w / 200, D.d / 200);
     const fm = new THREE.MeshStandardMaterial({ map: fleshT, roughness: 0.6, metalness: 0.4, emissive: 0x12040e });
@@ -2644,11 +2674,12 @@ const dsiView = (() => {
     tick() {
       const m = C.me && C.me.dsi;
       if (!m) { if (g) g.visible = false; return false; }
-      if (!g || slot !== m.s) build(m.s);
+      if (!g || slot !== m.s || mad !== (m.mad ? 1 : 0)) build(m.s, m.mad);
+      if (coreLb) coreLb.visible = !!m.rd;
       g.visible = true;
       const R = G.dsiRect(m.s), D = G.dsiDim(m.s), cam = camera.position;
       cam.x = G.clamp(cam.x, R.x0 + 3, R.x1 - 3); cam.z = G.clamp(cam.z, R.y0 + 3, R.y1 - 3); cam.y = G.clamp(cam.y, D.z + 2, D.z + D.H - 4);
-      scene.fog.color.setHex(0x14060f); scene.fog.near = 200; scene.fog.far = 2600; scene.background = scene.fog.color; sky.visible = false; stars.visible = false;
+      if (mad) { scene.fog.color.setHex(0x0a0c10); scene.fog.near = 120; scene.fog.far = 1500; } else { scene.fog.color.setHex(0x14060f); scene.fog.near = 200; scene.fog.far = 2600; } scene.background = scene.fog.color; sky.visible = false; stars.visible = false;
       if (portal) portal.userData.disc.rotation.x += 0.03;
       return true;
     },
@@ -3378,13 +3409,13 @@ const CineM = (() => {
   // ---------------------------------------------------------------- 함선
   function shipBoom(sh, big) { if (!sh || sh.dead) return; sh.dead = true; const p = sh.o.position; fx(big ? 'jx' : 'x', p.x, p.z, p.y, big ? 260 : 90); for (let i = 0; i < 10; i++) setTimeout(() => { if (S) fx('x', p.x + G.rand(-150, 150), p.z + G.rand(-150, 150), p.y + G.rand(-60, 60), 60); }, i * 110); sh.fall = 0.01; }
   // ---------------------------------------------------------------- 매드썬더 궤적 (미리 적분: 첫 러쉬 · 최후 돌진)
-  const T = { saurer: 4.5, blast: 11, vault: 19, wake: 25, roar: 30, surface: 33, burst: 38, laser: 42, rush: 45, launch: 58, dog: 70, fleet: 92, dhorn: 104, field: 114, plan: 122, run: 124, broke: 137.8, odm: 146, coreX: 157, final: 160, hero: 163.5, fire: 169.5, fall: 175, end: 179, done: 193 };
+  const T = { saurer: 4.5, blast: 11, vault: 19, wake: 25, roar: 30, surface: 33, burst: 38, laser: 42, rush: 45, launch: 58, dog: 70, fleet: 92, dhorn: 104, field: 114, plan: 122, run: 124, broke: 137.8, odm: 146, hatch: 156.5, base: 160, bwake: 166, maze: 175, shaft: 189.5, coreRoom: 199.5, coreX: 216, escape: 217.5, out: 221.6, final: 224, hero: 229.5, fire: 235.5, fall: 241, end: 245.5, done: 259 };
   function rushSpeed(t) {
     if (t >= T.rush && t < T.launch) { const el = t - T.rush; let v = 180 + 300 * sm(el / 2.5); if (t > 55.5) v *= G.clamp((T.launch - t) / 2.5, 0, 1); return v; }
     if (t >= T.final && t < T.fall + 2) { const el = t - T.final; let v = 150 + 330 * sm(el / 2.2); if (t > T.fire + 0.4) v *= G.clamp((T.fall + 2 - t) / (T.fall + 1.6 - T.fire), 0, 1); return v; }
     return 0;
   }
-  function buildTrack() { const tab = []; let f = 1650; for (let i = 0; i <= 200 * 30; i++) { const t = i / 30; tab.push(f); for (let k = 0; k < 2; k++) f += rushSpeed(t + k / 60) / 60; } S.ftab = tab; }
+  function buildTrack() { const tab = []; let f = 1650; for (let i = 0; i <= 280 * 30; i++) { const t = i / 30; tab.push(f); for (let k = 0; k < 2; k++) f += rushSpeed(t + k / 60) / 60; } S.ftab = tab; }
   const madF = (t) => { const i = G.clamp(t * 30, 0, S.ftab.length - 1.001), i0 = Math.floor(i); return G.lerp(S.ftab[i0], S.ftab[i0 + 1], i - i0); };
   const madPos = (t) => rel(madF(t), 0, 0);
   // ---------------------------------------------------------------- 전투기 (블루 팰컨 비행단)
@@ -3412,7 +3443,8 @@ const CineM = (() => {
   function evalMove(m, u) {
     if (m.type === 'swing') { const a = m.a, b = m.b, mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.min(a[2], b[2]) - (m.dip || 60)], v = 1 - u; return { p: [v * v * a[0] + 2 * v * u * mid[0] + u * u * b[0], v * v * a[1] + 2 * v * u * mid[1] + u * u * b[1], v * v * a[2] + 2 * v * u * mid[2] + u * u * b[2]], anc: m.anc || b, reel: true }; }
     if (m.type === 'dash') { const e = sm(u); return { p: lerp3(m.a, m.b, e), anc: m.anc || null, burst: u < 0.3, reel: !!m.anc }; }
-    if (m.type === 'fall') { const g0 = ground(m.a[0], m.a[1]); return { p: [m.a[0] + m.v[0] * u, m.a[1] + m.v[1] * u, Math.max(g0, m.a[2] - 300 * u * u)], anc: null, dead: true }; }
+    if (m.type === 'spiral') { const ang = m.a0 + u * m.turns * 6.283, r = m.r * (1 - u * 0.25); return { p: [m.c[0] + Math.cos(ang) * r, m.c[1] + Math.sin(ang) * r, m.c[2] + m.h0 + (m.h1 - m.h0) * u], anc: [m.c[0], m.c[1], m.c[2] + Math.max(m.h0, m.h1) + 60], reel: true }; }
+    if (m.type === 'fall') { const g0 = m.floor !== undefined ? m.floor : ground(m.a[0], m.a[1]); return { p: [m.a[0] + m.v[0] * u, m.a[1] + m.v[1] * u, Math.max(g0, m.a[2] - 300 * u * u)], anc: null, dead: true }; }
     return { p: m.a, anc: m.anc || null, reel: false };
   }
   function soldierTick(s0, t, now) {
@@ -3462,6 +3494,159 @@ const CineM = (() => {
     const l1 = new THREE.PointLight(0xff3020, 3, 3000, 1.1); l1.position.set(X, VZ + 120, Y); g.add(l1); S.vLight = l1;
     const l2 = new THREE.PointLight(0x40c0ff, 0, 2600, 1.1); l2.position.set(X, VZ + 600, Y); g.add(l2); S.vBlue = l2;
     addObj(g); S.vault = g;
+  }
+  // ---------------------------------------------------------------- 매드썬더 내부: 고대 최강국의 지하 기지 (고도 95km 포켓)
+  const BZ = 95000;
+  function ancientTint(o) { const bz = new THREE.Color(0x6a5a40); o.traverse((q) => { if (q.isMesh && q.material && !q.material.map && q.material.color) { q.material = q.material.clone(); q.material.color.lerp(bz, 0.65); if (q.material.emissive) q.material.emissive.setHex(0x0a0804); } }); }
+  function buildBase() {
+    const g = new THREE.Group(), X0 = S.C[0], Y0 = S.C[1], EX = X0 + 3500, EY = Y0 - 400; S.B = { X0, Y0, EX, EY };
+    const runeT = tex(256, 256, (c, w, h) => { c.fillStyle = '#3a3428'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) for (let x = (y / 32) % 2 ? -32 : 0; x < w; x += 64) { c.fillStyle = ['#4a4334', '#433d30', '#51493a', '#3d372b'][((x + y * 3) >> 5) & 3]; c.fillRect(x + 2, y + 2, 60, 28); } c.strokeStyle = '#40d8ff'; c.lineWidth = 3; c.shadowColor = '#40d8ff'; c.shadowBlur = 8; for (const y of [70, 190]) { c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= w; x += 16) c.lineTo(x, y + ((x / 16) % 2 ? -7 : 7)); c.stroke(); } c.fillStyle = '#80ecff'; for (let i = 0; i < 8; i++) c.fillRect(20 + i * 30, 126, 12, 6); });
+    runeT.wrapS = runeT.wrapT = THREE.RepeatWrapping;
+    const room = (cx, cy, cz, lx, ly, lz) => { const t0 = runeT.clone(); t0.needsUpdate = true; t0.repeat.set(Math.max(1, Math.max(lx, ly) / 160), Math.max(1, lz / 160)); const m = new THREE.MeshStandardMaterial({ map: t0, emissive: 0x2aa0c0, emissiveMap: t0, emissiveIntensity: 0.45, roughness: 0.85, metalness: 0.2, side: THREE.BackSide }); const b = new THREE.Mesh(new THREE.BoxGeometry(lx, lz, ly), m); b.position.set(cx, cz, cy); g.add(b); return b; };
+    const bz = new THREE.MeshStandardMaterial({ color: 0x8a6a30, metalness: 0.85, roughness: 0.35 }), cyan = new THREE.MeshBasicMaterial({ color: 0x60e0ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    // 대전당: 잠든 고대 군대
+    room(X0 + 800, Y0, BZ + 265, 1700, 1100, 540);
+    for (let x = X0 + 100; x < X0 + 1600; x += 200) for (const sd of [-1, 1]) { const col = cyl(26, 34, 540, bz, 8); col.position.set(x, BZ + 270, Y0 + sd * 500); g.add(col); }
+    S.army = []; const types = ['warmech', 'gravmech', 'juggmech', 'warmech', 'gravmech', 'warmech', 'juggmech'];
+    for (let k = 0; k < 7; k++) for (const sd of [-1, 1]) {
+      const vt = types[(k + (sd > 0 ? 3 : 0)) % 7], o = mkVehicle(vt, 6, 0), d = G.VEHICLES[vt], sc = vt === 'juggmech' ? 2.4 : 3; o.scale.setScalar(sc); ancientTint(o); g.add(o);
+      const x = X0 + 250 + k * 200, y = Y0 + sd * 330, yaw = sd > 0 ? -Math.PI / 2 : Math.PI / 2; place(o, x, y, BZ, yaw);
+      const eye = sprite(0x40e0ff, 7); eye.position.set(d.L * 0.42, d.H * 0.86, 0); eye.visible = false; o.add(eye);
+      S.army.push({ o, u: o.userData, vt, d, sc, x, y, y0: y, yaw, eye, b: Object.assign(new Array(19).fill(0), { 2: vt }), idx: S.army.length, cd: Math.random() });
+    }
+    S.statues = [];
+    for (let k = 0; k < 12; k++) for (const sd of [-1, 1]) { const o = mkHuman(2, 6, k); o.scale.setScalar(3); ancientTint(o); g.add(o); const x = X0 + 260 + k * 110, y = Y0 + sd * 190; place(o, x, y, BZ, sd > 0 ? -Math.PI / 2 : Math.PI / 2); S.statues.push({ o, x, y, cd: Math.random() * 2 }); }
+    const hl = new THREE.PointLight(0x60d0ff, 3, 2200, 1); hl.position.set(X0 + 800, BZ + 420, Y0); g.add(hl); S.hallL = hl; g.add(new THREE.HemisphereLight(0x9fd8ff, 0x403020, 1.1));
+    for (const xx of [X0 + 300, X0 + 1300]) { const l2 = new THREE.PointLight(0xffd090, 1.6, 1200, 1.2); l2.position.set(xx, BZ + 300, Y0); g.add(l2); }
+    // 미로 통로 (막다른 길 포함)
+    const P = [[X0 + 1600, Y0], [X0 + 2200, Y0], [X0 + 2200, Y0 + 500], [X0 + 2900, Y0 + 500], [X0 + 2900, Y0 - 400], [EX, EY]]; S.path = P;
+    const seg = (a, b) => room((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, BZ + 160, Math.abs(b[0] - a[0]) + 190, Math.abs(b[1] - a[1]) + 190, 320);
+    for (let i = 1; i < P.length; i++) seg(P[i - 1], P[i]);
+    seg([X0 + 2200, Y0], [X0 + 2200, Y0 - 520]); seg([X0 + 2900, Y0 + 500], [X0 + 3350, Y0 + 500]); seg([X0 + 2550, Y0 + 500], [X0 + 2550, Y0 + 900]); seg([X0 + 2900, Y0 - 400], [X0 + 2900, Y0 - 800]);
+    S.turrets = [[X0 + 2200, Y0 + 520], [X0 + 2910, Y0 + 520], [X0 + 2900, Y0 - 420]].map((p, i) => { const o = mkVehicle('bturret', 6, 0); o.scale.setScalar(2.2); ancientTint(o); g.add(o); place(o, p[0] + 60, p[1] + 60, BZ, 0); return { o, p: [p[0] + 60, p[1] + 60, BZ + 20], cd: i * 0.3 }; });
+    for (let i = 1; i < P.length; i++) { const lt = new THREE.PointLight(0x40c0ff, 1.6, 700, 1.3); lt.position.set(P[i][0], BZ + 280, P[i][1]); g.add(lt); }
+    // 심연의 수직갱
+    const sT = runeT.clone(); sT.needsUpdate = true; sT.repeat.set(6, 14);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(250, 250, 2140, 28, 1, true), new THREE.MeshStandardMaterial({ map: sT, emissive: 0x2aa0c0, emissiveMap: sT, emissiveIntensity: 0.5, roughness: 0.85, side: THREE.BackSide })); shaft.position.set(EX, BZ - 740, EY); g.add(shaft);
+    for (let z = BZ + 200; z > BZ - 1800; z -= 140) { const rg = new THREE.Mesh(new THREE.TorusGeometry(244, 5, 6, 40), cyan); rg.rotation.x = Math.PI / 2; rg.position.set(EX, z, EY); g.add(rg); }
+    S.flyers = [0, 1, 2].map((i) => { const o = mkVehicle('gravcorvette', 6, 0); o.scale.setScalar(0.45); ancientTint(o); g.add(o); return { o, i, cd: i * 0.4 }; });
+    // 동력 코어 실 (가장 깊은 곳)
+    const CZ = BZ - 2350; S.coreC = [EX, EY, CZ];
+    const cT = runeT.clone(); cT.needsUpdate = true; cT.repeat.set(10, 6);
+    const sph = new THREE.Mesh(new THREE.SphereGeometry(680, 40, 24), new THREE.MeshStandardMaterial({ map: cT, emissive: 0x2aa0c0, emissiveMap: cT, emissiveIntensity: 0.45, roughness: 0.85, side: THREE.BackSide })); sph.position.set(EX, CZ, EY); g.add(sph);
+    const plat = new THREE.Mesh(new THREE.CylinderGeometry(520, 560, 40, 40), bz); plat.position.set(EX, CZ - 380, EY); g.add(plat);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(110, 32, 20), new THREE.MeshBasicMaterial({ color: 0x9ff4ff, fog: false })); core.position.set(EX, CZ, EY); g.add(core); S.core = core;
+    const cg = sprite(0x40d0ff, 700, 0.8); cg.position.copy(core.position); g.add(cg); S.coreGlow = cg;
+    S.rings3 = [200, 270, 340].map((r0, i) => { const rg = new THREE.Mesh(new THREE.TorusGeometry(r0, 9, 8, 64), new THREE.MeshBasicMaterial({ color: 0x80e8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); rg.position.copy(core.position); rg.rotation.set(i * 0.9, i * 0.5, 0); g.add(rg); return rg; });
+    for (let i = 0; i < 8; i++) { const a = i * 0.785, e = [EX + Math.cos(a) * 640, EY + Math.sin(a) * 640, CZ + (i % 2 ? 220 : -200)], cb = beamMesh([EX, EY, CZ], e, 7, 0x2a90b0, 0.6); g.add(cb); }
+    const cl = new THREE.PointLight(0x60e0ff, 4, 1800, 1.1); cl.position.set(EX, CZ, EY); g.add(cl); S.coreL = cl;
+    const go = mkVehicle('juggmech', 6, 0); go.scale.setScalar(7); ancientTint(go); g.add(go); const geye = sprite(0xff5040, 5); geye.position.set(16 * 0.42, 22 * 0.86, 0); geye.visible = false; go.add(geye);
+    S.guard = { o: go, u: go.userData, eye: geye, x: EX + 380, y: EY, z: CZ - 360, yaw: Math.PI, b: Object.assign(new Array(19).fill(0), { 2: 'juggmech' }), cd: 0 };
+    place(go, S.guard.x, S.guard.y, S.guard.z, S.guard.yaw);
+    g.visible = false; addObj(g); S.base = g;
+  }
+  // 특공대 내부 경로: 대전당 → 미로 → 수직갱 → 코어 실 → 탈출
+  function planBase() {
+    const { X0, Y0, EX, EY } = S.B, P = S.path, CZ = S.coreC[2];
+    const alive = S.sold.filter((s0, i) => i !== 3 && i !== 6); S.bAlive = alive;
+    alive.forEach((s0, k) => {
+      const ly = (k - 2.5) * 40, mv = [{ type: 'hang', t0: T.base, dur: 0.8, a: [X0 + 60, Y0 + ly, BZ + 5] }];
+      let prev = [X0 + 60, Y0 + ly, BZ + 5], t0 = T.base + 0.8 + k * 0.12;
+      for (let q = 0; q < 4; q++) { const b = [X0 + 400 * (q + 1), Y0 + ly * 0.6 + (q % 2 ? 50 : -50), BZ + 110 + (q % 2) * 90]; mv.push({ type: 'swing', t0, dur: 3.5, a: prev, b, dip: 80, anc: [(prev[0] + b[0]) / 2 + 120, Y0 + ly * 0.5, BZ + 535], slash: q === 2 }); prev = b; t0 += 3.5; }
+      t0 = T.maze + k * 0.15;
+      for (let c = 1; c < P.length; c++) { const b = [P[c][0] + (k - 2.5) * 10, P[c][1] + (k - 2.5) * 10, BZ + 120 + (k % 2) * 30], L0 = Math.hypot(b[0] - prev[0], b[1] - prev[1]), dur = Math.max(1.6, L0 / 235); mv.push({ type: c % 2 ? 'swing' : 'dash', t0, dur, a: prev, b, dip: 50, anc: [(prev[0] + b[0]) / 2, (prev[1] + b[1]) / 2, BZ + 315] }); prev = b; t0 += dur; }
+      mv.push({ type: 'spiral', t0: T.shaft + k * 0.1, dur: 9.5, c: [EX, EY, BZ - 1800], r: 150, h0: 1920, h1: -380, a0: k * 1.05, turns: 3.5 });
+      const a = k * 1.05 + 3.5 * 6.283, endP = [EX + Math.cos(a) * 112, EY + Math.sin(a) * 112, BZ - 2180], ringP = [EX + Math.cos(k * 1.2) * 430, EY + Math.sin(k * 1.2) * 430, CZ - 60 + (k % 2) * 80];
+      mv.push({ type: 'swing', t0: T.coreRoom + 0.4, dur: 3, a: endP, b: ringP, dip: 120, anc: [EX + Math.cos(k * 1.2) * 300, EY + Math.sin(k * 1.2) * 300, CZ + 600] });
+      mv.push({ type: 'spiral', t0: T.coreRoom + 3.4, dur: 5, c: [EX, EY, CZ], r: 430, h0: -60 + (k % 2) * 80, h1: 80 + (k % 2) * 60, a0: k * 1.2, turns: 0.6 });
+      const a2 = k * 1.2 + 0.6 * 6.283, hold = [EX + Math.cos(a2) * 320, EY + Math.sin(a2) * 320, CZ + 80 + (k % 2) * 60];
+      mv.push({ type: 'swing', t0: T.coreRoom + 8.4, dur: 2, a: [EX + Math.cos(a2) * 322, EY + Math.sin(a2) * 322, CZ + 80 + (k % 2) * 60], b: hold, dip: 20, anc: [EX + Math.cos(a2) * 400, EY + Math.sin(a2) * 400, CZ + 640] });
+      mv.push({ type: 'hang', t0: T.coreRoom + 10.4, dur: 10, a: hold, anc: [EX + Math.cos(a2) * 400, EY + Math.sin(a2) * 400, CZ + 640] });
+      mv.push({ type: 'spiral', t0: T.escape + k * 0.1, dur: 4, c: [EX, EY, BZ - 1800], r: 150, h0: -300, h1: 1900, a0: a2, turns: -2.5 });
+      s0.bmoves = mv;
+    });
+    const cut = (s0, tt, floor) => { s0.bmoves = s0.bmoves.filter((m) => m.t0 < tt); s0.bmoves.push({ type: 'fall', t0: tt, dur: 3, a: null, v: [30, 20, 0], floor }); s0.dieAt = tt; };
+    cut(alive[5], T.bwake + 3.2, BZ); cut(alive[4], T.maze + 7, BZ); cut(alive[3], T.coreRoom + 7, CZ - 360);
+  }
+  const lead = () => { const l = (S.bAlive || []).filter((q) => q.alive && q.o.visible); return l.length ? l : [S.sold[0]]; };
+  function baseTick(dt, t, now) {
+    const L = lead(), CZ = S.coreC[2];
+    // 대전당의 고대 군대: 각성 → 조준 · 사격
+    S.army.forEach((a, i) => {
+      const awake = t > T.bwake + i * 0.13; a.eye.visible = awake && !a.dead; if (awake) a.eye.scale.setScalar(7 * (1 + Math.sin(now * 8 + i) * 0.2));
+      if (a.dead) { a.fall = Math.min(1.4, (a.fall || 0) + dt * 1.2); a.o.rotation.z = a.fall; return; }
+      if (awake && t < T.maze + 4) {
+        const tg = L.reduce((b, q) => (Math.abs(q.pos[0] - a.x) < Math.abs(b.pos[0] - a.x) ? q : b), L[0]);
+        const want = Math.atan2(tg.pos[1] - a.y, tg.pos[0] - a.x); a.yaw += G.clamp(G.angNorm(want - a.yaw), -dt * 1.5, dt * 1.5);
+        a.y = G.lerp(a.y, a.y0 * 0.75 + S.B.Y0 * 0.25, Math.min(1, dt * 0.3)); place(a.o, a.x, a.y, BZ, a.yaw);
+        if ((a.cd -= dt) <= 0) { a.cd = 0.8 + Math.random() * 0.9; const h = [a.x + Math.cos(a.yaw) * a.d.L * a.sc * 0.4, a.y + Math.sin(a.yaw) * a.d.L * a.sc * 0.4, BZ + a.d.H * a.sc * 0.8], q = [tg.pos[0] + G.rand(-40, 40), tg.pos[1] + G.rand(-40, 40), tg.pos[2] + G.rand(-25, 25)]; shoot(a.vt === 'juggmech' ? 'jugg' : i % 2 ? 'energy' : 'flak', h, q, dist3(h, q) / 900, (p) => fx('x', p[0], p[1], p[2], 22)); }
+      }
+      a.b[14] = awake && t < T.maze ? 14 : 0; try { animMech(a.o, a.u, a.b, now, -9700 - i, a.yaw); } catch (e) { /* */ }
+    });
+    S.statues.forEach((s0, i) => { if (t > T.bwake + 0.5 && t < T.maze + 2 && (s0.cd -= dt) <= 0) { s0.cd = 0.6 + Math.random() * 1.5; const tg = L[i % L.length].pos, h = [s0.x, s0.y, BZ + 5]; shoot('tracer', h, [tg[0] + G.rand(-30, 30), tg[1] + G.rand(-30, 30), tg[2]], dist3(h, tg) / 1400); } });
+    if (S.hallL) S.hallL.intensity = t > T.bwake ? 2.5 + Math.sin(now * 12) * 0.6 : 1.2;
+    // 미로 매복 포탑
+    S.turrets.forEach((tu) => { const tg = L[0].pos; if (t > T.maze && t < T.shaft && dist3(tu.p, tg) < 800 && (tu.cd -= dt) <= 0) { tu.cd = 0.18; shoot('flak', tu.p, [tg[0] + G.rand(-25, 25), tg[1] + G.rand(-25, 25), tg[2] + G.rand(-15, 15)], dist3(tu.p, tg) / 1500, (p) => fx('x', p[0], p[1], p[2], 18)); } });
+    // 수직갱 추격 비행정
+    const low = L.reduce((b, q) => (q.pos[2] < b.pos[2] ? q : b), L[0]);
+    S.flyers.forEach((f) => { const on = t > T.shaft + 0.5 && t < T.coreRoom + 1; f.o.visible = on && !(f.dead && t - f.dead > 3); if (!on) return; if (f.dead) { f.p[2] -= dt * 250; place(f.o, f.p[0], f.p[1], f.p[2]); f.o.rotation.z += dt * 2; return; } const a = t * 0.9 + f.i * 2.1; f.p = [S.B.EX + Math.cos(a) * 130, S.B.EY + Math.sin(a) * 130, low.pos[2] + 260 + f.i * 90]; place(f.o, f.p[0], f.p[1], f.p[2], a + Math.PI / 2); if ((f.cd -= dt) <= 0) { f.cd = 0.5; const tg = L[f.i % L.length].pos; shoot('energy', f.p, [tg[0] + G.rand(-25, 25), tg[1] + G.rand(-25, 25), tg[2]], dist3(f.p, tg) / 1100, (p) => fx('x', p[0], p[1], p[2], 18)); } });
+    // 코어 · 방어막 · 수호자
+    S.rings3.forEach((rg, i) => { if (rg.broke) { rg.scale.setScalar(rg.scale.x * (1 + dt * 2)); rg.material.opacity = Math.max(0, rg.material.opacity - dt); } else { rg.rotation.x += dt * (0.6 + i * 0.4); rg.rotation.y += dt * (0.4 + i * 0.3); } });
+    if (S.coreBoom) { const k = t - S.coreBoom; S.core.scale.setScalar(1 + k * 3); S.core.material.color.setHex(0xffffff); S.coreGlow.scale.setScalar(700 + k * 1200); if (S.coreL) S.coreL.intensity = 30 * Math.max(0, 1 - k / 3); if (Math.random() < 0.6) fx('jx', S.B.EX + G.rand(-500, 500), S.B.EY + G.rand(-500, 500), CZ + G.rand(-300, 500), 120 + Math.random() * 120); }
+    else { const pul = 1 + Math.sin(now * 6) * 0.06; S.core.scale.setScalar(pul); S.coreGlow.scale.setScalar(700 * pul); }
+    const gu = S.guard; gu.eye.visible = t > T.coreRoom + 2 && !gu.dead;
+    if (gu.dead) { gu.fall = Math.min(1.5, (gu.fall || 0) + dt * 0.8); gu.o.rotation.z = gu.fall; }
+    else if (t > T.coreRoom + 2) { const tg = L[0].pos, want = Math.atan2(tg[1] - gu.y, tg[0] - gu.x); gu.yaw += G.clamp(G.angNorm(want - gu.yaw), -dt, dt); place(gu.o, gu.x, gu.y, gu.z, gu.yaw); if ((gu.cd -= dt) <= 0) { gu.cd = 1.1; const h = [gu.x + Math.cos(gu.yaw) * 60, gu.y + Math.sin(gu.yaw) * 60, gu.z + 130]; shoot('jugg', h, [tg[0] + G.rand(-50, 50), tg[1] + G.rand(-50, 50), tg[2] + G.rand(-30, 30)], dist3(h, tg) / 700, (p) => fx('jx', p[0], p[1], p[2], 60)); } }
+    gu.b[14] = t > T.coreRoom + 2 && !gu.dead ? 10 : 0; gu.b[13] = 512; try { animMech(gu.o, gu.u, gu.b, now, -9800, gu.yaw); } catch (e) { /* */ }
+  }
+  const spearsAt = (pt, n, cb) => { const L = lead(); for (let k = 0; k < n; k++) setTimeout(() => { if (!S) return; const s0 = L[k % L.length]; shoot('spear', s0.pos.slice(), [pt[0] + G.rand(-25, 25), pt[1] + G.rand(-25, 25), pt[2] + G.rand(-25, 25)], 0.45, (q) => { fx('spk', q[0], q[1], q[2], 0, 0); setTimeout(() => S && fx('tsx', q[0], q[1], q[2], 14), 500); }); }, k * 90); if (cb) setTimeout(() => S && cb(), n * 90 + 1000); };
+  function baseScript() {
+    at(T.base - 0.6, () => black(true));
+    at(T.base, () => { black(false); S.inside = 2; S.sold.forEach((s0) => { s0.moves = s0.bmoves || []; }); cap('매드썬더 내부 — 고대 최강국의 지하 기지', '수천 년 전 세계를 지배한 고대 최강국의 군대가 잠들어 있다'); });
+    at(T.base + 3.5, () => cap('잠든 고대 병기들', '중장 메카 · 반중력 메카 · 저거넛 — 그리고 수백의 고대 병사'));
+    at(T.bwake - 0.5, () => { cap('고대 병기가 깨어난다', '침입자를 감지한 고대 군대의 눈에 불이 켜진다'); shakeCam(S.B.X0 + 800, S.B.Y0, BZ, 4); });
+    at(T.bwake + 3.2, () => cap('"한 명 당했다! 멈추지 마!"'));
+    at(T.bwake + 5, () => { cap('뇌창 — 고대 메카 격파'); const a = S.army[7]; spearsAt([a.x, a.y, BZ + a.d.H * a.sc * 0.6], 5, () => { a.dead = 1; fx('jx', a.x, a.y, BZ + 60, 160); }); });
+    at(T.maze, () => cap('끝없는 미로', '코어는 어디에 — 막다른 길, 그리고 매복'));
+    at(T.maze + 7, () => cap('매복 포탑 — 또 한 명이 쓰러진다'));
+    at(T.maze + 10.5, () => cap('"아래다! 코어는 이 아래 — 가장 깊은 곳에 있다!"'));
+    at(T.shaft, () => cap('심연의 수직갱', '매드썬더의 가장 깊은 곳으로 — 고대 비행정의 추격'));
+    at(T.shaft + 4.5, () => { const f = S.flyers[1]; spearsAt(f.p, 3, () => { f.dead = S.t; fx('jx', f.p[0], f.p[1], f.p[2], 90); }); });
+    at(T.coreRoom, () => cap('매드썬더 동력 코어', '세 겹의 회전 방어막 — 그리고 코어의 수호자'));
+    at(T.coreRoom + 2, () => { cap('고대 수호 거신 각성'); const g0 = S.guard; fx('roar', g0.x, g0.y, g0.z + 120, 1500); shakeCam(g0.x, g0.y, g0.z, 6); });
+    at(T.coreRoom + 6, () => { cap('뇌창 — 방어막을 하나씩'); spearsAt(S.coreC.map((v, i) => v + (i === 2 ? 200 : 0)), 4, () => { const r = S.rings3[0]; r.broke = 1; fx('mbolt', S.coreC[0], S.coreC[1], S.coreC[2], bstr(add3(S.coreC, [200, 0, 0])), 0); }); });
+    at(T.coreRoom + 7, () => { const v = S.bAlive[3]; if (v) fx('mhorn', v.pos[0], v.pos[1], v.pos[2], 120); cap('"수호자에게 당했다…!"'); });
+    at(T.coreRoom + 9, () => { const g0 = S.guard; spearsAt([g0.x, g0.y, g0.z + 130], 6, () => { g0.dead = 1; fx('jx', g0.x, g0.y, g0.z + 120, 260); cap('수호 거신 격파'); }); });
+    at(T.coreRoom + 11.5, () => spearsAt(S.coreC.map((v, i) => v + (i === 0 ? 270 : 0)), 4, () => { S.rings3[1].broke = 1; }));
+    at(T.coreRoom + 13.5, () => spearsAt(S.coreC.map((v, i) => v + (i === 1 ? 340 : 0)), 4, () => { S.rings3[2].broke = 1; cap('마지막 방어막 붕괴 — 코어가 드러났다'); }));
+    at(T.coreX - 1.3, () => { cap('뇌창 일제 발사'); spearsAt(S.coreC, 9); });
+    at(T.coreX, () => { S.coreBoom = S.t; S.coreHit = S.t; flashW(0.8); shakeCam(S.coreC[0], S.coreC[1], S.coreC[2], 12); fx('jx', S.coreC[0], S.coreC[1], S.coreC[2], 500); cap('코어 붕괴 — 탈출하라!'); });
+    at(T.escape, () => cap('수직갱을 거슬러 — 폭발보다 빠르게'));
+    at(T.out - 0.5, () => black(true));
+    at(T.out, () => { black(false); S.inside = 0; cap('내부 코어 붕괴 — 그러나 뇌신은 아직 쓰러지지 않았다', '방어막을 모두 잃은 매드썬더가 분노한다'); const h = MP('hatch'); fx('jx', h[0], h[1], h[2], 300); });
+    for (let k = 0; k < 8; k++) at(T.out + 0.3 + k * 0.3, () => { const h = MP('hatch'); fx('x', h[0] + G.rand(-60, 60), h[1] + G.rand(-60, 60), h[2] + G.rand(0, 120), 90); });
+  }
+  function baseCam(t) {
+    const { X0, Y0, EX, EY } = S.B, CZ = S.coreC[2], L = lead(), l0 = L.reduce((b, q) => (q.pos[0] > b.pos[0] ? q : b), L[0]), p0 = l0.pos;
+    if (t < T.base + 5.5) { shot('B0', [X0 + 90, Y0 - 380, BZ + 420], [X0 + 1100, Y0 + 60, BZ + 60]); return; }
+    if (t < T.bwake + 2) { const a = S.army[4], h = [a.x + Math.cos(a.yaw) * a.d.L * a.sc * 0.4, a.y + Math.sin(a.yaw) * a.d.L * a.sc * 0.4, BZ + a.d.H * a.sc * 0.86]; shot('B1', [h[0] - 40, S.B.Y0 + (h[1] - S.B.Y0) * 0.25, h[2] + 10], h); return; }
+    if (t < T.bwake + 4.2 && S.bAlive[5]) { const v = S.bAlive[5].pos; shot('B2', [v[0] - 150, v[1] - 160, v[2] + 90], v); return; }
+    if (t < T.maze) { shot('B3', [p0[0] - 170, p0[1] + 70, p0[2] + 70], [p0[0] + 260, p0[1], p0[2] - 10], true); return; }
+    if (t < T.shaft) {
+      if (Math.abs(t - T.maze - 7.2) < 1.2 && S.bAlive[4]) { const v = S.bAlive[4].pos; shot('B4', [v[0] + 60, v[1] - 60, v[2] + 80], v); return; }
+      const dy = Math.atan2(p0[1] - l0.prev[1], p0[0] - l0.prev[0]); shot('B5', [p0[0] - Math.cos(dy) * 110, p0[1] - Math.sin(dy) * 110, p0[2] + 45], [p0[0] + Math.cos(dy) * 220, p0[1] + Math.sin(dy) * 220, p0[2]], true); return;
+    }
+    if (t < T.coreRoom) { const lo = L.reduce((b, q) => (q.pos[2] < b.pos[2] ? q : b), L[0]).pos; shot('B6', [EX + 70, EY + 70, lo[2] + 280], [EX, EY, lo[2] - 500], true); return; }
+    if (t < T.coreX) {
+      const k = t - T.coreRoom, cc = S.coreC;
+      if (k < 2) { shot('C0', [EX - 600, EY - 160, CZ + 260], cc); return; }
+      if (k < 5) { const g0 = S.guard; shot('C1', [g0.x - 330, g0.y + 160, g0.z + 160], [g0.x, g0.y, g0.z + 130]); return; }
+      if (k < 8.5) { const s0 = L[0].pos, dv = sub3(s0, cc); shot('C2', add3(add3(cc, dv, 1.45), [0, 0, 60]), cc, true); return; }
+      if (k < 11.5) { const g0 = S.guard; shot('C3', [g0.x - 520, g0.y - 300, g0.z + 300], [g0.x, g0.y, g0.z + 100]); return; }
+      shot('C4', [EX - 560, EY + 250, CZ + 120], cc); return;
+    }
+    if (t < T.escape) { shot('C5', [EX - 600, EY - 200, CZ + 300], S.coreC); return; }
+    const hi = L.reduce((b, q) => (q.pos[2] > b.pos[2] ? q : b), L[0]).pos; shot('C6', [EX + 60, EY + 60, hi[2] + 300], [EX, EY, hi[2] - 600], true);
   }
   // ---------------------------------------------------------------- 시간표
   const steps = [];
@@ -3534,19 +3719,24 @@ const CineM = (() => {
     at(T.odm, () => { cap('입체기동 특공대 — 강하', '반중력 폭격기에서 매드썬더의 등으로'); S.bomber.vis = 1; });
     at(T.odm + 5, () => cap('캐논 포신을 앵커 삼아 스윙'));
     at(T.odm + 5.6, () => { const s0 = S.sold[3]; if (!s0) return; const tip = MP('hornR'); fx('mbolt', tip[0], tip[1], tip[2], bstr(s0.pos), 0); fx('x', s0.pos[0], s0.pos[1], s0.pos[2], 30); });
-    at(T.odm + 8, () => cap('뇌창 — 코어에 일제 발사'));
-    for (let k = 0; k < 10; k++) at(T.odm + 8.2 + k * 0.3, () => { const live = S.sold.filter((q) => q.alive), s0 = live[k % live.length]; if (!s0) return; const c = coreP(); shoot('spear', s0.pos.slice(), [c[0] + G.rand(-20, 20), c[1] + G.rand(-20, 20), c[2] + G.rand(-20, 20)], 0.45, (q) => fx('spk', q[0], q[1], q[2], 0, 0)); });
-    for (let k = 0; k < 8; k++) at(T.odm + 9.2 + k * 0.3, () => { const c = coreP(); fx('tsx', c[0] + G.rand(-30, 30), c[1] + G.rand(-30, 30), c[2] + G.rand(-20, 20), 14); });
-    at(T.coreX, () => { const c = coreP(); fx('jx', c[0], c[1], c[2], 380); flashW(0.6); shakeCam(c[0], c[1], c[2], 10); S.coreHit = S.t; cap('코어 장갑 파괴!', '"코어가 드러났다 — 전 함대, 코어를 노려라!"'); });
+    at(T.odm + 7, () => cap('뇌창 — 코어 장갑에 일제 발사'));
+    for (let k = 0; k < 10; k++) at(T.odm + 7.2 + k * 0.25, () => { const live = S.sold.filter((q) => q.alive), s0 = live[k % live.length]; if (!s0) return; const c = coreP(); shoot('spear', s0.pos.slice(), [c[0] + G.rand(-20, 20), c[1] + G.rand(-20, 20), c[2] + G.rand(-20, 20)], 0.45, (q) => { fx('shb', q[0], q[1], q[2], 40, 7); fx('spk', q[0], q[1], q[2], 0, 0); }); });
+    for (let k = 0; k < 6; k++) at(T.odm + 8.2 + k * 0.3, () => { const c = coreP(); fx('tsx', c[0] + G.rand(-30, 30), c[1] + G.rand(-30, 30), c[2] + 30, 10); });
+    at(T.odm + 9, () => cap('흠집 하나 없다', '"외부 장갑은 뇌창으로도 뚫을 수 없다!"'));
+    at(T.odm + 9.6, () => { S.m.field = 1; cap('썬더 필드 — 등 위의 대원들을 떨쳐낸다'); const s0 = S.sold[6]; if (s0) { fx('mbolt', s0.pos[0], s0.pos[1], s0.pos[2] + 200, bstr(s0.pos), 0); fx('x', s0.pos[0], s0.pos[1], s0.pos[2], 30); } });
+    at(T.odm + 10.4, () => { S.m.field = 0; });
+    at(T.hatch, () => cap('후방 정비 해치가 열렸다', '"안으로 들어간다 — 코어는 내부에서 부순다!"'));
+    baseScript();
     // 최후 돌진
     at(T.final, () => { S.m.rush = 1; S.m.rpm = 3; cap('최후의 돌진', '남은 뿔 하나로 — 함대와 도시를 향해'); });
+    for (const [dt0, n] of [[2.5, 3], [5.5, 7]]) at(T.final + dt0, () => { const sh = S.fleet[n]; if (!sh || sh.dead) return; const tip = MP('hornR'), p = sh.o.position; fx('mbolt', tip[0], tip[1], tip[2], bstr([p.x, p.z, p.y]), 0); shipBoom(sh, true); cap(n === 3 ? '뿔 번개 — 순양함 격침' : '구축함 격침 — 그래도 함대는 물러서지 않는다'); });
     for (let k = 0; k < 40; k++) at(T.final + 1 + k * 0.2, () => { const sh = S.fleet[(k * 5) % S.fleet.length]; if (sh.dead) return; const p = sh.o.position, r1 = G.rand(-0.3, 0.4), r2 = G.rand(0.4, 1), r3 = G.rand(-0.4, 0.4); shoot(k % 4 ? 'energy' : 'missile', [p.x, p.z, p.y], () => mpt(r1, r2, r3), 1.2, (q) => hitFx(q, true)); });
     at(T.final + 4, () => { const sh = S.fleet.find((q) => q.vt === 'titan' && !q.dead); if (!sh) return; const p = sh.o.position; shoot('big', [p.x, p.z, p.y], () => mpt(0.2, 0.7, 0), 1.2, (q) => { fx('jx', q[0], q[1], q[2], 500); shakeCam(q[0], q[1], q[2], 8); }); cap('타이탄 "아틀라스" 주포 발사'); });
     at(T.hero, () => cap('블루 원 — 마지막 공격', '"코어까지 900m... 조금만 더"'));
     at(T.fire, () => { const j = S.jets[0]; shoot('heavy', add3(add3(j.p, j.v, 90), [0, 0, -14]), () => coreP(), 0.9, (q) => { fx('jx', q[0], q[1], q[2], 300); flashW(0.7); }); cap('"폭스 쓰리!"'); });
     for (let k = 0; k < 16; k++) at(T.fire + 1.2 + k * 0.32, () => { const p = mpt(G.rand(-0.45, 0.45), G.rand(0.2, 1.1), G.rand(-0.45, 0.45)); fx('jx', p[0], p[1], p[2], 120 + Math.random() * 100); });
     at(T.fire + 1, () => { cap('코어 명중 — 연쇄 폭발'); S.m.awake = 0; S.m.rpm = 0; S.m.rush = 0; });
-    at(T.fall, () => { const m = S.m; fx('n', m.x, m.y, m.gz, 2600, 1); flashW(0.95); shakeCam(m.x, m.y, m.gz, 14); S.fallT = S.t; cap('뇌신, 쓰러지다'); });
+    at(T.fall, () => { const m = S.m; fx('n', m.x, m.y, m.gz, 1300, 1); flashW(0.95); shakeCam(m.x, m.y, m.gz, 14); S.fallT = S.t; cap('뇌신, 쓰러지다'); });
     at(T.end - 0.7, () => black(true));
     at(T.end, () => { black(false); cap(''); title('세계 연합군의 승리', '두 고대병기는 다시 잠들었다 — 블루 팰컨 편대, 귀환'); });
     at(T.done - 2.5, () => black(true));
@@ -3570,6 +3760,7 @@ const CineM = (() => {
     buildVault();
     S.m.z = p0[2];
     const fC = madF(T.launch + 1); S.fC = fC; S.C = rel(fC, 0, 0);
+    buildBase();
     // 구멍 · 파편
     const hole = new THREE.Mesh(new THREE.CircleGeometry(780, 40), new THREE.MeshBasicMaterial({ color: 0x0a0806 })); hole.rotation.x = -Math.PI / 2; hole.position.set(p0[0], p0[2] + 4, p0[1]); hole.visible = false; addObj(hole); S.hole = hole;
     const rkm = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 1 });
@@ -3604,6 +3795,7 @@ const CineM = (() => {
     const crt2 = [-Math.sin(S.O.yaw), Math.cos(S.O.yaw)];
     S.bomber.path = (t) => { const u = (t - T.odm) / 9, mc = madPos(T.odm); return [mc[0] + crt2[0] * (-3200 + 6400 * u) - FW()[0] * 120, mc[1] + crt2[1] * (-3200 + 6400 * u) - FW()[1] * 120, mc[2] + 1150]; };
     for (let i = 0; i < 8; i++) S.sold.push(mkSoldier(i));
+    planBase();
     steps.length = 0; script();
     C.cine = true; C.cineMod = CineM; document.body.classList.add('cine');
     const ov = document.getElementById('cine'); if (ov) ov.style.display = 'block';
@@ -3623,7 +3815,7 @@ const CineM = (() => {
       const Q = [C0[0] + dir[0] * 1600 + rt[0] * off * 3, C0[1] + dir[1] * 1600 + rt[1] * off * 3, C0[2] + 1500 + k * 40], vQ = [dir[0] * 420, dir[1] * 420, 260];
       j.segs.push({ t0: T.run, t1: tR, f: low });
       j.segs.push({ t0: tR, t1: tR + 3.6, f: (t) => herm(pEnd, vEnd, Q, vQ, (t - tR) / 3.6, 3.6) });
-      j.segs.push({ t0: tR + 3.6, t1: T.hero, f: (t) => add3(Q, vQ, t - tR - 3.6) });
+      j.segs.push({ t0: tR + 3.6, t1: T.odm, f: (t) => add3(Q, vQ, t - tR - 3.6) });
     }
   }
   // 블루 원 최후의 공격: 돌진하는 매드썬더 뒤에서 코어로
@@ -3645,6 +3837,8 @@ const CineM = (() => {
         { type: 'swing', t0: td + 4, dur: 2.2, a: [can[0] - 40 * sd, can[1], can[2] + 40], b: hold, dip: 60, anc: [can[0], can[1], can[2] + 120] },
         { type: 'hang', t0: td + 6.2, dur: 20, a: hold, anc: [can[0], can[1], can[2] + 120] },
       ];
+      const hp = mpt(-0.47, 0.42, (i - 3.5) * 0.03); s0.moves.push({ type: 'swing', t0: T.hatch + 0.4 + i * 0.15, dur: 2.4, a: hold, b: hp, dip: 40, anc: mpt(-0.42, 0.95, 0) }, { type: 'hang', t0: T.hatch + 2.8 + i * 0.15, dur: 10, a: hp });
+      if (i === 6) { const tk = T.odm + 9.6; s0.moves = s0.moves.filter((m) => m.t0 < tk); s0.moves.push({ type: 'fall', t0: tk, dur: 4, a: null, v: [-60, 50, 0] }); s0.dieAt = tk; }
       if (i === 3) { const tk = T.odm + 5.6; s0.moves = s0.moves.filter((m) => m.t0 < tk); s0.moves.push({ type: 'fall', t0: tk, dur: 4, a: null, v: [80, 40, 0] }); s0.dieAt = tk; }
     });
   }
@@ -3675,7 +3869,7 @@ const CineM = (() => {
     S.old.forEach((sh) => { sh.o.visible = !S.inside && t < T.burst + 4; sh.o.position.y = sh.z + Math.sin(t * 0.6 + sh.x) * 5; });
     // 매드썬더 위치 · 자세
     const mp = madPos(t); m.x = mp[0]; m.y = mp[1]; m.gz = mp[2];
-    if (S.inside) m.z = VZ;
+    if (S.inside === 1) m.z = VZ;
     else if (!S.risen) m.z = mp[2] - d.H * 1.4;
     else m.z = mp[2] - d.H * 1.25 * (1 - sm((t - S.risen) / 4.5)) + (S.fallT ? -sm((t - S.fallT) / 6) * 160 : 0);
     let yaw = S.O.yaw;
@@ -3683,7 +3877,7 @@ const CineM = (() => {
     if (S.hornBroke && t - S.hornBroke < 1.5) yaw += Math.sin((t - S.hornBroke) * 9) * 0.12 * (1 - (t - S.hornBroke) / 1.5);
     m.yaw = yaw;
     place(m.o, m.x, m.y, m.z, m.yaw); m.o.rotation.z = S.fallT ? sm((t - S.fallT) / 6) * 0.25 : 0; m.o.rotation.x = S.fallT ? sm((t - S.fallT) / 6) * -0.12 : 0;
-    m.o.visible = S.inside || (t >= T.burst && !(t > T.surface && t < T.burst));
+    m.o.visible = S.inside === 1 || (!S.inside && t >= T.burst);
     const spd = rushSpeed(t) > 1 ? rushSpeed(t) * 0.12 : (S.dogOn && t < T.odm ? 18 : S.risen && t < T.rush ? 20 : 0);
     const coreOpen = S.coreHit && t - S.coreHit > 0;
     m.b[18] = [m.rpm, m.rush, m.rev, m.fort, m.field, m.horn, m.can && S.dogOn && t < T.odm ? 1 : 0, m.bolt]; const firing = (S.laserT && t - S.laserT < 3) || !!S.sweep || (t > T.run + 5 && t < T.broke - 1.6); m.b[13] = (firing ? 64 : 0) | (coreOpen && Math.sin(now * 20) > 0 ? 8 : 0); m.b[14] = S.fallT ? 0 : spd;
@@ -3695,7 +3889,8 @@ const CineM = (() => {
     if (m.field && Math.random() < 0.5) { const c = madC(); fx('mfield', c[0], c[1], c[2], 1000); }
     if (S.fallT) { const k = (t - S.fallT); if (k < 6 && Math.random() < 0.6) { const p = mpt(G.rand(-0.5, 0.5), G.rand(0.1, 1), G.rand(-0.5, 0.5)); puff(p[0], p[1], p[2], { color: 0x1a1a1a, op: 0.8, size: 160, life: 6, grow: 2, vz: 30 }); } }
     // 봉인실
-    if (S.vault) { S.vault.visible = !!S.inside; if (S.inside) {
+    if (S.base) { S.base.visible = S.inside === 2; if (S.inside === 2) baseTick(dt, t, now); }
+    if (S.vault) { S.vault.visible = S.inside === 1; if (S.inside === 1) {
       S.chains.forEach((ch) => { if (ch.snap) { const k = t - ch.snap; ch.g.position.y = -k * k * 160; ch.g.visible = k < 4; } });
       S.seals.forEach((sl, i) => { if (S.sealBreak) { const k = t - S.sealBreak; sl.material.opacity = Math.max(0, 0.9 - k * 0.6) * (Math.random() < 0.6 ? 1 : 0.2); sl.scale.setScalar(1 + k * 0.2); } else { sl.material.opacity = 0.55 + Math.sin(t * 3 + i) * 0.3; if (sl.geometry.type === 'TorusGeometry') sl.rotation.z += dt * 0.2; } });
       if (S.vLight) S.vLight.intensity = S.sealBreak ? Math.max(0.2, 3 - (t - S.sealBreak)) : 2.5 + Math.sin(t * 5) * 0.5;
@@ -3796,6 +3991,7 @@ const CineM = (() => {
   // 조종석 시점: 기수 쪽 캐노피 위
   function cockpit(j) { return [j.p[0] + j.v[0] * 16, j.p[1] + j.v[1] * 16, j.p[2] + j.v[2] * 16 + 5.5]; }
   function camScript(t) {
+    if (S.inside === 2) { baseCam(t); return; }
     const d = MD(), m = S.m, head = MP('head'), fw = FW(), rt = [-fw[1], fw[0], 0];
     if (t < T.saurer) { shot('0', rel(2400, 900, 300), [S.sa.x, S.sa.y, S.sa.z + 400]); return; }
     if (t < T.blast) { const sh = S.old[1], sp = [sh.o.position.x, sh.o.position.z, sh.o.position.y], tg = spt(0, 0.5, 0); const k = (t - T.saurer) / 6.5; shot('a', over(sp, 220 - 60 * k, 50, 140, tg), tg); return; }
@@ -3851,8 +4047,10 @@ const CineM = (() => {
       if (k < 3.4) { const bp = S.bomber.path(t); shot('o0', [bp[0] - fw[0] * 260 + rt[0] * 120, bp[1] - fw[1] * 260 + rt[1] * 120, bp[2] + 70], [m.x, m.y, m.gz + d.H]); return; }
       if (k < 5.4) { const p = s0.pos; shot('o1', [p[0] + rt[0] * 160 - fw[0] * 60, p[1] + rt[1] * 160 - fw[1] * 60, p[2] + 70], p, true); return; }
       if (k < 8) { const p = S.sold[2].pos; shot('o2', [p[0] - rt[0] * 220 + fw[0] * 120, p[1] - rt[1] * 220 + fw[1] * 120, p[2] + 90], lerp3(p, c0, 0.4)); return; }
-      if (k < 11) { shot('o3', [c0[0] - fw[0] * 260 + rt[0] * 300, c0[1] - fw[1] * 260 + rt[1] * 300, c0[2] + 200], c0); return; }
-      shot('o4', [c0[0] - fw[0] * 900 + rt[0] * 900, c0[1] - fw[1] * 900 + rt[1] * 900, c0[2] + 300], c0); return;
+      if (k < 9.4) { shot('o3', [c0[0] - fw[0] * 260 + rt[0] * 300, c0[1] - fw[1] * 260 + rt[1] * 300, c0[2] + 200], c0); return; }
+      if (t < T.hatch) { shot('o4', [c0[0] - fw[0] * 900 + rt[0] * 900, c0[1] - fw[1] * 900 + rt[1] * 900, c0[2] + 300], c0); return; }
+      if (t < T.base) { const hp = MP('hatch'); shot('o5', [hp[0] - fw[0] * 520 + rt[0] * 380, hp[1] - fw[1] * 520 + rt[1] * 380, hp[2] + 160], hp); return; }
+      const hp = MP('hatch'), c1 = mpt(0, 0.5, 0); shot('o6', [c1[0] - fw[0] * 2000 + rt[0] * 1800, c1[1] - fw[1] * 2000 + rt[1] * 1800, m.gz + 600], lerp3(c1, hp, 0.5)); return;
     }
     if (t < T.hero) { const h = MP('horn'); shot('p0', [h[0] + fw[0] * 1100 + rt[0] * 160, h[1] + fw[1] * 1100 + rt[1] * 160, m.gz + 50], [m.x, m.y, m.gz + d.H * 0.45], true); return; }
     if (t < T.fire + 0.9) { const j0 = S.jets[0]; if (t < T.hero + 3) { shot('q0', over(j0.p, 120, 30, 40, coreP()), coreP(), true); return; } shot('q1', cockpit(j0), coreP(), true); return; }
@@ -3861,7 +4059,8 @@ const CineM = (() => {
   }
   function after() {
     if (!S) return;
-    if (S.inside) { scene.fog.color.setHex(0x140d09); scene.fog.near = 400; scene.fog.far = 4200; scene.background = scene.fog.color; sky.visible = false; stars.visible = false; }
+    if (S.inside === 2) { scene.fog.color.setHex(0x050d14); scene.fog.near = 300; scene.fog.far = 2600; scene.background = scene.fog.color; sky.visible = false; stars.visible = false; }
+    else if (S.inside) { scene.fog.color.setHex(0x140d09); scene.fog.near = 400; scene.fog.far = 4200; scene.background = scene.fog.color; sky.visible = false; stars.visible = false; }
     else if (S.t > T.end - 1) { scene.fog.color.lerp(new THREE.Color(0xe0a070), 0.03); }
   }
   let speed = 1;

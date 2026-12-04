@@ -640,6 +640,49 @@ __defs["shared/data.js"] = function (module, exports, require) {
     const i = Math.floor((x - 1000) / 3200), j = Math.floor((y - 1300) / 2600); if (i < 0 || i > 7 || j < 0 || j > 7) return -1; const s = j * 8 + i, R = G.dsiRect(s); return x > R.x0 && x < R.x1 && y > R.y0 && y < R.y1 ? s : -1;
   };
   G.dsiPillar = (slot, x, y) => { const big = slot >= 100, R = G.dsiRect(slot), c = G.dsiDim(slot).cell, i = Math.floor((x - R.x0) / c), j = Math.floor((y - R.y0) / c), px = R.x0 + (i + 0.5) * c, py = R.y0 + (j + 0.5) * c; if (px - R.x0 < (big ? 400 : 220) || R.x1 - px < (big ? 900 : 420) || Math.abs(py - R.cy) < (big ? 150 : 60)) return null; return { x: px, y: py, r: big ? 40 : 18 }; };
+  // 매드썬더 내부: 고대 최강국의 지하 기지 — 미로 (슬롯마다 고정 시드) · 동력 코어는 입구에서 가장 깊은 방
+  G.MADM = { cell: 375, T: 28 };
+  G._madMz = {};
+  G.madMaze = function (slot) {
+    if (G._madMz[slot]) return G._madMz[slot];
+    const R = G.dsiRect(slot), c = G.MADM.cell, nx = Math.round((R.x1 - R.x0) / c), ny = Math.round((R.y1 - R.y0) / c);
+    let sd = 9301 + slot * 7919; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const E = [], S0 = [], seen = [];
+    for (let i = 0; i < nx; i++) { E.push(new Array(ny).fill(true)); S0.push(new Array(ny).fill(true)); seen.push(new Array(ny).fill(false)); }
+    const g0 = [0, Math.floor(ny / 2)], st = [g0]; seen[g0[0]][g0[1]] = true;
+    while (st.length) {
+      const [i, j] = st[st.length - 1], nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([di, dj]) => [i + di, j + dj, di, dj]).filter(([a, b]) => a >= 0 && b >= 0 && a < nx && b < ny && !seen[a][b]);
+      if (!nb.length) { st.pop(); continue; }
+      const [a, b, di, dj] = nb[Math.floor(rnd() * nb.length)];
+      if (di === 1) E[i][j] = false; else if (di === -1) E[a][b] = false; else if (dj === 1) S0[i][j] = false; else S0[a][b] = false;
+      seen[a][b] = true; st.push([a, b]);
+    }
+    // 고리 통로를 조금 열어 길을 여러 갈래로 (그래도 막다른 길이 많음)
+    for (let k = 0; k < nx * ny * 0.12; k++) { const i = Math.floor(rnd() * (nx - 1)), j = Math.floor(rnd() * ny); if (rnd() < 0.5) E[i][j] = false; else if (j < ny - 1) S0[i][j] = false; }
+    // 입구 방(서쪽 3칸)은 넓게
+    for (let i = 0; i < 2; i++) for (let j = g0[1] - 1; j <= g0[1] + 1; j++) { E[i][j] = false; if (j < g0[1] + 1) S0[i][j] = false; }
+    // 가장 깊은 방 (BFS 최장 거리, 동쪽 절반)
+    const dist = []; for (let i = 0; i < nx; i++) dist.push(new Array(ny).fill(-1));
+    const q = [g0]; dist[g0[0]][g0[1]] = 0; let far = g0;
+    while (q.length) { const [i, j] = q.shift(); const go = (a, b, open) => { if (open && a >= 0 && b >= 0 && a < nx && b < ny && dist[a][b] < 0) { dist[a][b] = dist[i][j] + 1; q.push([a, b]); } }; go(i + 1, j, i < nx - 1 && !E[i][j]); go(i - 1, j, i > 0 && !E[i - 1][j]); go(i, j + 1, j < ny - 1 && !S0[i][j]); go(i, j - 1, j > 0 && !S0[i][j - 1]); }
+    for (let i = Math.floor(nx / 2); i < nx; i++) for (let j = 0; j < ny; j++) if (dist[i][j] > dist[far[0]][far[1]]) far = [i, j];
+    const cc = (i, j) => ({ x: R.x0 + (i + 0.5) * c, y: R.y0 + (j + 0.5) * c });
+    const M = { nx, ny, c, E, S: S0, dist, far, maxD: dist[far[0]][far[1]], reactor: cc(far[0], far[1]), cc, gate: g0 };
+    G._madMz[slot] = M; return M;
+  };
+  // 미로 벽 충돌 (점 + 반지름)
+  G.madSolid = function (slot, x, y, r) {
+    const M = G.madMaze(slot), R = G.dsiRect(slot), c = M.c, i = Math.floor((x - R.x0) / c), j = Math.floor((y - R.y0) / c), h = G.MADM.T / 2 + (r || 0);
+    if (i < 0 || j < 0 || i >= M.nx || j >= M.ny) return false;
+    const lx = x - R.x0 - i * c, ly = y - R.y0 - j * c;
+    if (lx > c - h && i < M.nx - 1 && M.E[i][j]) return true;
+    if (lx < h && i > 0 && M.E[i - 1][j]) return true;
+    if (ly > c - h && j < M.ny - 1 && M.S[i][j]) return true;
+    if (ly < h && j > 0 && M.S[i][j - 1]) return true;
+    // 모서리 기둥
+    if ((lx < h || lx > c - h) && (ly < h || ly > c - h) && i > 0 && j > 0 && i < M.nx - 1 && j < M.ny - 1) return true;
+    return false;
+  };
   G.POD_MODES = ['t', 'h', 'j', 's'];
   G.POD_NAMES = { t: '전투탱크', h: '강습 비행정', j: '제트기', s: '함선' };
   G.stingerTail = function (v, d) {
@@ -6296,7 +6339,7 @@ RT.amsPlat = function (x, y, z) {
   return _plat(x, y, z);
 };
 RT.amsSolid = function (x, y, z, r) {
-  if (z > 50000) { const s = RT.dsiAt(x, y, z); if (s < 0) return false; const pl = G.dsiPillar(s, x, y); return !!pl && Math.hypot(x - pl.x, y - pl.y) < pl.r + (r || 0); }
+  if (z > 50000) { const s = RT.dsiAt(x, y, z); if (s < 0) return false; if (RT.dsiLive[s].d.mad) return G.madSolid(s, x, y, r || 0); const pl = G.dsiPillar(s, x, y); return !!pl && Math.hypot(x - pl.x, y - pl.y) < pl.r + (r || 0); }
   return _solid(x, y, z, r);
 };
 RT.amsWall = function (x, y, z) {
@@ -6624,7 +6667,7 @@ RT.dsiEnter = function (p, v) {
   RT.fxAdd({ k: 'dk', x: h.x, y: h.y, z: h.z + 1, r: 4 });
   h.x = R.gate.x + 30; h.y = R.gate.y + G.rand(-20, 20); h.z = R.z; h.air = false; h.vz = 0; h.hook = null; if (h.odV) { h.odV.x = h.odV.y = 0; }
   h.protect = Math.max(h.protect || 0, RT.t + 3);
-  G.Net.notify(p.id, enemy ? '⚠ ' + v.d.name + ' 코어 안으로 침투! 동쪽 끝의 동력로를 파괴하면 치명상 (입체기동장치 사용 가능 · 입구에서 E: 탈출)' + (v.d.mad ? ' — 매드썬더 내부 기지: 대규모 수비대·저거넛 메카·포탑이 지킵니다!' : v.d.ancient ? ' — 안에는 데스스팅거들이 돌아다닙니다!' : '') : v.d.name + ' 동력로 구역 진입 — 침입자를 막으세요 (입구에서 E: 나가기)', 'major');
+  G.Net.notify(p.id, enemy && v.d.mad ? '⚠ 매드썬더 내부 — 고대 최강국의 지하 기지에 침투! 미로 깊숙이 숨겨진 동력 코어를 찾아 파괴하라. 곳곳에 잠든 고대 병기가 다가가면 깨어난다 (입구에서 E: 탈출)' : enemy ? '⚠ ' + v.d.name + ' 코어 안으로 침투! 동쪽 끝의 동력로를 파괴하면 치명상 (입체기동장치 사용 가능 · 입구에서 E: 탈출)' + (v.d.mad ? ' — 매드썬더 내부 기지: 대규모 수비대·저거넛 메카·포탑이 지킵니다!' : v.d.ancient ? ' — 안에는 데스스팅거들이 돌아다닙니다!' : '') : v.d.name + ' 동력로 구역 진입 — 침입자를 막으세요 (입구에서 E: 나가기)', 'major');
   if (enemy) {
     const by = v.driver && v.driver.pid;
     for (const q of Object.values(G.S.players)) if (q.online && q.nation === v.fac) G.Net.notify(q.id, '⚠ ' + p.name + '이(가) ' + v.d.name + ' 코어 내부로 침투했습니다! 코어에서 E로 들어가 막으세요', 'war');
@@ -6657,32 +6700,35 @@ RT.dsiTick = function (online) {
     const intr = online.filter((p) => p._e && !p._e.dead && inside(p._e) && RT.hostile(v.driver || v, p._e));
     const anyone = online.some((p) => p._e && inside(p._e));
     let reactor = RT.vehicles.find((o) => o.dsiReactor === v && !o.dead);
+    if (v.d.mad) R.reactor = G.madMaze(+s).reactor;
+    if (v.d.mad && anyone && !v.madArsenal) RT.madArsenal(v, +s);
+    if (v.d.mad) RT.madWake(v, online.filter((p) => p._e && !p._e.dead && inside(p._e)));
     if (!reactor && anyone && !((v.dsiDownT || 0) > RT.t)) { reactor = RT.mkVehicle('dsreactor', R.reactor.x, R.reactor.y, 0, v.fac, 'aa', null); reactor.z = R.z; if (v.d.ancient) { reactor.hp = reactor.maxHp = v.d.mad ? 1500000 : 800000; } reactor.dsiReactor = v; reactor.dsiOf = v; reactor.ai = 'static'; reactor.keep = true; }
     if (!intr.length) continue;
     // 방어: 아군 병사 · 반중력 함대 함선 · 포탑
     const n = v.fac >= 0 ? G.S.nations[v.fac] : null;
     const cnt = (f) => RT.vehicles.filter((o) => o.dsiOf === v && !o.dead && f(o)).length;
-    if (cnt((o) => o.d.kind === 'ship') < (v.d.mad ? 9 : 6) && Math.random() < 0.15) {
+    if (cnt((o) => o.d.kind === 'ship' && !o.sleep) < (v.d.mad ? 4 : 6) && Math.random() < 0.15) {
       const vt = G.pick(['gravcorvette', 'gravcorvette', 'gravfrigate']), x = G.rand(R.x0 + 500, R.x1 - 300), y = G.rand(R.y0 + 200, R.y1 - 200);
-      const sh = RT.mkVehicle(vt, x, y, Math.PI, v.fac, 'aa', n); sh.dsiOf = v; sh.ai = 'mil'; sh.keep = true; sh.alt = 60 + Math.random() * 300; sh.z = R.z + 40 + sh.alt; sh.objective = { x: intr[0]._e.x, y: intr[0]._e.y }; sh.side = Math.random() < 0.5 ? 1 : -1;
-      RT.fxAdd({ k: 'hj', x, y, z: sh.z, r: 40, yaw: 3 });
+      if (!(v.d.mad && RT.amsSolid(x, y, R.z + 100, 30))) { const sh = RT.mkVehicle(vt, x, y, Math.PI, v.fac, 'aa', n); sh.dsiOf = v; sh.ai = 'mil'; sh.keep = true; sh.alt = 60 + Math.random() * 300; sh.z = R.z + 40 + sh.alt; sh.objective = { x: intr[0]._e.x, y: intr[0]._e.y }; sh.side = Math.random() < 0.5 ? 1 : -1;
+      RT.fxAdd({ k: 'hj', x, y, z: sh.z, r: 40, yaw: 3 }); }
     }
-    if (cnt((o) => o.vt === 'bturret') < (v.d.mad ? 14 : 6) && Math.random() < 0.2) { const a = Math.random() * 6.283, t = RT.mkVehicle('bturret', R.reactor.x + Math.cos(a) * 160, R.reactor.y + Math.sin(a) * 160, 0, v.fac, 'aa', n); t.z = R.z; t.dsiOf = v; t.ai = 'static'; t.keep = true; t.weapons = ['bt_rail']; t.cd = [0]; t.mag = [G.WEAPONS.bt_rail.mag]; t.rl = [0]; t.hp = t.maxHp = 20000; }
-    if (v.d.mad && cnt((o) => o.vt === 'juggmech') < 3 && Math.random() < 0.08) { const x = G.rand(R.x0 + 1200, R.x1 - 900), y = G.rand(R.y0 + 400, R.y1 - 400); const jm = RT.mkVehicle('juggmech', x, y, Math.PI, v.fac, 'aa', n); jm.dsiOf = v; jm.ai = 'mil'; jm.keep = true; jm.z = R.z; jm.objective = { x: intr[0]._e.x, y: intr[0]._e.y }; RT.fxAdd({ k: 'hj', x, y, z: R.z + 20, r: 60, yaw: 3 }); }
+    if (cnt((o) => o.vt === 'bturret' && !o.sleep) < 6 && Math.random() < 0.2) { const a = Math.random() * 6.283, rr = v.d.mad ? 110 : 160, t = RT.mkVehicle('bturret', R.reactor.x + Math.cos(a) * rr, R.reactor.y + Math.sin(a) * rr, 0, v.fac, 'aa', n); t.z = R.z; t.dsiOf = v; t.ai = 'static'; t.keep = true; t.weapons = ['bt_rail']; t.cd = [0]; t.mag = [G.WEAPONS.bt_rail.mag]; t.rl = [0]; t.hp = t.maxHp = 20000; }
+    if (v.d.mad && cnt((o) => o.vt === 'juggmech' && !o.sleep) < 2 && Math.random() < 0.05) { const x = G.rand(R.x0 + 1200, R.x1 - 900), y = G.rand(R.y0 + 400, R.y1 - 400); if (!RT.amsSolid(x, y, R.z + 1, 20)) { const jm = RT.mkVehicle('juggmech', x, y, Math.PI, v.fac, 'aa', n); jm.dsiOf = v; jm.ai = 'mil'; jm.keep = true; jm.z = R.z; jm.objective = { x: intr[0]._e.x, y: intr[0]._e.y }; RT.fxAdd({ k: 'hj', x, y, z: R.z + 20, r: 60, yaw: 3 }); } }
     if (v.d.ancient && !v.d.mad && cnt((o) => o.vt === 'dstinger') < 3 && Math.random() < 0.06) {
       const x = G.rand(R.x0 + 1200, R.x1 - 900), y = G.rand(R.y0 + 400, R.y1 - 400);
       const ds = RT.mkVehicle('dstinger', x, y, Math.PI, v.fac, 'aa', n); ds.dsiOf = v; ds.ai = 'mil'; ds.keep = true; ds.z = R.z; ds.noBig = true; ds.objective = { x: intr[0]._e.x, y: intr[0]._e.y };
       RT.fxAdd({ k: 'dsm', x, y, z: R.z + 50, r: 200, yaw: 1 });
     }
-    const guards = RT.humans.filter((h) => h.dsiOf === v && !h.dead).length;
-    if (guards < (v.d.mad ? 28 : 14) && Math.random() < 0.5) {
+    const guards = RT.humans.filter((h) => h.dsiOf === v && !h.dead && !h.sleep).length;
+    if (guards < (v.d.mad ? 12 : 14) && Math.random() < 0.5) {
       const x = G.rand(R.x0 + 400, R.x1 - 200), y = G.rand(R.y0 + 100, R.y1 - 100);
       if (!RT.amsSolid(x, y, R.z + 1, 2) && !intr.some((p) => Math.hypot(p._e.x - x, p._e.y - y) < 60)) {
         const g = n ? RT.spawnSoldier(n, x, y, {}) : RT.mkHuman('soldier', x, y, v.fac, 'rifle');
         g.weapon = n && n.techs.fut_plasma ? 'plasma' : n && n.techs.fut_laser ? 'laser' : 'ar'; g.z = R.z; g.dsiOf = v; g.front = true; g.speed = 4.5; g.hp = g.maxHp = 250; g.objective = { x: intr[0]._e.x, y: intr[0]._e.y }; g.hunter = intr[0]._e;
       }
     }
-    RT.vehicles.forEach((o) => { if (o.dsiOf === v && o.ai === 'mil') o.objective = { x: intr[0]._e.x, y: intr[0]._e.y }; });
+    RT.vehicles.forEach((o) => { if (o.dsiOf === v && o.ai === 'mil' && !o.sleep) o.objective = { x: intr[0]._e.x, y: intr[0]._e.y }; });
   }
 };
 // 동력로 피해 → 데스스팅거에 치명상
@@ -7351,6 +7397,48 @@ RT.update = function (dt) {
 };
 module.exports = RT;
 
+// ============================================================ 매드썬더 내부: 고대 최강국의 지하 기지 — 잠든 고대 병기
+// 처음 들어가면 미로 곳곳에 고대 병기를 '잠든 상태'(행동 정지)로 배치. 적이 다가오거나 공격하면 깨어나 덮친다.
+RT.madArsenal = function (v, slot) {
+  v.madArsenal = true;
+  const R = G.dsiRect(slot), M = G.madMaze(slot), n = v.fac >= 0 ? G.S.nations[v.fac] : null;
+  const cells = []; for (let i = 0; i < M.nx; i++) for (let j = 0; j < M.ny; j++) if (M.dist[i][j] >= 4 && !(i === M.far[0] && j === M.far[1])) cells.push([i, j]);
+  // 깊은 곳일수록 강한 병기
+  cells.sort((a, b) => M.dist[a[0]][a[1]] - M.dist[b[0]][b[1]]);
+  const pick = (lo, hi) => { const a = cells[Math.floor(G.rand(lo, hi) * (cells.length - 1))]; const c = M.cc(a[0], a[1]); return { x: c.x + G.rand(-60, 60), y: c.y + G.rand(-60, 60) }; };
+  const sleepV = (vt, lo, hi, f) => { const p = pick(lo, hi); const o = RT.mkVehicle(vt, p.x, p.y, G.rand(0, 6.28), v.fac, 'aa', n); o.z = R.z; o.dsiOf = v; o.keep = true; o.ai = 'mil'; o.sleep = true; o.stunT = 1e12; o.madOrig = true; if (f) f(o); return o; };
+  for (let k = 0; k < 8; k++) sleepV('gravtank', 0, 0.5);
+  for (let k = 0; k < 6; k++) sleepV('warmech', 0.2, 0.8);
+  for (let k = 0; k < 4; k++) sleepV('gravmech', 0.4, 0.95);
+  for (let k = 0; k < 5; k++) sleepV('juggmech', 0.55, 1);
+  for (let k = 0; k < 3; k++) sleepV('gravcorvette', 0.3, 1, (o) => { o.alt = 180; o.z = R.z + 220; });
+  for (let k = 0; k < 10; k++) sleepV('bturret', 0.1, 1, (o) => { o.ai = 'static'; o.weapons = ['bt_rail']; o.cd = [0]; o.mag = [G.WEAPONS.bt_rail.mag]; o.rl = [0]; o.hp = o.maxHp = 25000; });
+  for (let k = 0; k < 26; k++) {
+    const p = pick(0, 1); if (RT.amsSolid(p.x, p.y, R.z + 1, 2)) continue;
+    const g = n ? RT.spawnSoldier(n, p.x, p.y, {}) : RT.mkHuman('soldier', p.x, p.y, v.fac, 'rifle');
+    g.weapon = 'plasma'; g.z = R.z; g.dsiOf = v; g.front = true; g.speed = 4.5; g.hp = g.maxHp = 400; g.sleep = true; g.stunT = 1e12;
+  }
+};
+RT.madWake = function (v, ins) {
+  if (!ins.length) return;
+  const hostile = ins.filter((p) => RT.hostile(v.driver || v, p._e));
+  if (!hostile.length) return;
+  const woke = [];
+  const wake = (o) => { o.sleep = false; o.stunT = 0; const t = hostile[0]._e; o.objective = { x: t.x, y: t.y }; if (o.kind === 'h') o.hunter = t; woke.push(o); RT.fxAdd({ k: 'hj', x: o.x, y: o.y, z: o.z + 10, r: o.kind === 'h' ? 6 : 40, yaw: 3 }); };
+  const sl = RT.vehicles.filter((o) => o.dsiOf === v && o.sleep && !o.dead).concat(RT.humans.filter((h) => h.dsiOf === v && h.sleep && !h.dead));
+  for (const o of sl) {
+    const near = hostile.some((p) => Math.hypot(p._e.x - o.x, p._e.y - o.y) < (o.kind === 'h' ? 160 : 320));
+    if (near || o.hp < o.maxHp) wake(o);
+  }
+  // 연쇄 각성: 깨어난 병기 주변의 잠든 병기도 눈을 뜸
+  for (const w of woke.slice()) for (const o of sl) if (o.sleep && Math.hypot(o.x - w.x, o.y - w.y) < 240) wake(o);
+  if (woke.length && !(v.madWakeMsg > RT.t)) {
+    v.madWakeMsg = RT.t + 6;
+    const vs = woke.filter((o) => o.kind !== 'h').map((o) => o.d.name), hs = woke.length - vs.length;
+    for (const p of hostile) G.Net.notify(p.id, '⚠ 잠들어 있던 고대 병기가 깨어났다! ' + (vs.length ? [...new Set(vs)].join('·') + ' ' + vs.length + '기' : '') + (hs ? ' · 고대 수비병 ' + hs + '명' : ''), 'war');
+  }
+};
+
 };
 __defs["server/command.js"] = function (module, exports, require) {
 // 군사 지휘: 항공 작전 명령(편대·대형·임무·무장), 편대 비행 AI, 전선 지휘
@@ -7828,7 +7916,7 @@ function snapFor(p, lastTm) {
   if (v && v.d.war) meInfo.war = { ch: v.stCh ? Math.round((RT.t - v.stCh) * 10) / 10 : 0, cd: Math.max(0, Math.ceil(((v.stCd || 0) - RT.t) * 10) / 10) };
   if (p._gateCd > RT.t) meInfo.gcd = Math.ceil(p._gateCd - RT.t);
   if (me.odmOn && p.odm) { const O = p.odm, pr0 = G.S.provinces[G.World.provAt(me.x, me.y)]; meInfo.odm = { t: me.odmOn, gas: Math.round(O.gas), blade: Math.round(O.blade), spare: O.spare, ammo: O.ammo, mag: O.mag, spears: O.spears, w: p.odmW, hook: me.hook ? 1 : 0, spd: Math.round(me.odSpd || 0), city: me.z < 3000 && G.World.inCity(me.x, me.y, 2) && !(pr0 && pr0.owner >= 0 && RT.playerHostile(p, pr0.owner)) ? 1 : 0 }; }
-  { const dv = RT.dsiOf(me); if (dv) { const R = G.dsiRect(dv.dsiSlot), re = RT.vehicles.find((o) => o.dsiReactor === dv && !o.dead); meInfo.dsi = { s: dv.dsiSlot, rhp: re ? Math.round((re.hp / re.maxHp) * 100) : 0, down: dv.dsiDownT > RT.t ? Math.ceil(dv.dsiDownT - RT.t) : 0, shp: Math.round((dv.hp / dv.maxHp) * 100), own: dv.fac === p.nation ? 1 : 0, gate: Math.round(Math.hypot(me.x - R.gate.x, me.y - R.gate.y)) }; } }
+  { const dv = RT.dsiOf(me); if (dv) { const R = G.dsiRect(dv.dsiSlot), re = RT.vehicles.find((o) => o.dsiReactor === dv && !o.dead); meInfo.dsi = { s: dv.dsiSlot, rhp: re ? Math.round((re.hp / re.maxHp) * 100) : 0, down: dv.dsiDownT > RT.t ? Math.ceil(dv.dsiDownT - RT.t) : 0, shp: Math.round((dv.hp / dv.maxHp) * 100), own: dv.fac === p.nation ? 1 : 0, gate: Math.round(Math.hypot(me.x - R.gate.x, me.y - R.gate.y)) }; if (dv.d.mad) { const M = G.madMaze(dv.dsiSlot), rr = Math.hypot(me.x - M.reactor.x, me.y - M.reactor.y), ci = Math.floor((me.x - R.x0) / M.c), cj = Math.floor((me.y - R.y0) / M.c); meInfo.dsi.mad = 1; meInfo.dsi.rd = rr < 700 ? Math.round(rr) : 0; meInfo.dsi.depth = M.dist[ci] && M.dist[ci][cj] >= 0 ? Math.round((M.dist[ci][cj] / M.maxD) * 100) : 0; meInfo.dsi.sleep = RT.vehicles.filter((o) => o.dsiOf === dv && o.sleep && !o.dead).length + RT.humans.filter((h0) => h0.dsiOf === dv && h0.sleep && !h0.dead).length; } } }
   { const jl = RT.jamLeft(p); if (jl) { meInfo.jam = 1; meInfo.jamT = jl; } }
   if (v && v.d.pod) meInfo.pod = { att: v.podAtt ? 1 : 0, m: v.podMode, i: v.podIdx, near: v.podOf && !v.podOf.dead ? Math.round(Math.hypot(v.x - v.podOf.x, v.y - v.podOf.y)) : -1 };
   if (v && v.d.war && v.pods) meInfo.pods = v.pods.map((q) => (!q || q.dead ? 'x' : q.podAtt ? (q.npcCrew || q.driver ? 'C' : 'A') : q.podMode));

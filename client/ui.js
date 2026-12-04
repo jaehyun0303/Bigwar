@@ -66,7 +66,8 @@
         if (o.city) hh += '<br>' + btn('odmSupply', '', '⛽ 가스·칼날·뇌창 보급 ($200) — F');
         else if (o.gas < 25) hh += '<br><small class="warn">가스 부족 — 도시에서 보급하세요</small>';
       }
-      if (dz) hh += (hh ? '<hr style="margin:4px 0;border-color:#444">' : '') + '🦂 <b>데스스팅거 내부 — 동력로 구역</b><br>동력로 ' + (dz.down ? '<span class="good">파괴됨 (재가동 ' + dz.down + '초)</span>' : dz.rhp + '%') + ' · 데스스팅거 체력 ' + dz.shp + '%<br><small>' + (dz.own ? '침입자를 막으세요' : '동쪽 끝 동력로를 파괴하면 치명상(최대 체력 -35% · 마비)') + ' · 입구까지 ' + dz.gate + 'm (E: 나가기)</small>';
+      if (dz && dz.mad) hh += (hh ? '<hr style="margin:4px 0;border-color:#444">' : '') + '🏛 <b>매드썬더 내부 — 고대 최강국의 지하 기지</b><br>동력 코어 ' + (dz.down ? '<span class="good">파괴됨 (재가동 ' + dz.down + '초)</span>' : dz.rhp + '%') + ' · 매드썬더 체력 ' + dz.shp + '%<br><small>깊이 ' + dz.depth + '% · ' + (dz.rd ? '<span class="good">⚡ 코어 감지 ' + dz.rd + 'm</span>' : '코어 위치 불명 — 미로의 가장 깊은 곳') + (dz.sleep ? ' · 잠든 고대 병기 ' + dz.sleep + ' (다가가면 깨어남)' : '') + '</small>';
+      else if (dz) hh += (hh ? '<hr style="margin:4px 0;border-color:#444">' : '') + '🦂 <b>데스스팅거 내부 — 동력로 구역</b><br>동력로 ' + (dz.down ? '<span class="good">파괴됨 (재가동 ' + dz.down + '초)</span>' : dz.rhp + '%') + ' · 데스스팅거 체력 ' + dz.shp + '%<br><small>' + (dz.own ? '침입자를 막으세요' : '동쪽 끝 동력로를 파괴하면 치명상(최대 체력 -35% · 마비)') + ' · 입구까지 ' + dz.gate + 'm (E: 나가기)</small>';
       ho.style.display = hh ? 'block' : 'none'; if (hh) ho.innerHTML = hh;
     }
     const hp = $('hud-pod');
@@ -118,7 +119,8 @@
     }
     let pr2 = '';
     if (!m.dead) {
-      if (m.dsi && !m.v) pr2 = m.dsi.gate < 90 ? '[E] 🌀 데스스팅거 등 위로 나가기' : '🦂 데스스팅거 동력로 구역 — 동쪽 끝 동력로 · 서쪽 입구 ' + m.dsi.gate + 'm';
+      if (m.dsi && !m.v && m.dsi.mad) pr2 = m.dsi.gate < 90 ? '[E] 🌀 매드썬더 등 위로 나가기' : '🏛 고대 최강국의 지하 기지 — 깊이 ' + m.dsi.depth + '% · ' + (m.dsi.rd ? '⚡ 동력 코어 감지 ' + m.dsi.rd + 'm' : '동력 코어 위치 불명 (가장 깊은 곳)') + (m.dsi.sleep ? ' · 잠든 고대 병기 ' + m.dsi.sleep : '');
+      else if (m.dsi && !m.v) pr2 = m.dsi.gate < 90 ? '[E] 🌀 데스스팅거 등 위로 나가기' : '🦂 데스스팅거 동력로 구역 — 동쪽 끝 동력로 · 서쪽 입구 ' + m.dsi.gate + 'm';
       else if (m.room) { const pt = G.Client.roomPoint(); pr2 = pt ? '[F] ' + pt[1] : '🏠 ' + m.room.name + ' — 시설 앞에서 F · [E] 나가기'; }
       else if (m.pas) pr2 = '🧍 승객으로 탑승 중 — [E] 하차';
       else if (m.ms && m.st) pr2 = '';

@@ -240,3 +240,45 @@ RT.update = function (dt) {
   for (const v of RT.vehicles) if (v.d.mad && !v.dead) RT.madTick(v, dt);
 };
 module.exports = RT;
+
+// ============================================================ 매드썬더 내부: 고대 최강국의 지하 기지 — 잠든 고대 병기
+// 처음 들어가면 미로 곳곳에 고대 병기를 '잠든 상태'(행동 정지)로 배치. 적이 다가오거나 공격하면 깨어나 덮친다.
+RT.madArsenal = function (v, slot) {
+  v.madArsenal = true;
+  const R = G.dsiRect(slot), M = G.madMaze(slot), n = v.fac >= 0 ? G.S.nations[v.fac] : null;
+  const cells = []; for (let i = 0; i < M.nx; i++) for (let j = 0; j < M.ny; j++) if (M.dist[i][j] >= 4 && !(i === M.far[0] && j === M.far[1])) cells.push([i, j]);
+  // 깊은 곳일수록 강한 병기
+  cells.sort((a, b) => M.dist[a[0]][a[1]] - M.dist[b[0]][b[1]]);
+  const pick = (lo, hi) => { const a = cells[Math.floor(G.rand(lo, hi) * (cells.length - 1))]; const c = M.cc(a[0], a[1]); return { x: c.x + G.rand(-60, 60), y: c.y + G.rand(-60, 60) }; };
+  const sleepV = (vt, lo, hi, f) => { const p = pick(lo, hi); const o = RT.mkVehicle(vt, p.x, p.y, G.rand(0, 6.28), v.fac, 'aa', n); o.z = R.z; o.dsiOf = v; o.keep = true; o.ai = 'mil'; o.sleep = true; o.stunT = 1e12; o.madOrig = true; if (f) f(o); return o; };
+  for (let k = 0; k < 8; k++) sleepV('gravtank', 0, 0.5);
+  for (let k = 0; k < 6; k++) sleepV('warmech', 0.2, 0.8);
+  for (let k = 0; k < 4; k++) sleepV('gravmech', 0.4, 0.95);
+  for (let k = 0; k < 5; k++) sleepV('juggmech', 0.55, 1);
+  for (let k = 0; k < 3; k++) sleepV('gravcorvette', 0.3, 1, (o) => { o.alt = 180; o.z = R.z + 220; });
+  for (let k = 0; k < 10; k++) sleepV('bturret', 0.1, 1, (o) => { o.ai = 'static'; o.weapons = ['bt_rail']; o.cd = [0]; o.mag = [G.WEAPONS.bt_rail.mag]; o.rl = [0]; o.hp = o.maxHp = 25000; });
+  for (let k = 0; k < 26; k++) {
+    const p = pick(0, 1); if (RT.amsSolid(p.x, p.y, R.z + 1, 2)) continue;
+    const g = n ? RT.spawnSoldier(n, p.x, p.y, {}) : RT.mkHuman('soldier', p.x, p.y, v.fac, 'rifle');
+    g.weapon = 'plasma'; g.z = R.z; g.dsiOf = v; g.front = true; g.speed = 4.5; g.hp = g.maxHp = 400; g.sleep = true; g.stunT = 1e12;
+  }
+};
+RT.madWake = function (v, ins) {
+  if (!ins.length) return;
+  const hostile = ins.filter((p) => RT.hostile(v.driver || v, p._e));
+  if (!hostile.length) return;
+  const woke = [];
+  const wake = (o) => { o.sleep = false; o.stunT = 0; const t = hostile[0]._e; o.objective = { x: t.x, y: t.y }; if (o.kind === 'h') o.hunter = t; woke.push(o); RT.fxAdd({ k: 'hj', x: o.x, y: o.y, z: o.z + 10, r: o.kind === 'h' ? 6 : 40, yaw: 3 }); };
+  const sl = RT.vehicles.filter((o) => o.dsiOf === v && o.sleep && !o.dead).concat(RT.humans.filter((h) => h.dsiOf === v && h.sleep && !h.dead));
+  for (const o of sl) {
+    const near = hostile.some((p) => Math.hypot(p._e.x - o.x, p._e.y - o.y) < (o.kind === 'h' ? 160 : 320));
+    if (near || o.hp < o.maxHp) wake(o);
+  }
+  // 연쇄 각성: 깨어난 병기 주변의 잠든 병기도 눈을 뜸
+  for (const w of woke.slice()) for (const o of sl) if (o.sleep && Math.hypot(o.x - w.x, o.y - w.y) < 240) wake(o);
+  if (woke.length && !(v.madWakeMsg > RT.t)) {
+    v.madWakeMsg = RT.t + 6;
+    const vs = woke.filter((o) => o.kind !== 'h').map((o) => o.d.name), hs = woke.length - vs.length;
+    for (const p of hostile) G.Net.notify(p.id, '⚠ 잠들어 있던 고대 병기가 깨어났다! ' + (vs.length ? [...new Set(vs)].join('·') + ' ' + vs.length + '기' : '') + (hs ? ' · 고대 수비병 ' + hs + '명' : ''), 'war');
+  }
+};

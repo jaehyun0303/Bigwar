@@ -572,6 +572,49 @@
     const i = Math.floor((x - 1000) / 3200), j = Math.floor((y - 1300) / 2600); if (i < 0 || i > 7 || j < 0 || j > 7) return -1; const s = j * 8 + i, R = G.dsiRect(s); return x > R.x0 && x < R.x1 && y > R.y0 && y < R.y1 ? s : -1;
   };
   G.dsiPillar = (slot, x, y) => { const big = slot >= 100, R = G.dsiRect(slot), c = G.dsiDim(slot).cell, i = Math.floor((x - R.x0) / c), j = Math.floor((y - R.y0) / c), px = R.x0 + (i + 0.5) * c, py = R.y0 + (j + 0.5) * c; if (px - R.x0 < (big ? 400 : 220) || R.x1 - px < (big ? 900 : 420) || Math.abs(py - R.cy) < (big ? 150 : 60)) return null; return { x: px, y: py, r: big ? 40 : 18 }; };
+  // 매드썬더 내부: 고대 최강국의 지하 기지 — 미로 (슬롯마다 고정 시드) · 동력 코어는 입구에서 가장 깊은 방
+  G.MADM = { cell: 375, T: 28 };
+  G._madMz = {};
+  G.madMaze = function (slot) {
+    if (G._madMz[slot]) return G._madMz[slot];
+    const R = G.dsiRect(slot), c = G.MADM.cell, nx = Math.round((R.x1 - R.x0) / c), ny = Math.round((R.y1 - R.y0) / c);
+    let sd = 9301 + slot * 7919; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const E = [], S0 = [], seen = [];
+    for (let i = 0; i < nx; i++) { E.push(new Array(ny).fill(true)); S0.push(new Array(ny).fill(true)); seen.push(new Array(ny).fill(false)); }
+    const g0 = [0, Math.floor(ny / 2)], st = [g0]; seen[g0[0]][g0[1]] = true;
+    while (st.length) {
+      const [i, j] = st[st.length - 1], nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([di, dj]) => [i + di, j + dj, di, dj]).filter(([a, b]) => a >= 0 && b >= 0 && a < nx && b < ny && !seen[a][b]);
+      if (!nb.length) { st.pop(); continue; }
+      const [a, b, di, dj] = nb[Math.floor(rnd() * nb.length)];
+      if (di === 1) E[i][j] = false; else if (di === -1) E[a][b] = false; else if (dj === 1) S0[i][j] = false; else S0[a][b] = false;
+      seen[a][b] = true; st.push([a, b]);
+    }
+    // 고리 통로를 조금 열어 길을 여러 갈래로 (그래도 막다른 길이 많음)
+    for (let k = 0; k < nx * ny * 0.12; k++) { const i = Math.floor(rnd() * (nx - 1)), j = Math.floor(rnd() * ny); if (rnd() < 0.5) E[i][j] = false; else if (j < ny - 1) S0[i][j] = false; }
+    // 입구 방(서쪽 3칸)은 넓게
+    for (let i = 0; i < 2; i++) for (let j = g0[1] - 1; j <= g0[1] + 1; j++) { E[i][j] = false; if (j < g0[1] + 1) S0[i][j] = false; }
+    // 가장 깊은 방 (BFS 최장 거리, 동쪽 절반)
+    const dist = []; for (let i = 0; i < nx; i++) dist.push(new Array(ny).fill(-1));
+    const q = [g0]; dist[g0[0]][g0[1]] = 0; let far = g0;
+    while (q.length) { const [i, j] = q.shift(); const go = (a, b, open) => { if (open && a >= 0 && b >= 0 && a < nx && b < ny && dist[a][b] < 0) { dist[a][b] = dist[i][j] + 1; q.push([a, b]); } }; go(i + 1, j, i < nx - 1 && !E[i][j]); go(i - 1, j, i > 0 && !E[i - 1][j]); go(i, j + 1, j < ny - 1 && !S0[i][j]); go(i, j - 1, j > 0 && !S0[i][j - 1]); }
+    for (let i = Math.floor(nx / 2); i < nx; i++) for (let j = 0; j < ny; j++) if (dist[i][j] > dist[far[0]][far[1]]) far = [i, j];
+    const cc = (i, j) => ({ x: R.x0 + (i + 0.5) * c, y: R.y0 + (j + 0.5) * c });
+    const M = { nx, ny, c, E, S: S0, dist, far, maxD: dist[far[0]][far[1]], reactor: cc(far[0], far[1]), cc, gate: g0 };
+    G._madMz[slot] = M; return M;
+  };
+  // 미로 벽 충돌 (점 + 반지름)
+  G.madSolid = function (slot, x, y, r) {
+    const M = G.madMaze(slot), R = G.dsiRect(slot), c = M.c, i = Math.floor((x - R.x0) / c), j = Math.floor((y - R.y0) / c), h = G.MADM.T / 2 + (r || 0);
+    if (i < 0 || j < 0 || i >= M.nx || j >= M.ny) return false;
+    const lx = x - R.x0 - i * c, ly = y - R.y0 - j * c;
+    if (lx > c - h && i < M.nx - 1 && M.E[i][j]) return true;
+    if (lx < h && i > 0 && M.E[i - 1][j]) return true;
+    if (ly > c - h && j < M.ny - 1 && M.S[i][j]) return true;
+    if (ly < h && j > 0 && M.S[i][j - 1]) return true;
+    // 모서리 기둥
+    if ((lx < h || lx > c - h) && (ly < h || ly > c - h) && i > 0 && j > 0 && i < M.nx - 1 && j < M.ny - 1) return true;
+    return false;
+  };
   G.POD_MODES = ['t', 'h', 'j', 's'];
   G.POD_NAMES = { t: '전투탱크', h: '강습 비행정', j: '제트기', s: '함선' };
   G.stingerTail = function (v, d) {
