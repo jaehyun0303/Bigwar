@@ -7199,7 +7199,7 @@ RT.madBolt = function (v, aim, by) {
 RT.madRush = function (v, by, dur, free) {
   if (!free && (v.rushCd || 0) > RT.t) return say(by, '드릴 돌진 재충전 ' + Math.ceil(v.rushCd - RT.t) + '초', 'bad');
   if (!free) v.rushCd = RT.t + 45;
-  v.rushT = RT.t + (dur || 15); v.rpm = 3;
+  v.rushT = RT.t + (dur || 15); v.rush0 = RT.t; v.rpm = 3;
   RT.fxAdd({ k: 'roar', x: v.x, y: v.y, z: v.z + v.d.H * 0.6, r: 1500 });
   say(by, '🦏 드릴 돌진! ' + (dur || 15) + '초 — 받는 피해 90% 감소 · 앞을 가로막는 모든 것을 뚫는다 (조준 방향으로 조향)', 'major');
   if (!free) Sim.log('🦏 매드썬더가 돌진을 시작했습니다!', 'major', Sim.alive().map((x) => x.id));
@@ -7296,13 +7296,17 @@ RT.madTick = function (v, dt) {
   // 돌진: 조준 방향으로 조향하며 질주, 앞의 모든 것을 뚫음
   if (v.rushT > t) {
     const aim = v.aimPt; if (aim) v.yaw += G.clamp(G.angNorm(Math.atan2(aim[1] - v.y, aim[0] - v.x) - v.yaw), -0.6 * dt, 0.6 * dt);
-    const sp = v.d.speed * 3.2, nx = G.clamp(v.x + Math.cos(v.yaw) * sp * dt, 600, W().PW - 600), ny = G.clamp(v.y + Math.sin(v.yaw) * sp * dt, 600, W().PH - 600);
+    // 점점 빨라짐: 2초 만에 정격의 3배 → 10배 (시속 2,000km 이상), 멈추지 않고 계속 돌진
+    const el = t - (v.rush0 || t), sp = v.d.speed * (3 + 7 * G.clamp(el / 2.5, 0, 1)), nx = G.clamp(v.x + Math.cos(v.yaw) * sp * dt, 600, W().PW - 600), ny = G.clamp(v.y + Math.sin(v.yaw) * sp * dt, 600, W().PH - 600);
+    // 지도 끝에 닿으면 멈추지 않고 안쪽으로 크게 선회하며 계속 돌진
+    const ex = v.x + Math.cos(v.yaw) * sp * 1.5, ey = v.y + Math.sin(v.yaw) * sp * 1.5;
+    if (ex < 1500 || ey < 1500 || ex > W().PW - 1500 || ey > W().PH - 1500) v.yaw += G.clamp(G.angNorm(Math.atan2(W().PH / 2 - v.y, W().PW / 2 - v.x) - v.yaw), -2.5 * dt, 2.5 * dt);
     if (v.z < 12000) { v.x = nx; v.y = ny; v.z = W().ground(nx, ny); } else { v.x = nx; v.y = ny; }
     v.spd = sp; v.rpm = 3;
     for (const h of RT.humans) if (h.veh === v) { h.x = v.x; h.y = v.y; h.z = v.z; }
     if (v.pods) RT.podPlace(v);
     if ((v.rushTk || 0) < t) {
-      v.rushTk = t + 0.25;
+      v.rushTk = t + 0.12;
       const h = hornPt(v);
       RT.madHornHit(v, h.x, h.y, h.z, 420, 200000, 3, v.yaw, true, v.driver && v.driver.pid);
       ctxRun(v, () => hostiles(v, v.x, v.y, v.d.L * 0.55, (e) => { RT.damage(e, 60000, true, v.driver || v); if (!e.dead && e.kind === 'v' && e.d.kind !== 'static' && !e.d.war && !e.d.mother) { const a = Math.atan2(e.y - v.y, e.x - v.x); e.x += Math.cos(a) * 150; e.y += Math.sin(a) * 150; } }));
