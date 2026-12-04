@@ -160,7 +160,7 @@ RT.driveWar = function (p, v, inp, aim) {
   // 좌클릭: 눈 레이저 (누르고 있기)
   if (inp.f1 && !v.cpc && !v.doom && (v.eyeCd || 0) < RT.t) {
     v.eyeCd = RT.t + 0.08; v.eyeT = RT.t + 0.2;
-    for (const side of ['eyeL', 'eyeR']) { const o = G.saurerPt(v, v.d, side); RT.shoot(v, 'w_eye2', o.x, o.y, o.z, aim[0] - o.x, aim[1] - o.y, aim[2] - o.z); }
+    for (const side of ['eyeL', 'eyeR']) RT.eyeBeam(v, G.saurerPt(v, v.d, side), aim, 5000, 0);
   }
   const fp = p._mfPrev || [];
   if (inp.f2 && !fp[1]) RT.warMelee(v, 'claw', aim, p.id);
@@ -183,7 +183,7 @@ RT.aiWar = function (v, t, c, dist) {
   if (dist < 900) { RT.warMelee(v, 'claw', [c.x, c.y, c.z], null); return; }
   if (dist > 2500 && !(v.cpcCd > RT.t) && Math.random() < 0.02) return RT.cpcStart(v, null, null);
   if (dist < 6000 && Math.random() < 0.01) return RT.darkTail(v, [c.x, c.y, c.z], null);
-  if ((v.eyeCd || 0) < RT.t) { v.eyeCd = RT.t + 0.15; for (const side of ['eyeL', 'eyeR']) { const o = G.saurerPt(v, v.d, side); RT.shoot(v, 'w_eye2', o.x, o.y, o.z, c.x - o.x, c.y - o.y, c.z - o.z); } }
+  if ((v.eyeCd || 0) < RT.t) { v.eyeCd = RT.t + 0.15; for (const side of ['eyeL', 'eyeR']) RT.eyeBeam(v, G.saurerPt(v, v.d, side), [c.x, c.y, c.z + (c.kind === 'v' ? c.d.H * 0.5 : 1)], 5000, 0); }
 };
 // 원거리 하전입자포 (다크 디멘션 앞에 쏴서 먼 곳으로)
 RT.cpcRemote = function (p, a) {

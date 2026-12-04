@@ -348,7 +348,7 @@ RT.dsiEnter = function (p, v) {
   RT.fxAdd({ k: 'dk', x: h.x, y: h.y, z: h.z + 1, r: 4 });
   h.x = R.gate.x + 30; h.y = R.gate.y + G.rand(-20, 20); h.z = R.z; h.air = false; h.vz = 0; h.hook = null; if (h.odV) { h.odV.x = h.odV.y = 0; }
   h.protect = Math.max(h.protect || 0, RT.t + 3);
-  G.Net.notify(p.id, enemy ? '⚠ ' + v.d.name + ' 코어 안으로 침투! 동쪽 끝의 동력로를 파괴하면 치명상 (입체기동장치 사용 가능 · 입구에서 E: 탈출)' + (v.d.ancient ? ' — 안에는 데스스팅거들이 돌아다닙니다!' : '') : v.d.name + ' 동력로 구역 진입 — 침입자를 막으세요 (입구에서 E: 나가기)', 'major');
+  G.Net.notify(p.id, enemy ? '⚠ ' + v.d.name + ' 코어 안으로 침투! 동쪽 끝의 동력로를 파괴하면 치명상 (입체기동장치 사용 가능 · 입구에서 E: 탈출)' + (v.d.mad ? ' — 매드썬더 내부 기지: 대규모 수비대·저거넛 메카·포탑이 지킵니다!' : v.d.ancient ? ' — 안에는 데스스팅거들이 돌아다닙니다!' : '') : v.d.name + ' 동력로 구역 진입 — 침입자를 막으세요 (입구에서 E: 나가기)', 'major');
   if (enemy) {
     const by = v.driver && v.driver.pid;
     for (const q of Object.values(G.S.players)) if (q.online && q.nation === v.fac) G.Net.notify(q.id, '⚠ ' + p.name + '이(가) ' + v.d.name + ' 코어 내부로 침투했습니다! 코어에서 E로 들어가 막으세요', 'war');
@@ -381,24 +381,25 @@ RT.dsiTick = function (online) {
     const intr = online.filter((p) => p._e && !p._e.dead && inside(p._e) && RT.hostile(v.driver || v, p._e));
     const anyone = online.some((p) => p._e && inside(p._e));
     let reactor = RT.vehicles.find((o) => o.dsiReactor === v && !o.dead);
-    if (!reactor && anyone && !((v.dsiDownT || 0) > RT.t)) { reactor = RT.mkVehicle('dsreactor', R.reactor.x, R.reactor.y, 0, v.fac, 'aa', null); reactor.z = R.z; if (v.d.ancient) { reactor.hp = reactor.maxHp = 800000; } reactor.dsiReactor = v; reactor.dsiOf = v; reactor.ai = 'static'; reactor.keep = true; }
+    if (!reactor && anyone && !((v.dsiDownT || 0) > RT.t)) { reactor = RT.mkVehicle('dsreactor', R.reactor.x, R.reactor.y, 0, v.fac, 'aa', null); reactor.z = R.z; if (v.d.ancient) { reactor.hp = reactor.maxHp = v.d.mad ? 1500000 : 800000; } reactor.dsiReactor = v; reactor.dsiOf = v; reactor.ai = 'static'; reactor.keep = true; }
     if (!intr.length) continue;
     // 방어: 아군 병사 · 반중력 함대 함선 · 포탑
     const n = v.fac >= 0 ? G.S.nations[v.fac] : null;
     const cnt = (f) => RT.vehicles.filter((o) => o.dsiOf === v && !o.dead && f(o)).length;
-    if (cnt((o) => o.d.kind === 'ship') < 6 && Math.random() < 0.15) {
+    if (cnt((o) => o.d.kind === 'ship') < (v.d.mad ? 9 : 6) && Math.random() < 0.15) {
       const vt = G.pick(['gravcorvette', 'gravcorvette', 'gravfrigate']), x = G.rand(R.x0 + 500, R.x1 - 300), y = G.rand(R.y0 + 200, R.y1 - 200);
       const sh = RT.mkVehicle(vt, x, y, Math.PI, v.fac, 'aa', n); sh.dsiOf = v; sh.ai = 'mil'; sh.keep = true; sh.alt = 60 + Math.random() * 300; sh.z = R.z + 40 + sh.alt; sh.objective = { x: intr[0]._e.x, y: intr[0]._e.y }; sh.side = Math.random() < 0.5 ? 1 : -1;
       RT.fxAdd({ k: 'hj', x, y, z: sh.z, r: 40, yaw: 3 });
     }
-    if (cnt((o) => o.vt === 'bturret') < 6 && Math.random() < 0.2) { const a = Math.random() * 6.283, t = RT.mkVehicle('bturret', R.reactor.x + Math.cos(a) * 160, R.reactor.y + Math.sin(a) * 160, 0, v.fac, 'aa', n); t.z = R.z; t.dsiOf = v; t.ai = 'static'; t.keep = true; t.weapons = ['bt_rail']; t.cd = [0]; t.mag = [G.WEAPONS.bt_rail.mag]; t.rl = [0]; t.hp = t.maxHp = 20000; }
-    if (v.d.ancient && cnt((o) => o.vt === 'dstinger') < 3 && Math.random() < 0.06) {
+    if (cnt((o) => o.vt === 'bturret') < (v.d.mad ? 14 : 6) && Math.random() < 0.2) { const a = Math.random() * 6.283, t = RT.mkVehicle('bturret', R.reactor.x + Math.cos(a) * 160, R.reactor.y + Math.sin(a) * 160, 0, v.fac, 'aa', n); t.z = R.z; t.dsiOf = v; t.ai = 'static'; t.keep = true; t.weapons = ['bt_rail']; t.cd = [0]; t.mag = [G.WEAPONS.bt_rail.mag]; t.rl = [0]; t.hp = t.maxHp = 20000; }
+    if (v.d.mad && cnt((o) => o.vt === 'juggmech') < 3 && Math.random() < 0.08) { const x = G.rand(R.x0 + 1200, R.x1 - 900), y = G.rand(R.y0 + 400, R.y1 - 400); const jm = RT.mkVehicle('juggmech', x, y, Math.PI, v.fac, 'aa', n); jm.dsiOf = v; jm.ai = 'mil'; jm.keep = true; jm.z = R.z; jm.objective = { x: intr[0]._e.x, y: intr[0]._e.y }; RT.fxAdd({ k: 'hj', x, y, z: R.z + 20, r: 60, yaw: 3 }); }
+    if (v.d.ancient && !v.d.mad && cnt((o) => o.vt === 'dstinger') < 3 && Math.random() < 0.06) {
       const x = G.rand(R.x0 + 1200, R.x1 - 900), y = G.rand(R.y0 + 400, R.y1 - 400);
       const ds = RT.mkVehicle('dstinger', x, y, Math.PI, v.fac, 'aa', n); ds.dsiOf = v; ds.ai = 'mil'; ds.keep = true; ds.z = R.z; ds.noBig = true; ds.objective = { x: intr[0]._e.x, y: intr[0]._e.y };
       RT.fxAdd({ k: 'dsm', x, y, z: R.z + 50, r: 200, yaw: 1 });
     }
     const guards = RT.humans.filter((h) => h.dsiOf === v && !h.dead).length;
-    if (guards < 14 && Math.random() < 0.5) {
+    if (guards < (v.d.mad ? 28 : 14) && Math.random() < 0.5) {
       const x = G.rand(R.x0 + 400, R.x1 - 200), y = G.rand(R.y0 + 100, R.y1 - 100);
       if (!RT.amsSolid(x, y, R.z + 1, 2) && !intr.some((p) => Math.hypot(p._e.x - x, p._e.y - y) < 60)) {
         const g = n ? RT.spawnSoldier(n, x, y, {}) : RT.mkHuman('soldier', x, y, v.fac, 'rifle');

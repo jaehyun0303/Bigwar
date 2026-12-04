@@ -11,6 +11,7 @@ const RT = require('./rt.js');
 require('./rt2.js');
 require('./rt3.js');
 require('./rt4.js');
+require('./rt5.js');
 const Cmd = require('./command.js');
 let host = null;
 let accounts = {};
@@ -132,7 +133,7 @@ function snapFor(p, lastTm) {
     if (Math.abs(q.x - cx) > PR || Math.abs(q.y - cy) > PR) continue;
     pr.push([q.id, ['bullet', 'rocket', 'shell', 'missile', 'bomb', 'laser', 'plasma', 'torpedo', 'energy', 'grav', 'jugg', 'sbeam', 'sting', 'spear'].indexOf(q.sting ? 'sting' : q.kind), r1(q.x), r1(q.y), r1(q.z), r1(q.vx), r1(q.vy), r1(q.vz), q.owner ? q.owner.id : 0]);
   }
-  const BIGFX = { rb: 4000, mb: 15000, mbx: 15000, n: 30000, jx: 12000, hj: 6000, tb: 6000, bda: 6000, mcas: 40000, amx: 40000, emp: 8000, stf: 8000, jaw: 6000, claw: 6000, arc: 4000, dg: 4000, dk: 4000, dsm: 8000 };
+  const BIGFX = { rb: 4000, mb: 15000, mbx: 15000, n: 30000, jx: 12000, hj: 6000, tb: 6000, bda: 6000, mcas: 40000, amx: 40000, emp: 8000, stf: 8000, jaw: 6000, claw: 6000, arc: 4000, dg: 4000, dk: 4000, dsm: 8000, eyeb: 12000, mbolt: 12000, mhorn: 8000, mhornx: 8000, mfield: 8000, mupper: 8000, mfort: 6000 };
   const fx = RT.fx.filter((f) => { const R = BIGFX[f.k] || 3000; return f.tm > lastTm && Math.abs(f.x - cx) < R && Math.abs(f.y - cy) < R; }).map((f) => [f.k, r1(f.x), r1(f.y), r1(f.z), f.r || f.vt || 0, f.yaw || f.id || 0]);
   const pk = RT.pickups.filter((k) => Math.abs(k.x - cx) < 300 && Math.abs(k.y - cy) < 300).map((k) => [k.id, r1(k.x), r1(k.y), r1(k.z)]);
   const v = me.veh;
@@ -158,7 +159,8 @@ function snapFor(p, lastTm) {
   if (p._hj) meInfo.hj = Math.max(0, Math.ceil((p._hj.t - RT.t) * 10) / 10);
   if (v) Object.assign(meInfo, { v: v.id, vt: v.vt, vhp: Math.round(v.hp), vmax: v.maxHp, ws: v.weapons, vmag: v.mag, vrl: v.rl.map((x) => x > 0), thr: r2(v.thr), spd: r1(v.spd), agl: r1(v.z - G.World.surface(v.x, v.y)), fl: v.flight || 0 });
   const dp = RT.darkPortalSnap(cx, cy);
-  if (v && v.d.ancient) meInfo.anc = { cpc: v.cpc ? v.cpc.ph : 0, cpcCd: v.cpcCd > RT.t ? Math.ceil(v.cpcCd - RT.t) : 0, doom: v.doom ? 1 : 0, doomCd: v.doomCd > RT.t ? Math.ceil(v.doomCd - RT.t) : 0, dtCd: v.dtCd > RT.t ? Math.ceil(v.dtCd - RT.t) : 0, core: v.coreOpenT > RT.t ? Math.ceil(v.coreOpenT - RT.t) : 0, gate: v.gateMode || 'reflect', sk: Object.keys(RT.ANC).map((k) => [k, Math.max(0, Math.ceil(((v.ancCd || {})[k] || 0) - RT.t))]), dome: v.domeT > RT.t ? 1 : 0 };
+  if (v && v.d.mad) meInfo.anc = { mad: 1, rpm: v.rpm || 0, rush: v.rushT > RT.t ? Math.ceil(v.rushT - RT.t) : 0, rushCd: v.rushCd > RT.t ? Math.ceil(v.rushCd - RT.t) : 0, boltCd: v.boltCd > RT.t ? Math.ceil(v.boltCd - RT.t) : 0, rev: v.revT > RT.t ? Math.ceil(v.revT - RT.t) : 0, fort: v.fortT > RT.t ? Math.ceil(v.fortT - RT.t) : 0, field: v.fieldT > RT.t ? Math.ceil(v.fieldT - RT.t) : 0, gate: v.gateMode || 'reflect', sk: Object.keys(RT.MAD).map((k) => [k, Math.max(0, Math.ceil(((v.ancCd || {})[k] || 0) - RT.t))]), dome: v.domeT > RT.t ? 1 : 0 };
+  else if (v && v.d.ancient) meInfo.anc = { cpc: v.cpc ? v.cpc.ph : 0, cpcCd: v.cpcCd > RT.t ? Math.ceil(v.cpcCd - RT.t) : 0, doom: v.doom ? 1 : 0, doomCd: v.doomCd > RT.t ? Math.ceil(v.doomCd - RT.t) : 0, dtCd: v.dtCd > RT.t ? Math.ceil(v.dtCd - RT.t) : 0, core: v.coreOpenT > RT.t ? Math.ceil(v.coreOpenT - RT.t) : 0, gate: v.gateMode || 'reflect', sk: Object.keys(RT.ANC).map((k) => [k, Math.max(0, Math.ceil(((v.ancCd || {})[k] || 0) - RT.t))]), dome: v.domeT > RT.t ? 1 : 0 };
   if (v && v.d.war) meInfo.wdark = { cd: v.darkCd > RT.t ? Math.ceil(v.darkCd - RT.t) : 0, open: RT.darkPortals.some((P0) => P0.v === v) ? 1 : 0, go: v.darkGo ? 1 : 0 };
   return { t: 's', tm: RT.t, e, p: pr, fx, k: pk, me: meInfo, dp };
 }
@@ -197,7 +199,7 @@ const ACTS = {
     if (!best) { // 데스스팅거 꼬리 쪽: 빈 꼬리 마디에 탑승
       const st = RT.vehicles.find((v) => !v.dead && v.d.war && (Math.hypot(v.x - Math.cos(v.yaw) * v.d.L * 0.3 - h.x, v.y - Math.sin(v.yaw) * v.d.L * 0.3 - h.y) < (v.d.ancient ? 260 : 110) || (v.d.ancient && Math.hypot(v.x + Math.cos(v.yaw) * v.d.L * 0.13 - h.x, v.y + Math.sin(v.yaw) * v.d.L * 0.13 - h.y) < 220)) && (v.fac === p.nation || (p.nation >= 0 && v.fac >= 0 && Sim.allied(v.fac, p.nation))));
       const q = st && RT.podsOf(st).filter((o) => o.podAtt && !o.driver).sort((a, b) => (a.npcCrew ? 1 : 0) - (b.npcCrew ? 1 : 0))[0];
-      if (q) { if (q.npcCrew) RT.podLeave(q.npcCrew); RT.fxAdd({ k: 'tb', x: h.x, y: h.y, z: h.z, r: Math.max(50, q.z - h.z) }); RT.enterVehicle(h, q); G.Net.notify(p.id, q.d.fixed ? '🦖 데스사우러 ' + (q.podIdx < 3 ? '꼬리' : '코어 주변') + ' 포좌 탑승 — 조준·사격' : '🦂 꼬리 ' + (q.podIdx + 1) + '번 마디 탑승 — 조준·사격 가능 · [N] 분리 시 모드 · [Shift+N] 분리 출격', 'good'); return; }
+      if (q) { if (q.npcCrew) RT.podLeave(q.npcCrew); RT.fxAdd({ k: 'tb', x: h.x, y: h.y, z: h.z, r: Math.max(50, q.z - h.z) }); RT.enterVehicle(h, q); G.Net.notify(p.id, q.d.fixed && st.d.mad ? '🦏 매드썬더 등 포좌 탑승 — 조준·사격' : q.d.fixed ? '🦖 데스사우러 ' + (q.podIdx < 3 ? '꼬리' : '코어 주변') + ' 포좌 탑승 — 조준·사격' : '🦂 꼬리 ' + (q.podIdx + 1) + '번 마디 탑승 — 조준·사격 가능 · [N] 분리 시 모드 · [Shift+N] 분리 출격', 'good'); return; }
     }
     if (best) RT.enterVehicle(h, best);
     else return RT.enterRoom(p);
@@ -498,7 +500,7 @@ ACTS.admin = function (p, a) {
       if (v === 'win') { RT.minvVictory(p); return say('외계 마더쉽 격침 처리'); }
       return RT.minvEnter(p) || say('외계 마더쉽 진입');
     }
-    case 'dd': { if (!n) return '국가 없음'; n.minvWon = true; ['fut_msup', 'dd_dark', 'dd_time', 'wm_frame', 'wm_stinger'].forEach((t) => { const addReq = (x) => { if (n.techs[x]) return; G.TECH[x].req.forEach(addReq); n.techs[x] = true; }; addReq(t); }); n._eff = null; n.stock.u_dstinger = (n.stock.u_dstinger || 0) + 2; Sim.autoProd(n); return say('마더쉽 인베이드 클리어 + 다크 디멘션·타임머신·데스스팅거 해금'); }
+    case 'dd': { if (!n) return '국가 없음'; n.minvWon = true; ['fut_msup', 'dd_dark', 'dd_time', 'wm_frame', 'wm_stinger', 'wm_saurer', 'wm_mad'].forEach((t) => { const addReq = (x) => { if (n.techs[x]) return; G.TECH[x].req.forEach(addReq); n.techs[x] = true; }; addReq(t); }); n._eff = null; n.stock.u_dstinger = (n.stock.u_dstinger || 0) + 2; Sim.autoProd(n); return say('마더쉽 인베이드 클리어 + 다크 디멘션·타임머신·데스스팅거 해금'); }
     case 'odm': { if (!n) return '국가 없음'; ['inf_odm', 'inf_odmap', 'inf_tspear'].forEach((t) => { const add = (x) => { if (n.techs[x]) return; G.TECH[x].req.forEach(add); n.techs[x] = true; }; add(t); }); n._eff = null; p.odm = null; return say('입체기동장치·대인 입체기동장치·뇌창 해금 (G: 장착)'); }
     case 'dsi': { if (h.veh) RT.exitVehicle(h.veh, true); const st = RT.vehicles.filter((x) => !x.dead && x.d.war).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0]; if (!st) return '근처에 데스스팅거가 없습니다.'; return RT.dsiEnter(p, st) || say('데스스팅거 내부 진입'); }
     case 'snap': { G.S.tmSnaps = G.S.tmSnaps || []; G.S.tmSnaps.push(RT.tmSnapshot()); return say('타임머신 기록 저장 (D+' + G.S.day + ')'); }

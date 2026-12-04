@@ -679,11 +679,11 @@ RT.podsOf = (v) => (v.pods || []).filter((q) => q && !q.dead);
 RT.podEnsure = function (v) {
   if (v.pods) { for (let i = 0; i < RT.POD_N; i++) { const q = v.pods[i]; if (q && q.dead && q.podAtt) v.pods[i] = null; } return; }
   v.pods = [];
-  if (v.d.ancient) { for (let i = 0; i < G.saurerSeats.length; i++) { const q = RT.mkVehicle('dsgun', v.x, v.y, v.yaw, v.fac, 'aa', null); q.podOf = v; q.podIdx = i; q.podAtt = true; q.podMode = 'g'; q.keep = true; v.pods.push(q); } return; }
+  if (v.d.ancient) { for (let i = 0; i < G.ancSeats(v.d).length; i++) { const q = RT.mkVehicle('dsgun', v.x, v.y, v.yaw, v.fac, 'aa', null); q.podOf = v; q.podIdx = i; q.podAtt = true; q.podMode = 'g'; q.keep = true; v.pods.push(q); } return; }
   for (let i = 0; i < RT.POD_N; i++) { const q = RT.mkVehicle('dspod_h', v.x, v.y, v.yaw, v.fac, 'aa', v.fac >= 0 ? G.S.nations[v.fac] : null); q.podOf = v; q.podIdx = i; q.podAtt = true; q.podMode = 'h'; q.keep = true; v.pods.push(q); }
 };
 RT.podPlace = function (v) {
-  if (v.d.ancient) { const c = Math.cos(v.yaw), sn = Math.sin(v.yaw), d = v.d; v.pods.forEach((q, i) => { if (!q || q.dead || !q.podAtt) return; const S0 = G.saurerSeats[i], fx = d.L * S0[0], fy = d.W * S0[2]; q.x = v.x + c * fx - sn * fy; q.y = v.y + sn * fx + c * fy; q.z = v.z + d.H * S0[1]; q.yaw = v.yaw; q.fac = v.fac; q.vel = v.vel; }); return; }
+  if (v.d.ancient) { const c = Math.cos(v.yaw), sn = Math.sin(v.yaw), d = v.d; v.pods.forEach((q, i) => { if (!q || q.dead || !q.podAtt) return; const S0 = G.ancSeats(d)[i], fx = d.L * S0[0], fy = d.W * S0[2]; q.x = v.x + c * fx - sn * fy; q.y = v.y + sn * fx + c * fy; q.z = v.z + d.H * S0[1]; q.yaw = v.yaw; q.fac = v.fac; q.vel = v.vel; }); return; }
   const T = G.stingerTail(v, v.d);
   for (let i = 0; i < RT.POD_N; i++) { const q = v.pods[i]; if (!q || q.dead || !q.podAtt) continue; const pt = T[i]; q.x = pt.x; q.y = pt.y; q.z = pt.z - q.d.H * 0.5; q.yaw = v.yaw; q.spd = 0; q.vx = q.vy = q.vz = 0; q.vel = v.vel; q.fac = v.fac; if (q.q) RT.setEuler(q); }
 };
@@ -848,7 +848,7 @@ RT.squadTick = function (online) {
       }
     }
     if (nMs) G.Net.notify(p.id, '🪖 분대원 ' + nMs + '명이 모선에 탑승했습니다 (미사일 포대 자동 운용)', 'good');
-    if (nPod) G.Net.notify(p.id, '🪖 분대원 ' + nPod + '명이 데스스팅거 꼬리 마디에 탑승 — 자동 사격·필요하면 분리 출격', 'good');
+    if (nPod) G.Net.notify(p.id, '🪖 분대원 ' + nPod + '명이 ' + (p._e && p._e.veh && p._e.veh.d.ancient ? p._e.veh.d.name + ' 포좌' : '데스스팅거 꼬리 마디') + '에 탑승 — 자동 사격' + (p._e && p._e.veh && p._e.veh.d.ancient ? '' : '·필요하면 분리 출격'), 'good');
     if (nOut) G.Net.notify(p.id, '🪖 분대원 ' + nOut + '명이 지휘관을 따라 내렸습니다', 'info');
     // 아군 일반 병사: 교전 중인 아군 데스스팅거의 빈 마디에 탑승
     if (st && st.tgt && !st.tgt.dead) {

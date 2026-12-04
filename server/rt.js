@@ -1575,8 +1575,8 @@ RT.spawnFor = function (p) {
 RT.spawner = function () {
   const online = Object.values(G.S.players).filter((p) => p.online && p._e);
   const near = (e, r) => online.some((p) => Math.abs(e.x - p._e.x) < r && Math.abs(e.y - p._e.y) < r);
-  RT.humans = RT.humans.filter((h) => h.pid || (h.roomNpc && RT.humans.some((q) => q.pid && q.room && q.room.key === h.room.key)) || (h.role === 'squad' && h.leader && !h.leader.dead && h.leader.pid && G.S.players[h.leader.pid]._e === h.leader) || near(h, 700));
-  RT.vehicles = RT.vehicles.filter((v) => v.driver || v.flight || v.fortress || v.parade || v.baseId !== undefined || (v.invader && near(v, 9000)) || (v.minv && near(v, 14000)) || (v.d.war && v.dsiSlot !== undefined && RT.dsiLive && RT.dsiLive[v.dsiSlot] === v) || (v.podOf && !v.podOf.dead && (v.podOf.driver || near(v.podOf, 3000))) || v.spaceZ || v.seabase !== undefined || v.sat !== undefined || v.mother !== undefined || v.emerg || (v.keep && near(v, 3000)) || near(v, v.d.kind === 'ship' ? 7000 : v.ai === 'mil' && v.d.kind !== 'ground' ? 2500 : 900));
+  RT.humans = RT.humans.filter((h) => h.pid || (h.roomNpc && RT.humans.some((q) => q.pid && q.room && q.room.key === h.room.key)) || (h.role === 'squad' && h.leader && !h.leader.dead && h.leader.pid && G.S.players[h.leader.pid]._e === h.leader) || (h.dsiOf && !h.dsiOf.dead && RT.dsiLive && RT.dsiLive[h.dsiOf.dsiSlot] === h.dsiOf && near(h, 9000)) || (h.madOf && !h.madOf.dead && near(h, 4000)) || near(h, 700));
+  RT.vehicles = RT.vehicles.filter((v) => v.driver || v.flight || v.fortress || v.parade || v.baseId !== undefined || (v.invader && near(v, 9000)) || (v.minv && near(v, 14000)) || (v.d.war && v.dsiSlot !== undefined && RT.dsiLive && RT.dsiLive[v.dsiSlot] === v) || (v.podOf && !v.podOf.dead && (v.podOf.driver || near(v.podOf, 3000))) || v.spaceZ || v.seabase !== undefined || v.sat !== undefined || v.mother !== undefined || v.emerg || (v.keep && near(v, 3000)) || (v.dsiOf && !v.dsiOf.dead && RT.dsiLive && RT.dsiLive[v.dsiOf.dsiSlot] === v.dsiOf && near(v, 9000)) || (v.madOf && !v.madOf.dead && near(v, 6000)) || near(v, v.d.kind === 'ship' ? 7000 : v.ai === 'mil' && v.d.kind !== 'ground' ? 2500 : 900));
   for (const p of online) RT.spawnFor(p);
   RT.fortressTick(online);
   RT.baseTick(online);
@@ -2832,12 +2832,12 @@ RT.roomUse = function (p, a) {
   }
   if (what === 'warmech') {
     if (!n || R.fac !== n.id) return '자국 기지가 아닙니다.';
-    const vt = a.vt === 'dsaurer' ? 'dsaurer' : 'dstinger', d = G.VEHICLES[vt], u0 = d.units[0], tk = vt === 'dsaurer' ? 'wm_saurer' : 'wm_stinger';
+    const vt = a.vt === 'dsaurer' || a.vt === 'mthunder' ? a.vt : 'dstinger', d = G.VEHICLES[vt], u0 = d.units[0], tk = vt === 'dsaurer' ? 'wm_saurer' : vt === 'mthunder' ? 'wm_mad' : 'wm_stinger';
     if (!n.techs[tk]) return d.name + ' 연구가 필요합니다.';
     if ((n.stock[u0] || 0) < 1) return d.name + ' 재고가 없습니다 (군수·생산에서 생산).';
     if (n.leaderPid !== p.id && p.rank < d.rank) return G.RANKS[Math.min(d.rank, G.RANKS.length - 1)].name + ' 이상만 사용할 수 있습니다.';
     n.stock[u0] -= 1;
-    const pos = W().randomWalkable(R.x, R.y, vt === 'dsaurer' ? 900 : 350, vt === 'dsaurer' ? 2500 : 900) || { x: R.x + 400, y: R.y };
+    const pos = W().randomWalkable(R.x, R.y, d.ancient ? 900 : 350, d.ancient ? 2500 : 900) || { x: R.x + 400, y: R.y };
     h.room = null;
     const v = RT.mkVehicle(vt, pos.x, pos.y, 0, n.id, 'aa', n); v.unit = u0; v.keep = true;
     RT.fxAdd({ k: 'stomp', x: v.x, y: v.y, z: v.z + 0.5, r: 400 });
