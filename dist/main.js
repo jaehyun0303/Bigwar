@@ -4329,7 +4329,7 @@ const CineD = (() => {
     const ms = S.ms;
     if (S.mArr) { const k = sm((t - S.mArr) / 11); ms.z = ms.z0 + 5200 * (1 - k) + Math.sin(t * 0.4) * 8; }
     for (const h of [S.hA, S.hB]) {
-      if (S.split) { const k = t - S.split; h.gap = 30 * k + 3 * k * k; h.ang = Math.min(0.42, 0.012 * k * k + 0.02 * k); h.roll = h.sign * Math.min(0.12, 0.006 * k * k); h.dz = -(22 * k + 1.9 * k * k); }
+      if (S.split) { const k = t - S.split; h.gap = 30 * k + 3 * k * k; h.ang = Math.min(0.32, 0.012 * k * k + 0.02 * k); h.roll = h.sign * Math.min(0.1, 0.006 * k * k); h.dz = -Math.min(S.ms.z0 - ground(S.ms.x, S.ms.y) - 550, 22 * k + 1.9 * k * k); }
       updHalf(h);
     }
     if (S.split && Math.random() < 0.9) for (const h of [S.hA, S.hB]) { if (h.c > OD().L * 0.5) continue; const lx = h.sign * (h.c + 20), p = hw(h, lx, G.rand(-200, 260), G.rand(-1, 1) * hullW(Math.abs(lx))); puff(p[0], p[1], p[2], { color: Math.random() < 0.45 ? 0xff7a20 : 0x1a1a1a, add: false, op: 0.85, size: 160 + Math.random() * 160, life: 5, grow: 2, vz: 40 }); }
@@ -4342,7 +4342,7 @@ const CineD = (() => {
       S.beamE = sw >= 0 ? lerp3(tgtOf(S.hA), tgtOf(S.hB), sm(sw)) : tgtOf(h);
       if (t < T.dust - 0.3) {
         const e = S.beamE; if ((S.bt = (S.bt || 0) - dt) <= 0) { S.bt = 0.12; fx('cpch', e[0], e[1], e[2], 520); }
-        for (const hh of [S.hA, S.hB]) { if (hh.c <= 0 || hh.c > OD().L * 0.5 + 200) continue; for (let i = 0; i < 6; i++) { const lx = hh.sign * (hh.c + G.rand(-30, 60)), p = hw(hh, lx, G.rand(-320, 320), G.rand(-1, 1) * hullW(Math.abs(lx))); const hot = Math.random() < 0.5; puff(p[0], p[1], p[2], { color: hot ? (Math.random() < 0.5 ? 0xffd080 : 0xa060ff) : 0x9a948c, add: hot, op: hot ? 1 : 0.8, size: hot ? 90 + Math.random() * 120 : 160 + Math.random() * 200, life: hot ? 1.2 : 7, grow: hot ? 1.4 : 2.4, vx: G.rand(-40, 40), vy: G.rand(-40, 40), vz: G.rand(20, 90) }); } }
+        for (const hh of [S.hA, S.hB]) { if (hh.c <= 0 || hh.c > OD().L * 0.5 + 200) continue; for (let i = 0; i < 6; i++) { const lx = hh.sign * (hh.c + G.rand(-30, 60)), p = hw(hh, lx, G.rand(-320, 320), G.rand(-1, 1) * hullW(Math.abs(lx))); const hot = Math.random() < 0.5; puff(p[0], p[1], p[2], { color: hot ? (Math.random() < 0.5 ? 0xffd080 : 0xa060ff) : 0x9a948c, add: hot, op: hot ? 1 : 0.8, size: hot ? 90 + Math.random() * 120 : 120 + Math.random() * 130, life: hot ? 1.2 : 6, grow: hot ? 1.4 : 2.4, vx: G.rand(-40, 40), vy: G.rand(-40, 40), vz: G.rand(20, 90) }); } }
       }
     }
     // 잿빛 가루 비
@@ -4450,12 +4450,12 @@ const CineD = (() => {
     if (t < T.allies) { const k = (t - T.roar) / 6; shot('b0', rel(1700 + k * 300, -200, 40), rel(0, 0, 650)); return; }
     if (t < T.fleet) { const g = S.gu[3]; shot('c0', [g.pos[0] + fw[0] * 400 + rt[0] * 300, g.pos[1] + fw[1] * 400 + rt[1] * 300, g.pos[2] + 220], rel(0, 0, 400)); return; }
     if (t < T.mother - 0.5) { shot('c1', rel(5200, -2600, 700), rel(7800, 0, 1100)); return; }
-    if (t < T.mother + 7) { const k = (t - T.mother + 0.5) / 7.5; shot('d0', rel(2500, -900, 25), lerp3([msC[0], msC[1], msC[2] + 600], msC, k)); return; }
+    if (t < T.mother + 7) { const k = (t - T.mother + 0.5) / 7.5; shot('d0', rel(-2600, -1900, 40), lerp3([msC[0], msC[1], msC[2] + 600], msC, k)); return; }
     if (t < T.battle) { const k = (t - T.mother - 7) / 6; shot('d1', rel(1500 - k * 400, -9800, 600 + k * 300), rel(2800, 0, 700)); return; }
     if (t < T.cannon) { const j = S.jets[0]; if (j.dead) { shot('e1', rel(-2200, -1800, 500), rel(1500, 0, 600)); return; } const c = chase(j, 70, 16, 18, madC()); shot('e0', c.p, c.l, true); return; }
     if (t < T.cannon + 5) { const c = madC(); shot('f0', [c[0] - fw[0] * 2400 + rt[0] * 2200, c[1] - fw[1] * 2400 + rt[1] * 2200, c[2] + 300], [c[0] + fw[0] * 300, c[1] + fw[1] * 300, c[2] + 600]); return; }
     if (t < T.summon) { const e = SP('eyeL'); shot('f1', [e[0] - fw[0] * 900 - rt[0] * 500, e[1] - fw[1] * 900 - rt[1] * 500, e[2] + 200], S.jets.filter((j) => j.on)[3] ? S.jets.filter((j) => j.on)[3].p : rel(2600, 0, 700)); return; }
-    if (t < T.summon + 3) { const sh = spt(-0.35, 1.15, -0.25); shot('g0', sh, rel(1500, -1000, 0)); return; }
+    if (t < T.summon + 3) { shot('g0', rel(-900, -4300, 650), rel(1300, -900, 150)); return; }
     if (t < T.sting) { const st = S.st[7]; shot('g1', [st.x + fw[0] * 900 + rt[0] * 500, st.y + fw[1] * 900 + rt[1] * 500, st.gz + 160], [st.x, st.y, st.gz + 120]); return; }
     if (t < T.counter) {
       const k = t - T.sting, st = S.st[(Math.floor(k / 3.5) * 5) % 18];
@@ -4465,7 +4465,7 @@ const CineD = (() => {
     if (t < T.rush - 1) { const k = (t - T.counter) / 7; shot('i0', rel(-1800, -2600 + k * 400, 300), rel(4000, 0, 1000)); return; }
     if (t < T.jump - 0.5) { const h = MP('horn'); if (t < T.rush + 3.5) { shot('j0', [S.mB[0] + fw[0] * 700, S.mB[1] + fw[1] * 700, S.mB[2] + 40], [m.x, m.y, m.z + 300]); return; } shot('j1', [m.x + rt[0] * 1800 + fw[0] * 300, m.y + rt[1] * 1800 + fw[1] * 300, m.gz + 150], h); return; }
     if (t < S.tP - 0.15) { shot('k0', rel(2400, -1300, 30), lerp3(mloc(0.4, 0.5, 0), [S.ms.x, S.ms.y, S.ms.z - 330], 0.35)); return; }
-    if (t < S.tX + 0.5) { const h = mloc(0.3, 0.5, 0); shot('k1', [h[0] - fw[0] * 300 - rt[0] * 2300, h[1] - fw[1] * 300 - rt[1] * 2300, S.ms.z - 150], [h[0], h[1], S.ms.z]); return; }
+    if (t < S.tX + 0.5) { const h = mloc(0.3, 0.5, 0); shot('k1', [h[0] - fw[0] * 1700 - rt[0] * 1300, h[1] - fw[1] * 1700 - rt[1] * 1300, S.ms.z - 1000], [h[0], h[1], S.ms.z - 100]); return; }
     if (t < T.land - 1.5) { const k = (t - S.tX) / (T.land - S.tX); shot('l0', rel(-1500, -9500, 600 + k * 200), rel(4000, 0, 1100 - k * 300)); return; }
     if (t < T.charge) { const p = S.mL; shot('l1', [p[0] - fw[0] * 2200 - rt[0] * 1800, p[1] - fw[1] * 2200 - rt[1] * 1800, p[2] + 220], [p[0], p[1], p[2] + 300]); return; }
     if (t < T.fire) { if (t < T.charge + 4) { const f0 = SP('fan'); shot('m0', [f0[0] - fw[0] * 900 - rt[0] * 700, f0[1] - fw[1] * 900 - rt[1] * 700, f0[2] + 350], f0); return; } const mo = SP('mouth'); shot('m1', [mo[0] + fw[0] * 700 + rt[0] * 600, mo[1] + fw[1] * 700 + rt[1] * 600, mo[2] + 60], mo); return; }
@@ -4476,7 +4476,7 @@ const CineD = (() => {
       if (t < T.fireB + 2) { shot('n2', over(mo, 900, 300, 400, e), e); return; }
       const b0 = hw(S.hB, -OD().L * 0.25, 0, 0); shot('n3', [b0[0] - fw[0] * 6500 - rt[0] * 1500, b0[1] - fw[1] * 6500 - rt[1] * 1500, b0[2] + 300], b0); return;
     }
-    if (t < T.end) { const k = (t - T.dust) / (T.end - T.dust); if (k < 0.45) { shot('o0', rel(2500, -400, 30), rel(2500, 0, 2500)); return; } shot('o1', rel(3000, -6800 + k * 800, 120), rel(3000, 0, 500)); return; }
+    if (t < T.end) { const k = (t - T.dust) / (T.end - T.dust); if (k < 0.45) { shot('o0', rel(-2600, -3200, 160), rel(3500, 0, 1300)); return; } shot('o1', rel(3000, -6800 + k * 800, 120), rel(3000, 0, 500)); return; }
     const k = (t - T.end) / (T.done - T.end); shot('p0', rel(-3500 - k * 1500, -2400, 250 + k * 900), [mid[0] + fw[0] * 2500, mid[1] + fw[1] * 2500, mid[2] + 300]);
   }
   function after() {
