@@ -4253,7 +4253,7 @@ const CineD = (() => {
     at(T.cannon + 4.5, () => { S.m.field = 0; });
     at(T.cannon + 5, () => { S.sweepT = S.t; cap('데스사우러 — 눈 레이저', '하늘의 전투기 편대를 쓸어버린다'); });
     at(T.summon, () => { const h = SP('mouth'); fx('roar', h[0], h[1], h[2], 3400); shakeCam(h[0], h[1], h[2], 8); cap('데스사우러의 포효', '암흑 차원의 문이 열린다'); });
-    S.st.forEach((st, i) => at(st.t0 - 0.8, () => { fx('dsm', st.x, st.y, st.gz + 110, 180, 13.5); }));
+    S.st.forEach((st, i) => at(st.t0 - 0.8, () => { fx('dsm', st.x, st.y, st.gz + 20, 150, 13); }));
     at(T.summon + 2.5, () => cap('데스스팅거 군단', '암흑 포탈에서 18기의 데스스팅거가 기어 나온다'));
     at(T.sting, () => { S.stingGo = 1; cap('데스스팅거 참전', '저거넛 메카를 집게로 찢고 — 독침이 전투기를 떨어뜨린다'); });
     at(T.counter, () => { S.counter = 1; cap('반격', '매드썬더의 뿔 번개 · 데스사우러의 레이저 — 함대가 하나씩 떨어진다'); });
@@ -4456,7 +4456,7 @@ const CineD = (() => {
     if (t < T.cannon + 5) { const c = madC(); shot('f0', [c[0] - fw[0] * 2400 + rt[0] * 2200, c[1] - fw[1] * 2400 + rt[1] * 2200, c[2] + 300], [c[0] + fw[0] * 300, c[1] + fw[1] * 300, c[2] + 600]); return; }
     if (t < T.summon) { const e = SP('eyeL'); shot('f1', [e[0] - fw[0] * 900 - rt[0] * 500, e[1] - fw[1] * 900 - rt[1] * 500, e[2] + 200], S.jets.filter((j) => j.on)[3] ? S.jets.filter((j) => j.on)[3].p : rel(2600, 0, 700)); return; }
     if (t < T.summon + 3) { shot('g0', rel(-2600, -6200, 1000), rel(1300, -700, 100)); return; }
-    if (t < T.sting) { const st = S.st[7]; shot('g1', [st.x + fw[0] * 900 + rt[0] * 500, st.y + fw[1] * 900 + rt[1] * 500, st.gz + 160], [st.x, st.y, st.gz + 120]); return; }
+    if (t < T.sting) { const st = S.st[7]; shot('g1', [st.x + fw[0] * 1300 + rt[0] * 700, st.y + fw[1] * 1300 + rt[1] * 700, st.gz + 260], [st.x, st.y, st.gz + 80]); return; }
     if (t < T.counter) {
       const k = t - T.sting, st = S.st[(Math.floor(k / 3.5) * 5) % 18];
       if (Math.floor(k / 3.5) % 3 === 2) { const j = S.jets.find((q) => q.on && !q.dead); if (j) { const c = chase(j, 80, 20, -20); shot('h2' + Math.floor(k / 3.5), c.p, c.l, true); return; } }
@@ -4466,7 +4466,7 @@ const CineD = (() => {
     if (t < T.jump - 0.5) { const h = MP('horn'); if (t < T.rush + 3.5) { shot('j0', [S.mB[0] + fw[0] * 700, S.mB[1] + fw[1] * 700, S.mB[2] + 40], [m.x, m.y, m.z + 300]); return; } shot('j1', [m.x + rt[0] * 1800 + fw[0] * 300, m.y + rt[1] * 1800 + fw[1] * 300, m.gz + 150], h); return; }
     if (t < S.tP - 0.15) { shot('k0', rel(2400, -1300, 30), lerp3(mloc(0.4, 0.5, 0), [S.ms.x, S.ms.y, S.ms.z - 330], 0.35)); return; }
     if (t < S.tX + 0.5) { const h = mloc(0.3, 0.5, 0); const c1 = rel(-1300, -1600, 0); shot('k1', [c1[0], c1[1], S.ms.z + 260], [h[0], h[1], S.ms.z + 150]); return; }
-    if (t < T.land - 1.5) { const k = (t - S.tX) / (T.land - S.tX); shot('l0', rel(-5200, -1500, 900 + k * 200), rel(4000, 0, 1000 - k * 300)); return; }
+    if (t < T.land - 1.5) { const k = (t - S.tX) / (T.land - S.tX); shot('l0', rel(-7500, -1500, 1800 + k * 200), rel(4000, 0, 1000 - k * 300)); return; }
     if (t < T.charge) { const p = S.mL; shot('l1', [p[0] - fw[0] * 2200 - rt[0] * 1800, p[1] - fw[1] * 2200 - rt[1] * 1800, p[2] + 220], [p[0], p[1], p[2] + 300]); return; }
     if (t < T.fire) { if (t < T.charge + 4) { const f0 = SP('fan'); shot('m0', [f0[0] - fw[0] * 900 - rt[0] * 700, f0[1] - fw[1] * 900 - rt[1] * 700, f0[2] + 350], f0); return; } const mo = SP('mouth'); shot('m1', [mo[0] + fw[0] * 700 + rt[0] * 600, mo[1] + fw[1] * 700 + rt[1] * 600, mo[2] + 60], mo); return; }
     if (t < T.dust) {
